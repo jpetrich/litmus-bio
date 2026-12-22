@@ -18,7 +18,9 @@ jobs:
         python-version: ["3.11", "3.12", "3.13"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        env:
+          GIT_DEFAULT_HASH: sha256
 
       - uses: astral-sh/setup-uv@v6
         with:
@@ -42,7 +44,9 @@ jobs:
     needs: lint-and-test
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        env:
+          GIT_DEFAULT_HASH: sha256
 
       - uses: astral-sh/setup-uv@v6
         with:
