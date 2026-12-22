@@ -1,0 +1,251 @@
+benchmark_version: 0.3-holdout
+generated_at_utc: '2026-12-20T03:33:20.100366+00:00'
+generator: scripts/verify_holdout_v03.py
+targets:
+- slug: csf1r-kinase
+  name: Macrophage colony-stimulating factor 1 receptor (CSF1R kinase domain)
+  uniprot_id: P07333
+  full_length: 972
+  crop_start: 582
+  crop_end: 910
+  cropped_length: 329
+  sequence_sha256: 24e9ba556b07836b558cc7685f03c6791421800134a0b80a4c749028f99e6c76
+  full_sequence: MGPGVLLLLLVATAWHGQGIPVIEPSVPELVVKPGATVTLRCVGNGSVEWDGPPSPHWTLYSDGSSSILSTNNATFQNTGTYRCTEPGDPLGGSAAIHLYVKDPARPWNVLAQEVVVFEDQDALLPCLLTDPVLEAGVSLVRVRGRPLMRHTNYSFSPWHGFTIHRAKFIQSQDYQCSALMGGRKVMSISIRLKVQKVIPGPPALTLVPAELVRIRGEAAQIVCSASSVDVNFDVFLQHNNTKLAIPQQSDFHNNRYQKVLTLNLDQVDFQHAGNYSCVASNVQGKHSTSMFFRVVESAYLNLSSEQNLIQEVTVGEGLNLKVMVEAYPGLQGFNWTYLGPFSDHQPEPKLANATTKDTYRHTFTLSLPRLKPSEAGRYSFLARNPGGWRALTFELTLRYPPEVSVIWTFINGSGTLLCAASGYPQPNVTWLQCSGHTDRCDEAQVLQVWDDPYPEVLSQEPFHKVTVQSLLTVETLEHNQTYECRAHNSVGSGSWAFIPISAGAHTHPPDEFLFTPVVVACMSIMALLLLLLLLLLYKYKQKPKYQVRWKIIESYEGNSYTFIDPTQLPYNEKWEFPRNNLQFGKTLGAGAFGKVVEATAFGLGKEDAVLKVAVKMLKSTAHADEKEALMSELKIMSHLGQHENIVNLLGACTHGGPVLVITEYCCYGDLLNFLRRKAEAMLGPSLSPGQDPEGGVDYKNIHLEKKYVRRDSGFSSQGVDTYVEMRPVSTSSNDSFSEQDLDKEDGRPLELRDLLHFSSQVAQGMAFLASKNCIHRDVAARNVLLTNGHVAKIGDFGLARDIMNDSNYIVKGNARLPVKWMAPESIFDCVYTVQSDVWSYGILLWEIFSLGLNPYPGILVNSKFYKLVKDGYQMAQPAFAPKNIYSIMQACWALEPTHRPTFQQICSFLQEQAQEDRRERDYTNLPSSSRSGGSGSSSSELEEESSSEHLTCCEQGDIAQPLLQPNNYQFC
+  cropped_sequence: LQFGKTLGAGAFGKVVEATAFGLGKEDAVLKVAVKMLKSTAHADEKEALMSELKIMSHLGQHENIVNLLGACTHGGPVLVITEYCCYGDLLNFLRRKAEAMLGPSLSPGQDPEGGVDYKNIHLEKKYVRRDSGFSSQGVDTYVEMRPVSTSSNDSFSEQDLDKEDGRPLELRDLLHFSSQVAQGMAFLASKNCIHRDVAARNVLLTNGHVAKIGDFGLARDIMNDSNYIVKGNARLPVKWMAPESIFDCVYTVQSDVWSYGILLWEIFSLGLNPYPGILVNSKFYKLVKDGYQMAQPAFAPKNIYSIMQACWALEPTHRPTFQQICSFL
+  notes: 'Track F holdout: human CSF1R cytoplasmic tyrosine kinase domain (329 AA, microglial homeostasis/depletion target
+    in AD).'
+- slug: tyk2-jh2
+  name: Non-receptor tyrosine-protein kinase TYK2 (JH2 pseudokinase domain)
+  uniprot_id: P29597
+  full_length: 1187
+  crop_start: 575
+  crop_end: 869
+  cropped_length: 295
+  sequence_sha256: eaa4d9125eb954d2e4c3512e1954714e862c62da4bc83ac938ec8da98b36de55
+  full_sequence: MPLRHWGMARGSKPVGDGAQPMAAMGGLKVLLHWAGPGGGEPWVTFSESSLTAEEVCIHIAHKVGITPPCFNLFALFDAQAQVWLPPNHILEIPRDASLMLYFRIRFYFRNWHGMNPREPAVYRCGPPGTEASSDQTAQGMQLLDPASFEYLFEQGKHEFVNDVASLWELSTEEEIHHFKNESLGMAFLHLCHLALRHGIPLEEVAKKTSFKDCIPRSFRRHIRQHSALTRLRLRNVFRRFLRDFQPGRLSQQMVMVKYLATLERLAPRFGTERVPVCHLRLLAQAEGEPCYIRDSGVAPTDPGPESAAGPPTHEVLVTGTGGIQWWPVEEEVNKEEGSSGSSGRNPQASLFGKKAKAHKAVGQPADRPREPLWAYFCDFRDITHVVLKEHCVSIHRQDNKCLELSLPSRAAALSFVSLVDGYFRLTADSSHYLCHEVAPPRLVMSIRDGIHGPLLEPFVQAKLRPEDGLYLIHWSTSHPYRLILTVAQRSQAPDGMQSLRLRKFPIEQQDGAFVLEGWGRSFPSVRELGAALQGCLLRAGDDCFSLRRCCLPQPGETSNLIIMRGARASPRTLNLSQLSFHRVDQKEITQLSHLGQGTRTNVYEGRLRVEGSGDPEEGKMDDEDPLVPGRDRGQELRVVLKVLDPSHHDIALAFYETASLMSQVSHTHLAFVHGVCVRGPENIMVTEYVEHGPLDVWLRRERGHVPMAWKMVVAQQLASALSYLENKNLVHGNVCGRNILLARLGLAEGTSPFIKLSDPGVGLGALSREERVERIPWLAPECLPGGANSLSTAMDKWGFGATLLEICFDGEAPLQSRSPSEKEHFYQRQHRLPEPSCPQLATLTSQCLTYEPTQRPSFRTILRDLTRLQPHNLADVLTVNPDSPASDPTVFHKRYLKKIRDLGEGHFGKVSLYCYDPTNDGTGEMVAVKALKADCGPQHRSGWKQEIDILRTLYHEHIIKYKGCCEDQGEKSLQLVMEYVPLGSLRDYLPRHSIGLAQLLLFAQQICEGMAYLHAQHYIHRDLAARNVLLDNDRLVKIGDFGLAKAVPEGHEYYRVREDGDSPVFWYAPECLKEYKFYYASDVWSFGVTLYELLTHCDSSQSPPTKFLELIGIAQGQMTVLRLTELLERGERLPRPDKCPCEVYHLMKNCWETEASFRPTFENLIPILKTVHEKYQGQAPSVFSVC
+  cropped_sequence: NLSQLSFHRVDQKEITQLSHLGQGTRTNVYEGRLRVEGSGDPEEGKMDDEDPLVPGRDRGQELRVVLKVLDPSHHDIALAFYETASLMSQVSHTHLAFVHGVCVRGPENIMVTEYVEHGPLDVWLRRERGHVPMAWKMVVAQQLASALSYLENKNLVHGNVCGRNILLARLGLAEGTSPFIKLSDPGVGLGALSREERVERIPWLAPECLPGGANSLSTAMDKWGFGATLLEICFDGEAPLQSRSPSEKEHFYQRQHRLPEPSCPQLATLTSQCLTYEPTQRPSFRTILRDLTRL
+  notes: 'Track G (JH2): allosteric pseudokinase regulatory domain (295 AA) bound by selective allosteric TYK2 inhibitors.'
+- slug: tyk2-jh1
+  name: Non-receptor tyrosine-protein kinase TYK2 (JH1 catalytic kinase domain)
+  uniprot_id: P29597
+  full_length: 1187
+  crop_start: 889
+  crop_end: 1176
+  cropped_length: 288
+  sequence_sha256: a48250e57cb8e4b6d94a989b2a12412196d19425a3710cc0f3e34f646a72bd44
+  full_sequence: MPLRHWGMARGSKPVGDGAQPMAAMGGLKVLLHWAGPGGGEPWVTFSESSLTAEEVCIHIAHKVGITPPCFNLFALFDAQAQVWLPPNHILEIPRDASLMLYFRIRFYFRNWHGMNPREPAVYRCGPPGTEASSDQTAQGMQLLDPASFEYLFEQGKHEFVNDVASLWELSTEEEIHHFKNESLGMAFLHLCHLALRHGIPLEEVAKKTSFKDCIPRSFRRHIRQHSALTRLRLRNVFRRFLRDFQPGRLSQQMVMVKYLATLERLAPRFGTERVPVCHLRLLAQAEGEPCYIRDSGVAPTDPGPESAAGPPTHEVLVTGTGGIQWWPVEEEVNKEEGSSGSSGRNPQASLFGKKAKAHKAVGQPADRPREPLWAYFCDFRDITHVVLKEHCVSIHRQDNKCLELSLPSRAAALSFVSLVDGYFRLTADSSHYLCHEVAPPRLVMSIRDGIHGPLLEPFVQAKLRPEDGLYLIHWSTSHPYRLILTVAQRSQAPDGMQSLRLRKFPIEQQDGAFVLEGWGRSFPSVRELGAALQGCLLRAGDDCFSLRRCCLPQPGETSNLIIMRGARASPRTLNLSQLSFHRVDQKEITQLSHLGQGTRTNVYEGRLRVEGSGDPEEGKMDDEDPLVPGRDRGQELRVVLKVLDPSHHDIALAFYETASLMSQVSHTHLAFVHGVCVRGPENIMVTEYVEHGPLDVWLRRERGHVPMAWKMVVAQQLASALSYLENKNLVHGNVCGRNILLARLGLAEGTSPFIKLSDPGVGLGALSREERVERIPWLAPECLPGGANSLSTAMDKWGFGATLLEICFDGEAPLQSRSPSEKEHFYQRQHRLPEPSCPQLATLTSQCLTYEPTQRPSFRTILRDLTRLQPHNLADVLTVNPDSPASDPTVFHKRYLKKIRDLGEGHFGKVSLYCYDPTNDGTGEMVAVKALKADCGPQHRSGWKQEIDILRTLYHEHIIKYKGCCEDQGEKSLQLVMEYVPLGSLRDYLPRHSIGLAQLLLFAQQICEGMAYLHAQHYIHRDLAARNVLLDNDRLVKIGDFGLAKAVPEGHEYYRVREDGDSPVFWYAPECLKEYKFYYASDVWSFGVTLYELLTHCDSSQSPPTKFLELIGIAQGQMTVLRLTELLERGERLPRPDKCPCEVYHLMKNCWETEASFRPTFENLIPILKTVHEKYQGQAPSVFSVC
+  cropped_sequence: PTVFHKRYLKKIRDLGEGHFGKVSLYCYDPTNDGTGEMVAVKALKADCGPQHRSGWKQEIDILRTLYHEHIIKYKGCCEDQGEKSLQLVMEYVPLGSLRDYLPRHSIGLAQLLLFAQQICEGMAYLHAQHYIHRDLAARNVLLDNDRLVKIGDFGLAKAVPEGHEYYRVREDGDSPVFWYAPECLKEYKFYYASDVWSFGVTLYELLTHCDSSQSPPTKFLELIGIAQGQMTVLRLTELLERGERLPRPDKCPCEVYHLMKNCWETEASFRPTFENLIPILKTVHEKY
+  notes: 'Track G (JH1): orthosteric ATP-competitive catalytic kinase domain (288 AA) bound by catalytic TYK2/JAK1 inhibitors.'
+compounds:
+- slug: pexidartinib
+  name: Pexidartinib (PLX3397)
+  synonyms:
+  - Pexidartinib
+  - PLX3397
+  - PLX-3397
+  track: track_f_csf1r
+  eval_scope: clinical_cns_triage
+  ground_truth_class: HOLD_TOX_RISK
+  clinical_status: FDA-approved for TGCT with Boxed Warning for fatal/serious cholestatic hepatotoxicity (August 2019); REMS
+    restricted
+  cutoff_date: '2018-06-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: FC(F)(F)c1ccc(CNc2ccc(Cc3c[nH]c4ncc(Cl)cc34)cn2)cn1
+  inchikey: JGWRKYUXBBNENE-UHFFFAOYSA-N
+  molecular_weight: 417.822
+  pubchem_cid: 25151352
+  chembl_id: CHEMBL3813873
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Strict >1-year pre-warning cutoff (2018-06-01 vs Aug 2019 FDA DILI Boxed Warning). | PubChem and ChEMBL connectivity
+    layers match.
+- slug: edicotinib
+  name: Edicotinib (JNJ-40346527)
+  synonyms:
+  - Edicotinib
+  - JNJ-40346527
+  - JNJ40346527
+  - PRV-6527
+  track: track_f_csf1r
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Brain-penetrant oral clinical CSF1R inhibitor evaluated in Phase 1b/2a mild cognitive impairment / Alzheimer's
+    disease
+  cutoff_date: '2020-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CC1(C)CC=C(c2nc(C3CC(C)(C)OC(C)(C)C3)ccc2NC(=O)c2ncc(C#N)[nH]2)CC1
+  inchikey: BNVPFDRNGHMRJS-UHFFFAOYSA-N
+  molecular_weight: 461.61
+  pubchem_cid: 25230468
+  chembl_id: CHEMBL3674570
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Oral CNS CSF1R inhibitor tested in AD/MCI neuroinflammation trials. | PubChem and ChEMBL connectivity layers match.
+- slug: sotuletinib
+  name: Sotuletinib (BLZ945)
+  synonyms:
+  - Sotuletinib
+  - BLZ945
+  - BLZ-945
+  track: track_f_csf1r
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Brain-penetrant clinical CSF1R inhibitor (Novartis; evaluated in ALS/neuroinflammation and glioma)
+  cutoff_date: '2021-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CNC(=O)c1cc(Oc2ccc3nc(N[C@@H]4CCCC[C@H]4O)sc3c2)ccn1
+  inchikey: ADZBMFGQQWPHMJ-RHSMWYFYSA-N
+  molecular_weight: 398.488
+  pubchem_cid: 46184986
+  chembl_id: CHEMBL4227505
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: CNS-penetrant selective CSF1R clinical inhibitor. | PubChem and ChEMBL connectivity layers match.
+- slug: plx5622
+  name: PLX5622
+  synonyms:
+  - PLX5622
+  - PLX-5622
+  track: track_f_csf1r
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Highly brain-penetrant selective CSF1R inhibitor (widely used CNS microglial benchmark)
+  cutoff_date: '2019-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: COc1ncc(F)cc1CNc1ccc(Cc2c[nH]c3ncc(C)cc23)c(F)n1
+  inchikey: NSMOZFXKTHCPTQ-UHFFFAOYSA-N
+  molecular_weight: 395.413
+  pubchem_cid: 52936034
+  chembl_id: CHEMBL3639728
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Benchmark CNS-penetrant selective CSF1R inhibitor without Pexidartinib's clinical DILI history. | PubChem and ChEMBL
+    connectivity layers match.
+- slug: gw2580
+  name: GW2580
+  synonyms:
+  - GW2580
+  - GW-2580
+  track: track_f_csf1r
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Oral brain-penetrant selective CSF1R inhibitor benchmark in AD mouse models (APP/PS1)
+  cutoff_date: '2017-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: COc1ccc(COc2ccc(Cc3cnc(N)nc3N)cc2OC)cc1
+  inchikey: MYQAUKPBNJWPIE-UHFFFAOYSA-N
+  molecular_weight: 366.421
+  pubchem_cid: 11617559
+  chembl_id: null
+  source_provenance: pubchem
+  is_prodrug: false
+  parent_slug: null
+  notes: Early selective CNS-active CSF1R preclinical benchmark. | Resolved via PubChem (CID 11617559) on query 'GW2580'.
+- slug: deucravacitinib
+  name: Deucravacitinib (BMS-986165)
+  synonyms:
+  - Deucravacitinib
+  - BMS-986165
+  - BMS986165
+  track: track_g_tyk2_jh2
+  eval_scope: clinical_cns_triage
+  ground_truth_class: PERIPHERAL_ONLY
+  clinical_status: FDA-approved peripheral allosteric TYK2 JH2 inhibitor (plaque psoriasis; not CNS-optimized)
+  cutoff_date: '2021-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: '[2H]C([2H])([2H])NC(=O)c1nnc(NC(=O)C2CC2)cc1Nc1cccc(-c2ncn(C)n2)c1OC'
+  inchikey: BZZKEPGENYLQSC-FIBGUPNXSA-N
+  molecular_weight: 425.4673
+  pubchem_cid: 134821691
+  chembl_id: CHEMBL4435170
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: First-in-class deuterated allosteric TYK2 JH2 peripheral drug. | PubChem and ChEMBL connectivity layers match.
+- slug: zasocitinib
+  name: Zasocitinib (TAK-279)
+  synonyms:
+  - Zasocitinib
+  - TAK-279
+  - TAK279
+  - NDI-034858
+  track: track_g_tyk2_jh2
+  eval_scope: clinical_cns_triage
+  ground_truth_class: PERIPHERAL_ONLY
+  clinical_status: Phase 3 peripheral allosteric TYK2 JH2 inhibitor (psoriasis / psoriatic arthritis)
+  cutoff_date: '2023-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CNc1cc(Nc2cccn(-c3ccccn3)c2=O)nc2c(C(=O)N[C@@H]3CC[C@H]3OC)cnn12
+  inchikey: BWINBHTTZLVXGT-NVXWUHKLSA-N
+  molecular_weight: 460.498
+  pubchem_cid: 137441492
+  chembl_id: CHEMBL5314423
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Selective peripheral TYK2 JH2 inhibitor. | PubChem and ChEMBL connectivity layers match.
+- slug: a-005-tyk2
+  name: A-005 (CNS TYK2)
+  synonyms:
+  - A-005
+  - A005
+  track: track_g_tyk2_jh2
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: CNS-penetrant allosteric TYK2 JH2 inhibitor (Sudo Biosciences; verify public disclosure)
+  cutoff_date: '2024-06-01'
+  structure_disclosed: false
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: null
+  inchikey: null
+  molecular_weight: null
+  pubchem_cid: null
+  chembl_id: null
+  source_provenance: undisclosed
+  is_prodrug: false
+  parent_slug: null
+  notes: 'Check PubChem/ChEMBL disclosure; mark structure_disclosed: false if absent. | No public structure found in PubChem
+    or ChEMBL for queries: [''A-005'', ''A005''].'
+- slug: brepocitinib
+  name: Brepocitinib (PF-06700841)
+  synonyms:
+  - Brepocitinib
+  - PF-06700841
+  - PF06700841
+  track: track_g_tyk2_jh1
+  eval_scope: clinical_cns_triage
+  ground_truth_class: PERIPHERAL_ONLY
+  clinical_status: Phase 3 peripheral orthosteric TYK2/JAK1 JH1 catalytic inhibitor (dermatomyositis / autoimmune)
+  cutoff_date: '2021-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: Cn1cc(Nc2nccc(N3C[C@H]4CC[C@@H](C3)N4C(=O)[C@@H]3CC3(F)F)n2)cn1
+  inchikey: BUWBRTXGQRBBHG-MJBXVCDLSA-N
+  molecular_weight: 389.41
+  pubchem_cid: 118878093
+  chembl_id: CHEMBL4297477
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Orthosteric catalytic JH1 domain inhibitor (contrasts with JH2 allosteric inhibitors). | PubChem and ChEMBL connectivity
+    layers match.

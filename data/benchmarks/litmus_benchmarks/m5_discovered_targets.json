@@ -1,0 +1,231 @@
+[
+  {
+    "uniprot_id": "Q13526",
+    "gene": "PIN1",
+    "search_alias": "Pin1",
+    "required_name_substrings": [
+      "pin1"
+    ],
+    "target_name": "PIN1 (Peptidyl-Prolyl Isomerase)",
+    "protein_family": "Peptidyl-prolyl cis-trans isomerase (PPIase)",
+    "target_slug": "pin1-apo",
+    "crop_start": 1,
+    "crop_end": 163,
+    "cofactors": [],
+    "cofactor_state": "Apo",
+    "active_site_resnums": [
+      63,
+      68,
+      69,
+      113,
+      131,
+      154
+    ],
+    "sequence": "MADEEKLPPGWEKRMSRSSGRVYYFNHITNASQWERPSGNSSSGGKNGQGEPARVRCSHLLVKHSQSRRPSSWRQEKITRTKEEALELINGYIQKIKSGEEDFESLASQFSDCSSAKARGDLGAFSRGQMQKPFEDASFALRTGEMSGPVFTDSGIHIILRTE",
+    "sequence_length": 163,
+    "chembl_target_id": "CHEMBL2288",
+    "chembl_active_count_le10uM": 493,
+    "primary_qhts_aid": {
+      "aid": 504891,
+      "name": "qHTS Assay to Find Inhibitors of Pin1",
+      "cid_inactive": 361392,
+      "cid_active": 34,
+      "cid_total": 383694
+    },
+    "all_large_aids": [
+      {
+        "aid": 504891,
+        "name": "qHTS Assay to Find Inhibitors of Pin1",
+        "cid_inactive": 361392,
+        "cid_active": 34,
+        "cid_total": 383694
+      }
+    ]
+  },
+  {
+    "uniprot_id": "Q96KQ7",
+    "gene": "EHMT2",
+    "search_alias": "G9a",
+    "required_name_substrings": [
+      "g9a",
+      "ehmt2"
+    ],
+    "target_name": "G9a (EHMT2 Methyltransferase)",
+    "protein_family": "SET-domain lysine methyltransferase",
+    "target_slug": "ehmt2-set-holo",
+    "crop_start": 913,
+    "crop_end": 1193,
+    "cofactors": [
+      {
+        "chain_id": "B",
+        "ccd": "SAM"
+      }
+    ],
+    "cofactor_state": "Holo (+SAM)",
+    "active_site_resnums": [
+      1074,
+      1083,
+      1085,
+      1154,
+      1158
+    ],
+    "sequence": "NRAIRTEKIICRDVARGYENVPIPCVNGVDGEPCPEDYKYISENCETSTMNIDRNITHLQHCTCVDDCSSSNCLCGQLSIRCWYDKDGRLLQEFNKIEPPLIFECNQACSCWRNCKNRVVQSGIKVRLQLYRTAKMGWGVRALQTIPQGTFICEYVGELISDAEADVREDDSYLFDLDNKDGEVYCIDARYYGNISRFINHLCDPNIIPVRVFMLHQDLRFPRIAFFSSRDIRTGEELGFDYGDRFWDIKSKYFTCQCGSEKCKHSAEAIALEQSRLARLD",
+    "sequence_length": 281,
+    "chembl_target_id": "CHEMBL6032",
+    "chembl_active_count_le10uM": 1010,
+    "primary_qhts_aid": {
+      "aid": 504332,
+      "name": "qHTS Assay for Inhibitors of Histone Lysine Methyltransferase G9a",
+      "cid_inactive": 267007,
+      "cid_active": 30876,
+      "cid_total": 348339
+    },
+    "all_large_aids": [
+      {
+        "aid": 504332,
+        "name": "qHTS Assay for Inhibitors of Histone Lysine Methyltransferase G9a",
+        "cid_inactive": 267007,
+        "cid_active": 30876,
+        "cid_total": 348339
+      }
+    ]
+  },
+  {
+    "uniprot_id": "P27695",
+    "gene": "APEX1",
+    "search_alias": "Apurinic",
+    "required_name_substrings": [
+      "ape1",
+      "apurinic"
+    ],
+    "target_name": "APE1 (APEX1 Endonuclease)",
+    "protein_family": "DNA AP endonuclease (Mg2+-dependent)",
+    "target_slug": "ape1-mg-holo",
+    "crop_start": 1,
+    "crop_end": 318,
+    "cofactors": [
+      {
+        "chain_id": "B",
+        "ccd": "MG"
+      }
+    ],
+    "cofactor_state": "Holo (+Mg2+)",
+    "active_site_resnums": [
+      70,
+      96,
+      210,
+      212,
+      283,
+      309
+    ],
+    "sequence": "MPKRGKKGAVAEDGDELRTEPEAKKSKTAAKKNDKEAAGEGPALYEDPPDQKTSPSGKPATLKICSWNVDGLRAWIKKKGLDWVKEEAPDILCLQETKCSENKLPAELQELPGLSHQYWSAPSDKEGYSGVGLLSRQCPLKVSYGIGDEEHDQEGRVIVAEFDSFVLVTAYVPNAGRGLVRLEYRQRWDEAFRKFLKGLASRKPLVLCGDLNVAHEEIDLRNPKGNKKNAGFTPQERQGFGELLQAVPLADSFRHLYPNTPYAYTFWTYMMNARSKNVGWRLDYFLLSHSLLPALCDSKIRSKALGSDHCPITLYLAL",
+    "sequence_length": 318,
+    "chembl_target_id": "CHEMBL5619",
+    "chembl_active_count_le10uM": 138,
+    "primary_qhts_aid": {
+      "aid": 2517,
+      "name": "qHTS Assay for Inhibitors of the Human Apurinic/apyrimidinic Endonuclease 1 (APE1)",
+      "cid_inactive": 334553,
+      "cid_active": 1172,
+      "cid_total": 345898
+    },
+    "all_large_aids": [
+      {
+        "aid": 2517,
+        "name": "qHTS Assay for Inhibitors of the Human Apurinic/apyrimidinic Endonuclease 1 (APE1)",
+        "cid_inactive": 334553,
+        "cid_active": 1172,
+        "cid_total": 345898
+      }
+    ]
+  },
+  {
+    "uniprot_id": "P00338",
+    "gene": "LDHA",
+    "search_alias": "Lactate Dehydrogenase",
+    "required_name_substrings": [
+      "ldha",
+      "lactate dehydrogenase"
+    ],
+    "target_name": "LDHA (Lactate Dehydrogenase A)",
+    "protein_family": "Alpha-hydroxy acid dehydrogenase (non-SDR)",
+    "target_slug": "ldha-nad-holo",
+    "crop_start": 1,
+    "crop_end": 332,
+    "cofactors": [
+      {
+        "chain_id": "B",
+        "ccd": "NAD"
+      }
+    ],
+    "cofactor_state": "Holo (+NAD+)",
+    "active_site_resnums": [
+      106,
+      169,
+      193,
+      248
+    ],
+    "sequence": "MATLKDQLIYNLLKEEQTPQNKITVVGVGAVGMACAISILMKDLADELALVDVIEDKLKGEMMDLQHGSLFLRTPKIVSGKDYNVTANSKLVIITAGARQQEGESRLNLVQRNVNIFKFIIPNVVKYSPNCKLLIVSNPVDILTYVAWKISGFPKNRVIGSGCNLDSARFRYLMGERLGVHPLSCHGWVLGEHGDSSVPVWSGMNVAGVSLKTLHPDLGTDKDKEQWKEVHKQVVESAYEVIKLKGYTSWAIGLSVADLAESIMKNLRRVHPVSTMIKGLYGIKDDVFLSVPCILGQNGISDLVKVTLTSEEEARLKKSADTLWGIQKELQF",
+    "sequence_length": 332,
+    "chembl_target_id": "CHEMBL4835",
+    "chembl_active_count_le10uM": 892,
+    "primary_qhts_aid": {
+      "aid": 1347041,
+      "name": "qHTS assay for inhibitors of human lactate dehydrogenase",
+      "cid_inactive": 474297,
+      "cid_active": 732,
+      "cid_total": 476056
+    },
+    "all_large_aids": [
+      {
+        "aid": 1347041,
+        "name": "qHTS assay for inhibitors of human lactate dehydrogenase",
+        "cid_inactive": 474297,
+        "cid_active": 732,
+        "cid_total": 476056
+      }
+    ]
+  },
+  {
+    "uniprot_id": "P30305",
+    "gene": "CDC25B",
+    "search_alias": "CDC25B",
+    "required_name_substrings": [
+      "cdc25b"
+    ],
+    "target_name": "CDC25B (Dual-Specificity Phosphatase)",
+    "protein_family": "Dual-specificity phosphatase (catalytic domain)",
+    "target_slug": "cdc25b-cat",
+    "crop_start": 374,
+    "crop_end": 550,
+    "cofactors": [],
+    "cofactor_state": "Apo",
+    "active_site_resnums": [
+      473,
+      474,
+      475,
+      476,
+      479
+    ],
+    "sequence": "KSLCHDEIENLLDSDHRELIGDYSKAFLLQTVDGKHQDLKYISPETMVALLTGKFSNIVDKFVIVDCRYPYEYEGGHIKTAVNLPLERDAESFLLKSPIAPCSLDKRVILIFHCEFSSERGPRMCRFIRERDRAVNDYPSLYYPEMYILKGGYKEFFPQHPNFCEPQDYRPMNHEAF",
+    "sequence_length": 177,
+    "chembl_target_id": "CHEMBL4804",
+    "chembl_active_count_le10uM": 393,
+    "primary_qhts_aid": {
+      "aid": 368,
+      "name": "Cdc25B Catalytic Domain protein tyrosine phosphatase  HTS",
+      "cid_inactive": 65118,
+      "cid_active": 84,
+      "cid_total": 65202
+    },
+    "all_large_aids": [
+      {
+        "aid": 368,
+        "name": "Cdc25B Catalytic Domain protein tyrosine phosphatase  HTS",
+        "cid_inactive": 65118,
+        "cid_active": 84,
+        "cid_total": 65202
+      }
+    ]
+  }
+]

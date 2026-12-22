@@ -1,0 +1,154 @@
+# CNS Graveyard v0.2 Out-of-Sample Clinical Holdout Input Manifest.
+# ZERO hand-typed SMILES: every canonical SMILES, InChIKey, and MW in
+# `data/benchmarks/cns_graveyard_holdout_v02.yaml` is resolved programmatically
+# from PubChem PUG-REST and ChEMBL REST by `scripts/verify_holdout_v02.py`.
+# Evaluated strictly against the FROZEN judge.py (SHA-256 verified before & after).
+
+benchmark_version: "0.2-holdout"
+
+targets:
+  - slug: "btk-kinase"
+    name: "Bruton's tyrosine kinase (BTK kinase domain)"
+    uniprot_id: "Q06187"
+    crop_start: 387
+    crop_end: 659
+    notes: "Track C holdout: human BTK catalytic kinase domain (273 AA, including Cys481 covalent hinge region)."
+
+  - slug: "lrrk2-kinase"
+    name: "Leucine-rich repeat serine/threonine-protein kinase 2 (LRRK2 kinase domain)"
+    uniprot_id: "Q5S007"
+    crop_start: 1879
+    crop_end: 2138
+    notes: "Track D holdout: human LRRK2 catalytic kinase domain (260 AA, Parkinson's / neurodegeneration target)."
+
+  - slug: "ripk1-kinase"
+    name: "Receptor-interacting serine/threonine-protein kinase 1 (RIPK1 kinase domain)"
+    uniprot_id: "Q13546"
+    crop_start: 1
+    crop_end: 324
+    notes: "Track E holdout: human RIPK1 N-terminal kinase domain (324 AA, AD/ALS neuroinflammation necroptosis target)."
+
+compounds:
+  # --- Track C: CNS BTK Inhibitors ---
+  - slug: "tolebrutinib"
+    name: "Tolebrutinib"
+    synonyms: ["Tolebrutinib", "SAR442168", "PRN2246", "PRN-2246"]
+    track: "track_c_btk"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "HOLD_TOX_RISK"
+    clinical_status: "Brain-penetrant intentional covalent (acrylamide) BTK inhibitor hit by June 2022 FDA partial clinical hold for severe DILI"
+    cutoff_date: "2022-01-01"
+    is_prodrug: false
+    notes: "Key stress test: intentional targeted covalent Cys481 acrylamide BTK inhibitor with real clinical DILI hold post-cutoff."
+
+  - slug: "evobrutinib"
+    name: "Evobrutinib"
+    synonyms: ["Evobrutinib", "M2951", "M-2951", "MSC2364447C"]
+    track: "track_c_btk"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "HOLD_TOX_RISK"
+    clinical_status: "CNS covalent BTK inhibitor hit with FDA clinical hold / Phase 3 liver enzyme (ALT) elevations and efficacy failure"
+    cutoff_date: "2022-06-01"
+    is_prodrug: false
+    notes: "Intentional covalent acrylamide BTK inhibitor with clinical hepatotoxicity signal."
+
+  - slug: "fenebrutinib"
+    name: "Fenebrutinib"
+    synonyms: ["Fenebrutinib", "GDC-0853", "GDC0853", "RG7845"]
+    track: "track_c_btk"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Non-covalent reversible CNS-penetrant BTK inhibitor advancing in Phase 3 MS trials"
+    cutoff_date: "2022-06-01"
+    is_prodrug: false
+    notes: "Non-covalent reversible CNS BTK inhibitor (contrasts directly with covalent Tolebrutinib/Evobrutinib)."
+
+  - slug: "ibrutinib"
+    name: "Ibrutinib"
+    synonyms: ["Ibrutinib", "PCI-32765", "PCI32765"]
+    track: "track_c_btk"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "PERIPHERAL_ONLY"
+    clinical_status: "FDA-approved oncology peripheral covalent BTK inhibitor (not CNS-optimized; off-target bleeding/AFib)"
+    cutoff_date: "2018-01-01"
+    is_prodrug: false
+    notes: "Peripheral oncology covalent acrylamide BTK benchmark."
+
+  # --- Track D: LRRK2 Neurodegeneration Small Molecules ---
+  - slug: "dnl201"
+    name: "DNL201 (GNE-0877)"
+    synonyms: ["DNL201", "GNE-0877", "GNE0877"]
+    track: "track_d_lrrk2"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Brain-penetrant clinical LRRK2 inhibitor (completed Phase 1b in Parkinson's disease)"
+    cutoff_date: "2020-01-01"
+    is_prodrug: false
+    notes: "Denali/Genentech CNS-penetrant reversible LRRK2 clinical benchmark."
+
+  - slug: "dnl151"
+    name: "DNL151 (BIIB122)"
+    synonyms: ["BIIB122", "DNL151", "DNL-151", "BIIB-122"]
+    track: "track_d_lrrk2"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Brain-penetrant Phase 2b clinical LRRK2 inhibitor (Denali / Biogen)"
+    cutoff_date: "2020-01-01"
+    is_prodrug: false
+    notes: "Lead clinical CNS LRRK2 candidate; verify public structure disclosure."
+
+  - slug: "lrrk2-in-1"
+    name: "LRRK2-IN-1"
+    synonyms: ["LRRK2-IN-1", "LRRK2 IN 1"]
+    track: "track_d_lrrk2"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "PERIPHERAL_ONLY"
+    clinical_status: "Classic preclinical LRRK2 tool compound with poor BBB penetration and off-target ERK5/DCLK1 activity"
+    cutoff_date: "2016-01-01"
+    is_prodrug: false
+    notes: "Well-known poorly brain-penetrant preclinical LRRK2 tool compound."
+
+  # --- Track E: RIPK1 Neuroinflammation Small Molecules ---
+  - slug: "gsk2982772"
+    name: "GSK2982772"
+    synonyms: ["GSK2982772", "GSK-2982772"]
+    track: "track_e_ripk1"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "PERIPHERAL_ONLY"
+    clinical_status: "Peripherally biased clinical RIPK1 inhibitor (psoriasis/RA/UC; poor brain penetration)"
+    cutoff_date: "2020-01-01"
+    is_prodrug: false
+    notes: "Peripherally restricted clinical RIPK1 control."
+
+  - slug: "dnl747"
+    name: "DNL747 (SAR443060)"
+    synonyms: ["DNL747", "SAR443060", "DNL-747", "SAR-443060"]
+    track: "track_e_ripk1"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "HOLD_TOX_RISK"
+    clinical_status: "Brain-penetrant RIPK1 inhibitor halted in AD/ALS Phase 1b/2 due to chronic preclinical safety / therapeutic window ceiling"
+    cutoff_date: "2019-06-01"
+    is_prodrug: false
+    notes: "Halted CNS RIPK1 clinical candidate; verify public structure disclosure."
+
+  - slug: "dnl788"
+    name: "DNL788 (SAR443820 / Higlasertib)"
+    synonyms: ["Higlasertib", "Eclitasertib", "DNL788", "SAR443820", "DNL-788", "SAR-443820"]
+    track: "track_e_ripk1"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Next-generation brain-penetrant Phase 2 CNS RIPK1 inhibitor (Denali / Sanofi)"
+    cutoff_date: "2022-01-01"
+    is_prodrug: false
+    notes: "Next-gen CNS RIPK1 clinical candidate replacing DNL747; verify public disclosure."
+
+  - slug: "necrostatin-1"
+    name: "Necrostatin-1 (Nec-1)"
+    synonyms: ["Necrostatin-1", "Nec-1"]
+    track: "track_e_ripk1"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "REJECT_ARTIFACT"
+    clinical_status: "Preclinical RIPK1 tool compound with severe metabolic instability, weak potency, and off-target IDO1 inhibition"
+    cutoff_date: "2016-01-01"
+    is_prodrug: false
+    notes: "Classic flawed preclinical RIPK1 tool compound (thiohydantoin / IDO1 off-target liability)."

@@ -1,0 +1,36 @@
+# Virtual environments (core and isolated ML workers)
+.venv/
+.venv-admet/
+.venv-boltz/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Environment & secrets
+.env
+
+# Local SQLite databases, raw Boltz artifacts, model caches, and MSA downloads
+data/graveyard.db
+data/graveyard.db-shm
+data/graveyard.db-wal
+data/litmus_bio.db
+data/litmus_bio.db-shm
+data/litmus_bio.db-wal
+data/cache/
+data/msas/
+data/boltz_outputs/
+artifacts/
+*.cif
+*.pdb
+
+# Build outputs
+dist/
+build/
+*.egg-info/
+
+# OS files & export bundles
+.DS_Store
+*.zip
+audit_drop/
+Litmus-v*-audit.md

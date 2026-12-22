@@ -1,0 +1,86 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "litmus-bio"
+version = "0.3.2a2"
+description = "Standalone experimental provenance, contextual assay-interference, and 3-regime model-discrimination platform for small-molecule drug discovery."
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Joe Petrich" }]
+requires-python = ">=3.11,<3.14"
+keywords = [
+    "drug-discovery",
+    "cheminformatics",
+    "bioinformatics",
+    "pubchem",
+    "chembl",
+    "pdb",
+    "assay-interference",
+    "benchmarks",
+    "mcp",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Topic :: Scientific/Engineering :: Chemistry",
+]
+dependencies = [
+    "gemmi>=0.6.5",
+    "httpx>=0.27.0",
+    "mcp>=2.4.0",
+    "psutil>=6.0.0",
+    "pydantic>=2.7.0",
+    "pyyaml>=6.0.1",
+    "rdkit>=2024.9.1",
+    "rich>=13.7.0",
+    "scikit-learn>=1.5.0",
+    "scipy>=1.13.0",
+    "typer>=0.12.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/jpetrich/litmus-bio"
+Repository = "https://github.com/jpetrich/litmus-bio"
+Issues = "https://github.com/jpetrich/litmus-bio/issues"
+
+[project.scripts]
+litmus = "litmus_bio.cli:app"
+litmus-mcp = "litmus_bio.mcp_server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/litmus_bio"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"LICENSE" = "litmus_bio/_bundled_data/LICENSE"
+"THIRD_PARTY_DATA.md" = "litmus_bio/_bundled_data/THIRD_PARTY_DATA.md"
+"data/benchmarks/litmus_benchmarks" = "litmus_bio/_bundled_data/litmus_benchmarks"
+"data/targets/target_specs.json" = "litmus_bio/_bundled_data/target_specs.json"
+"benchmarks/litmus_gold_cases.json" = "litmus_bio/_bundled_data/litmus_gold_cases.json"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -m 'not live'"
+markers = [
+    "live: unmocked end-to-end live network canary tests hitting PubChem, ChEMBL, UniProt, and RCSB PDB",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+extend-select = ["F811"]

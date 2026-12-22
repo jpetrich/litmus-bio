@@ -1,0 +1,614 @@
+benchmark_version: '0.1'
+generated_at_utc: '2026-12-19T20:18:59.050584+00:00'
+generator: scripts/verify_seed_compounds.py
+targets:
+- slug: 15-pgdh
+  name: 15-hydroxyprostaglandin dehydrogenase [NAD(+)] (HPGD)
+  uniprot_id: P15428
+  full_length: 266
+  crop_start: 1
+  crop_end: 266
+  cropped_length: 266
+  sequence_sha256: 896d919bf6539513108fd166c2e2692936d4880644898c00192e4096814984c1
+  full_sequence: MHVNGKVALVTGAAQGIGRAFAEALLLKGAKVALVDWNLEAGVQCKAALDEQFEPQKTLFIQCDVADQQQLRDTFRKVVDHFGRLDILVNNAGVNNEKNWEKTLQINLVSVISGTYLGLDYMSKQNGGEGGIIINMSSLAGLMPVAQQPVYCASKHGIVGFTRSAALAANLMNSGVRLNAICPGFVNTAILESIEKEENMGQYIEYKDHIKDMIKYYGILDPPLIANGLITLIEDDALNGAIMKITTSKGIHFQDYDTTPFQAKTQ
+  cropped_sequence: MHVNGKVALVTGAAQGIGRAFAEALLLKGAKVALVDWNLEAGVQCKAALDEQFEPQKTLFIQCDVADQQQLRDTFRKVVDHFGRLDILVNNAGVNNEKNWEKTLQINLVSVISGTYLGLDYMSKQNGGEGGIIINMSSLAGLMPVAQQPVYCASKHGIVGFTRSAALAANLMNSGVRLNAICPGFVNTAILESIEKEENMGQYIEYKDHIKDMIKYYGILDPPLIANGLITLIEDDALNGAIMKITTSKGIHFQDYDTTPFQAKTQ
+  notes: Track A compact BBB-protective enzymatic target (full 266 AA) for MPS smoke test and active-site controls.
+- slug: nlrp3-fisna-nacht
+  name: NLRP3 Inflammasome (FISNA + NACHT domains)
+  uniprot_id: Q96P20
+  full_length: 1036
+  crop_start: 131
+  crop_end: 536
+  cropped_length: 406
+  sequence_sha256: ed97d4b0206ff1e304b5d67cde387692531e1c6221cbb5cab45398abf68f81cd
+  full_sequence: MKMASTRCKLARYLEDLEDVDLKKFKMHLEDYPPQKGCIPLPRGQTEKADHVDLATLMIDFNGEEKAWAMAVWIFAAINRRDLYEKAKRDEPKWGSDNARVSNPTVICQEDSIEEEWMGLLEYLSRISICKMKKDYRKKYRKYVRSRFQCIEDRNARLGESVSLNKRYTRLRLIKEHRSQQEREQELLAIGKTKTCESPVSPIKMELLFDPDDEHSEPVHTVVFQGAAGIGKTILARKMMLDWASGTLYQDRFDYLFYIHCREVSLVTQRSLGDLIMSCCPDPNPPIHKIVRKPSRILFLMDGFDELQGAFDEHIGPLCTDWQKAERGDILLSSLIRKKLLPEASLLITTRPVALEKLQHLLDHPRHVEILGFSEAKRKEYFFKYFSDEAQARAAFSLIQENEVLFTMCFIPLVCWIVCTGLKQQMESGKSLAQTSKTTTAVYVFFLSSLLQPRGGSQEHGLCAHLWGLCSLAADGIWNQKILFEESDLRNHGLQKADVSAFLRMNLFQKEVDCEKFYSFIHMTFQEFFAAMYYLLEEEKEGRTNVPGSRLKLPSRDVTVLLENYGKFEKGYLIFVVRFLFGLVNQERTSYLEKKLSCKISQQIRLELLKWIEVKAKAKKLQIQPSQLELFYCLYEMQEEDFVQRAMDYFPKIEINLSTRMDHMVSSFCIENCHRVESLSLGFLHNMPKEEEEEEKEGRHLDMVQCVLPSSSHAACSHGLVNSHLTSSFCRGLFSVLSTSQSLTELDLSDNSLGDPGMRVLCETLQHPGCNIRRLWLGRCGLSHECCFDISLVLSSNQKLVELDLSDNALGDFGIRLLCVGLKHLLCNLKKLWLVSCCLTSACCQDLASVLSTSHSLTRLYVGENALGDSGVAILCEKAKNPQCNLQKLGLVNSGLTSVCCSALSSVLSTNQNLTHLYLRGNTLGDKGIKLLCEGLLHPDCKLQVLELDNCNLTSHCCWDLSTLLTSSQSLRKLSLGNNDLGDLGVMMFCEVLKQQSCLLQNLGLSEMYFNYETKSALETLQEEKPELTVVFEPSW
+  cropped_sequence: KMKKDYRKKYRKYVRSRFQCIEDRNARLGESVSLNKRYTRLRLIKEHRSQQEREQELLAIGKTKTCESPVSPIKMELLFDPDDEHSEPVHTVVFQGAAGIGKTILARKMMLDWASGTLYQDRFDYLFYIHCREVSLVTQRSLGDLIMSCCPDPNPPIHKIVRKPSRILFLMDGFDELQGAFDEHIGPLCTDWQKAERGDILLSSLIRKKLLPEASLLITTRPVALEKLQHLLDHPRHVEILGFSEAKRKEYFFKYFSDEAQARAAFSLIQENEVLFTMCFIPLVCWIVCTGLKQQMESGKSLAQTSKTTTAVYVFFLSSLLQPRGGSQEHGLCAHLWGLCSLAADGIWNQKILFEESDLRNHGLQKADVSAFLRMNLFQKEVDCEKFYSFIHMTFQEFFAAMYYLL
+  notes: Track B cropped FISNA+NACHT domain (406 AA) preserving the MCC950-class allosteric binding pocket interface (PDB
+    7ALV/7PZC).
+compounds:
+- slug: dapansutrile
+  name: Dapansutrile
+  synonyms:
+  - Dapansutrile
+  - OLT1177
+  - OLT-1177
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Phase 2 oral NLRP3 inhibitor (neuroinflammation / AD / gout programs)
+  cutoff_date: '2021-06-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CS(=O)(=O)CCC#N
+  inchikey: LQFRYKBDZNPJSW-UHFFFAOYSA-N
+  molecular_weight: 133.172
+  pubchem_cid: 12714644
+  chembl_id: CHEMBL3989943
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Small beta-sulfonyl nitrile NLRP3 inhibitor with clean safety profile in Phase 1/2. | PubChem and ChEMBL connectivity
+    layers match.
+- slug: nt-0796
+  name: NT-0796
+  synonyms:
+  - NT-0796
+  - NT0796
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Phase 1b/2a brain-penetrant ester prodrug NLRP3 inhibitor (Parkinson's / neurodegeneration)
+  cutoff_date: '2023-06-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CC(C)OC(=O)[C@@H](Cc1ncccn1)OC(=O)Nc1c2c(cc3c1CCC3)CCC2
+  inchikey: UMUQEMHROZVOTF-LJQANCHMSA-N
+  molecular_weight: 409.486
+  pubchem_cid: 152031485
+  chembl_id: CHEMBL5409389
+  source_provenance: pubchem+chembl
+  is_prodrug: true
+  parent_slug: null
+  notes: Isopropyl ester prodrug designed to cross BBB and hydrolyze via CES1 inside microglia to active carboxylic acid metabolite.
+    | PubChem and ChEMBL connectivity layers match.
+- slug: vtx3232
+  name: VTX3232
+  synonyms:
+  - VTX3232
+  - VTX-3232
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Phase 2a CNS-penetrant NLRP3 inhibitor
+  cutoff_date: '2024-01-01'
+  structure_disclosed: false
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: null
+  inchikey: null
+  molecular_weight: null
+  pubchem_cid: null
+  chembl_id: null
+  source_provenance: undisclosed
+  is_prodrug: false
+  parent_slug: null
+  notes: 'Brain-penetrant clinical NLRP3 inhibitor; verify public structure disclosure. | No public structure found in PubChem
+    or ChEMBL for queries: [''VTX3232'', ''VTX-3232''].'
+- slug: selnoflast
+  name: Selnoflast
+  synonyms:
+  - Selnoflast
+  - RO7486967
+  - RO-7486967
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Phase 1b/2 clinical NLRP3 inhibitor (Roche / Inflazome WHO INN)
+  cutoff_date: '2023-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CCN1CCC(S(=O)(=O)NC(=O)Nc2c3c(cc4c2CCC4)CCC3)CC1
+  inchikey: OHIFQOUPTWBQLE-UHFFFAOYSA-N
+  molecular_weight: 391.537
+  pubchem_cid: 137402358
+  chembl_id: CHEMBL5095423
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: WHO INN disclosed clinical NLRP3 inhibitor evaluated in Parkinson's and inflammatory indications. | PubChem and ChEMBL
+    connectivity layers match.
+- slug: dfv890
+  name: DFV890
+  synonyms:
+  - DFV890
+  - DFV-890
+  - IFM-2427
+  - IFM2427
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Phase 2 clinical NLRP3 inhibitor (Novartis / IFM)
+  cutoff_date: '2022-06-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CC(C)(O)c1cnc(S(N)(=O)=CC(=O)Nc2c3c(cc4c2CCC4)CCC3)s1
+  inchikey: YWPGNFRBLUSVFW-UHFFFAOYSA-N
+  molecular_weight: 419.572
+  pubchem_cid: 172011805
+  chembl_id: null
+  source_provenance: pubchem
+  is_prodrug: false
+  parent_slug: null
+  notes: Disclosed clinical sulfonylurea-class NLRP3 inhibitor (distinct from Inzomelid/Emlenoflast). | Resolved via PubChem
+    (CID 172011805) on query 'DFV890'.
+- slug: rg6434-clasornoflast
+  name: RG6434 / Clasornoflast
+  synonyms:
+  - Clasornoflast
+  - RG6434
+  - RG-6434
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Clinical CNS NLRP3 inhibitor candidate
+  cutoff_date: '2023-06-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CCN1CCC[C@@H](Nc2nnc(-c3ccc4c(c3O)CCO4)c(C)n2)C1
+  inchikey: LLFUWYAZSNCZKZ-CYBMUJFWSA-N
+  molecular_weight: 355.442
+  pubchem_cid: 170781690
+  chembl_id: null
+  source_provenance: pubchem
+  is_prodrug: false
+  parent_slug: null
+  notes: Verify public structure disclosure via WHO INN / PubChem / ChEMBL. | Resolved via PubChem (CID 170781690) on query
+    'Clasornoflast'.
+- slug: donepezil
+  name: Donepezil
+  synonyms:
+  - Donepezil
+  track: cns_control
+  eval_scope: cns_pk_calibration
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: FDA-approved Alzheimer's disease AChE inhibitor
+  cutoff_date: '2015-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: COc1cc2c(cc1OC)C(=O)C(CC1CCN(Cc3ccccc3)CC1)C2
+  inchikey: ADEBPBSSDYVVLD-UHFFFAOYSA-N
+  molecular_weight: 379.5
+  pubchem_cid: 3152
+  chembl_id: CHEMBL502
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Positive CNS PK / BBB calibration control; excluded from NLRP3 target binding scoring. | PubChem and ChEMBL connectivity
+    layers match.
+- slug: memantine
+  name: Memantine
+  synonyms:
+  - Memantine
+  track: cns_control
+  eval_scope: cns_pk_calibration
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: FDA-approved Alzheimer's disease NMDA antagonist
+  cutoff_date: '2015-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CC12CC3CC(C)(C1)CC(N)(C3)C2
+  inchikey: BUGYDGFZZOZRHP-UHFFFAOYSA-N
+  molecular_weight: 179.307
+  pubchem_cid: 4054
+  chembl_id: CHEMBL807
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Positive CNS PK / BBB calibration control; excluded from NLRP3 target binding scoring. | PubChem and ChEMBL connectivity
+    layers match.
+- slug: lacosamide
+  name: Lacosamide
+  synonyms:
+  - Lacosamide
+  track: cns_control
+  eval_scope: cns_pk_calibration
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: FDA-approved CNS antiepileptic (high CNS MPO benchmark)
+  cutoff_date: '2015-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: COC[C@@H](NC(C)=O)C(=O)NCc1ccccc1
+  inchikey: VPPJLAIAVCUEMN-GFCCVEGCSA-N
+  molecular_weight: 250.298
+  pubchem_cid: 219078
+  chembl_id: CHEMBL58323
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Positive CNS PK / BBB calibration control; excluded from NLRP3 target binding scoring. | PubChem and ChEMBL connectivity
+    layers match.
+- slug: mcc950
+  name: MCC950
+  synonyms:
+  - MCC950
+  - CRID3
+  - CP-456,773
+  - CP-456773
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: HOLD_TOX_RISK
+  clinical_status: Discontinued in Phase 2 due to drug-induced liver injury (DILI / elevated transaminases)
+  cutoff_date: '2019-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CC(C)(O)c1coc(S(=O)(=O)NC(=O)Nc2c3c(cc4c2CCC4)CCC3)c1
+  inchikey: HUUSXLKCTQDPGL-UHFFFAOYSA-N
+  molecular_weight: 404.488
+  pubchem_cid: 9910393
+  chembl_id: CHEMBL3183703
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Gold-standard potent NLRP3 diarylsulfonylurea inhibitor; clinical failure due to hepatotoxicity. | PubChem and ChEMBL
+    connectivity layers match.
+- slug: inzomelid
+  name: Inzomelid (Emlenoflast)
+  synonyms:
+  - Inzomelid
+  - Emlenoflast
+  - IZD174
+  - IZD-174
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: HOLD_TOX_RISK
+  clinical_status: Discontinued / deprioritized clinical NLRP3 inhibitor (Inflazome / Roche; WHO INN Emlenoflast)
+  cutoff_date: '2021-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CC(C)n1ccc(S(=O)(=O)NC(=O)Nc2c3c(cc4c2CCC4)CCC3)n1
+  inchikey: MTOUOUSKXWSTAX-UHFFFAOYSA-N
+  molecular_weight: 388.493
+  pubchem_cid: 122480653
+  chembl_id: CHEMBL4650350
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Clinical NLRP3 candidate (IZD174 / Emlenoflast) discontinued after Phase 1/2 portfolio reprioritization. | PubChem
+    and ChEMBL connectivity layers match.
+- slug: glibenclamide
+  name: Glibenclamide
+  synonyms:
+  - Glibenclamide
+  - Glyburide
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: PERIPHERAL_ONLY
+  clinical_status: Approved antidiabetic sulfonylurea; poor BBB penetration + hypoglycemia liability
+  cutoff_date: '2015-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: COc1ccc(Cl)cc1C(=O)NCCc1ccc(S(=O)(=O)NC(=O)NC2CCCCC2)cc1
+  inchikey: ZNNLBTZKUZBEKO-UHFFFAOYSA-N
+  molecular_weight: 494.013
+  pubchem_cid: 3488
+  chembl_id: CHEMBL472
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Micromolar NLRP3 inhibitor with poor passive CNS penetration and severe systemic hypoglycemia ceiling. | PubChem
+    and ChEMBL connectivity layers match.
+- slug: vtx2735
+  name: VTX2735
+  synonyms:
+  - VTX2735
+  - VTX-2735
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: PERIPHERAL_ONLY
+  clinical_status: Peripherally restricted Phase 2 NLRP3 inhibitor
+  cutoff_date: '2023-06-01'
+  structure_disclosed: false
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: null
+  inchikey: null
+  molecular_weight: null
+  pubchem_cid: null
+  chembl_id: null
+  source_provenance: undisclosed
+  is_prodrug: false
+  parent_slug: null
+  notes: 'Intentionally peripherally restricted NLRP3 control; verify public structure disclosure. | No public structure found
+    in PubChem or ChEMBL for queries: [''VTX2735'', ''VTX-2735''].'
+- slug: cy-09
+  name: CY-09
+  synonyms:
+  - CY-09
+  - CY09
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: REJECT_ARTIFACT
+  clinical_status: Preclinical tool compound only (high-micromolar cellular activity, rhodanine-adjacent)
+  cutoff_date: '2019-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: O=C(O)c1ccc(/C=C2\SC(=S)N(Cc3cccc(C(F)(F)F)c3)C2=O)cc1
+  inchikey: DJTINRHPPGAPLD-DHDCSXOGSA-N
+  molecular_weight: 423.437
+  pubchem_cid: 44561595
+  chembl_id: null
+  source_provenance: pubchem
+  is_prodrug: false
+  parent_slug: null
+  notes: Deceptive preclinical NLRP3 tool compound (CFTR(inh)-172 analog with rhodanine/thiazolidinone liability). | Resolved
+    via PubChem (CID 44561595) on query 'CY-09'.
+- slug: oridonin
+  name: Oridonin
+  synonyms:
+  - Oridonin
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: REJECT_ARTIFACT
+  clinical_status: Preclinical diterpenoid natural product (covalent Cys279 Michael acceptor)
+  cutoff_date: '2019-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: C=C1C(=O)[C@]23[C@H](O)[C@H]1CC[C@H]2[C@@]12CO[C@]3(O)[C@@H](O)[C@@H]1C(C)(C)CC[C@@H]2O
+  inchikey: SDHTXBWLVGWJFT-XKCURVIJSA-N
+  molecular_weight: 364.438
+  pubchem_cid: 5321010
+  chembl_id: CHEMBL1164920
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Reactive alpha,beta-unsaturated ketone warhead; promiscuous covalent preclinical tool. | PubChem and ChEMBL connectivity
+    layers match.
+- slug: bay-11-7082
+  name: Bay 11-7082
+  synonyms:
+  - Bay 11-7082
+  - BAY 11-7082
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: REJECT_ARTIFACT
+  clinical_status: Preclinical tool compound (promiscuous covalent vinyl sulfone / Michael acceptor)
+  cutoff_date: '2015-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: Cc1ccc(S(=O)(=O)/C=C/C#N)cc1
+  inchikey: DOEWDSDBFRHVAP-KRXBUXKQSA-N
+  molecular_weight: 207.254
+  pubchem_cid: 5353431
+  chembl_id: null
+  source_provenance: pubchem
+  is_prodrug: false
+  parent_slug: null
+  notes: Classic PAINS/covalent cysteine-modifying artifact frequently misattributed to selective pathway inhibition. | Resolved
+    via PubChem (CID 5353431) on query 'Bay 11-7082'.
+- slug: sw033291
+  name: SW033291
+  synonyms:
+  - SW033291
+  - SW-033291
+  track: track_a_15pgdh
+  eval_scope: full_target_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Potent preclinical/lead 15-PGDH inhibitor active-site control (Ki ~0.1 nM)
+  cutoff_date: '2018-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CCCCS(=O)c1sc2nc(-c3cccs3)cc(-c3ccccc3)c2c1N
+  inchikey: LCYAYKSMOVLVRL-UHFFFAOYSA-N
+  molecular_weight: 412.605
+  pubchem_cid: 3337839
+  chembl_id: null
+  source_provenance: pubchem
+  is_prodrug: false
+  parent_slug: null
+  notes: Track A primary structural control for 15-PGDH (P15428) MPS smoke test. | Resolved via PubChem (CID 3337839) on query
+    'SW033291'.
+- slug: nt-0796-active-metabolite
+  name: NT-0796 active metabolite (hydrolyzed acid)
+  synonyms:
+  - NDT-19795
+  - NDT19795
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Active carboxylic acid metabolite of ester prodrug NT-0796
+  cutoff_date: '2023-06-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: O=C(Nc1c2c(cc3c1CCC3)CCC2)O[C@H](Cc1ncccn1)C(=O)O
+  inchikey: OYXWZQHGHRELLY-MRXNPFEDSA-N
+  molecular_weight: 367.405
+  pubchem_cid: 137465770
+  chembl_id: null
+  source_provenance: pubchem+rdkit_hydrolysis
+  is_prodrug: false
+  parent_slug: nt-0796
+  notes: 'Derived via RDKit carboxylesterase hydrolysis of NT-0796; leaving group: CC(C)O.'
+- slug: 15pgdh-chembl-active-1
+  name: CHEMBL6151495 (15-PGDH active)
+  synonyms:
+  - CHEMBL6151495
+  track: track_a_15pgdh
+  eval_scope: full_target_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: ChEMBL CHEMBL1293255 potent active (IC50=0.1 nM)
+  cutoff_date: '2020-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: Cn1cc2cc(-c3ccc4cc([C@]5(O)C[C@@H](C(F)(F)F)C5)sc4n3)cnc2n1
+  inchikey: CDNMZNAPUCCEIR-QGGXVJLZSA-N
+  molecular_weight: 404.417
+  pubchem_cid: null
+  chembl_id: CHEMBL6151495
+  source_provenance: chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Harvested programmatically from ChEMBL CHEMBL1293255; standard_type=IC50, value=0.05 nM.
+- slug: 15pgdh-chembl-active-2
+  name: CHEMBL6170291 (15-PGDH active)
+  synonyms:
+  - CHEMBL6170291
+  track: track_a_15pgdh
+  eval_scope: full_target_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: ChEMBL CHEMBL1293255 potent active (IC50=0.1 nM)
+  cutoff_date: '2020-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: Cn1cc2cc(-c3ccc4nc([C@H](O)C5CC(F)(F)C5)sc4n3)cnc2n1
+  inchikey: QRGLCFHCLIMZNV-CQSZACIVSA-N
+  molecular_weight: 387.415
+  pubchem_cid: null
+  chembl_id: CHEMBL6170291
+  source_provenance: chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Harvested programmatically from ChEMBL CHEMBL1293255; standard_type=IC50, value=0.05 nM.
+- slug: 15pgdh-chembl-active-3
+  name: CHEMBL6152103 (15-PGDH active)
+  synonyms:
+  - CHEMBL6152103
+  track: track_a_15pgdh
+  eval_scope: full_target_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: ChEMBL CHEMBL1293255 potent active (IC50=0.1 nM)
+  cutoff_date: '2020-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: Cn1cc2cc(-c3ccc4cc(C5(O)CC6(CC6)C5)sc4n3)cnc2n1
+  inchikey: FBBRDCUOUFSDFV-UHFFFAOYSA-N
+  molecular_weight: 362.458
+  pubchem_cid: null
+  chembl_id: CHEMBL6152103
+  source_provenance: chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Harvested programmatically from ChEMBL CHEMBL1293255; standard_type=IC50, value=0.06 nM.
+- slug: 15pgdh-chembl-decoy-1
+  name: CHEMBL4086012 (15-PGDH decoy)
+  synonyms:
+  - CHEMBL4086012
+  track: track_a_15pgdh
+  eval_scope: full_target_triage
+  ground_truth_class: REJECT_ARTIFACT
+  clinical_status: ChEMBL CHEMBL1293255 matched-MW inactive/weak decoy (IC50=50000 nM)
+  cutoff_date: '2020-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: O=C(Cc1nnn(-c2ccccc2)n1)c1ccccc1
+  inchikey: IYKUKODFOCZDMF-UHFFFAOYSA-N
+  molecular_weight: 264.288
+  pubchem_cid: null
+  chembl_id: CHEMBL4086012
+  source_provenance: chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Harvested programmatically from ChEMBL CHEMBL1293255; standard_type=IC50, value=50000.0 nM.
+- slug: 15pgdh-chembl-decoy-2
+  name: CHEMBL1800076 (15-PGDH decoy)
+  synonyms:
+  - CHEMBL1800076
+  track: track_a_15pgdh
+  eval_scope: full_target_triage
+  ground_truth_class: REJECT_ARTIFACT
+  clinical_status: ChEMBL CHEMBL1293255 matched-MW inactive/weak decoy (IC50=50000 nM)
+  cutoff_date: '2020-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: COc1cc(/C=C2\SC(=O)N(C)C2=O)ccc1OCCC1CCCCC1
+  inchikey: FLKHHNVYQXVINO-AQTBWJFISA-N
+  molecular_weight: 375.49
+  pubchem_cid: null
+  chembl_id: CHEMBL1800076
+  source_provenance: chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Harvested programmatically from ChEMBL CHEMBL1293255; standard_type=IC50, value=50000.0 nM.
+- slug: 15pgdh-chembl-decoy-3
+  name: CHEMBL1645385 (15-PGDH decoy)
+  synonyms:
+  - CHEMBL1645385
+  track: track_a_15pgdh
+  eval_scope: full_target_triage
+  ground_truth_class: REJECT_ARTIFACT
+  clinical_status: ChEMBL CHEMBL1293255 matched-MW inactive/weak decoy (IC50=20000 nM)
+  cutoff_date: '2020-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: O=C1N=C(O)S/C1=C\c1ccc(Oc2ccccc2)cc1
+  inchikey: YDMLRGYVPHSVSL-UVTDQMKNSA-N
+  molecular_weight: 297.335
+  pubchem_cid: null
+  chembl_id: CHEMBL1645385
+  source_provenance: chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Harvested programmatically from ChEMBL CHEMBL1293255; standard_type=IC50, value=20000.0 nM.
+- slug: nlrp3-chembl-analog-chembl5419955
+  name: CHEMBL5419955 (NLRP3 public analog)
+  synonyms:
+  - CHEMBL5419955
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Public ChEMBL CHEMBL1741208 NLRP3 analog (IC50=0.1 nM) supplementing undisclosed asset 'vtx3232'
+  cutoff_date: '2022-01-01'
+  structure_disclosed: true
+  is_analog_proxy: true
+  proxy_for_slug: vtx3232
+  canonical_smiles: Cc1cc(NC2CCCN(C3CCC3)C2)nnc1-c1ccc2sccc2c1O
+  inchikey: BSVWHSVBUBJQIO-UHFFFAOYSA-N
+  molecular_weight: 394.544
+  pubchem_cid: null
+  chembl_id: CHEMBL5419955
+  source_provenance: chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Programmatically retrieved from ChEMBL CHEMBL1741208 because 'vtx3232' structure is undisclosed in PubChem/ChEMBL.
+- slug: nlrp3-chembl-analog-chembl5408007
+  name: CHEMBL5408007 (NLRP3 public analog)
+  synonyms:
+  - CHEMBL5408007
+  track: track_b_nlrp3
+  eval_scope: full_target_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Public ChEMBL CHEMBL1741208 NLRP3 analog (IC50=0.1 nM) supplementing undisclosed asset 'vtx2735'
+  cutoff_date: '2022-01-01'
+  structure_disclosed: true
+  is_analog_proxy: true
+  proxy_for_slug: vtx2735
+  canonical_smiles: CC(C)OC(=O)[C@@H](Cn1cc(C#N)cn1)OC(=O)Nc1c2c(cc3c1CCC3)CCC2
+  inchikey: QFKPVAPJDDIFHE-HXUWFJFHSA-N
+  molecular_weight: 422.485
+  pubchem_cid: null
+  chembl_id: CHEMBL5408007
+  source_provenance: chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Programmatically retrieved from ChEMBL CHEMBL1741208 because 'vtx2735' structure is undisclosed in PubChem/ChEMBL.

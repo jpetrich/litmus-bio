@@ -1,0 +1,1348 @@
+{
+  "version": "0.3.1a1",
+  "generated_at_utc": "2026-12-22T04:29:55.021858+00:00",
+  "title": "Adjudicated Regime-B Close-Similarity Pair Difference-in-Differences Swap (PIN1 <-> Holo 15-PGDH + NAD+)",
+  "n_fresh_mps_folds": 48,
+  "n_reused_from_cache": 64,
+  "median_fresh_wall_sec": 149.6,
+  "total_elapsed_min": 102.99,
+  "pin1_similarity_pairs_in_pin1_vs_pgdh": {
+    "summary_all_16": {
+      "n_pairs": 16,
+      "intended_pair_accuracy": {
+        "k": 14,
+        "n": 16,
+        "rate": 0.875,
+        "ci_low": 0.6165,
+        "ci_high": 0.9845,
+        "method": "clopper_pearson_95"
+      },
+      "control_pair_accuracy": {
+        "k": 8,
+        "n": 16,
+        "rate": 0.5,
+        "ci_low": 0.2465,
+        "ci_high": 0.7535,
+        "method": "clopper_pearson_95"
+      },
+      "did_positive_rate": {
+        "k": 12,
+        "n": 16,
+        "rate": 0.75,
+        "ci_low": 0.4762,
+        "ci_high": 0.9273,
+        "method": "clopper_pearson_95"
+      },
+      "mean_delta_intended": 0.1589,
+      "mean_delta_control": -0.008,
+      "mean_did": 0.1669,
+      "mean_did_ci_95": [
+        0.0823,
+        0.2447
+      ],
+      "median_did": 0.1588,
+      "exact_sign_test_p_two_sided": 0.07681,
+      "permutation_p_two_sided": 0.00183,
+      "wilcoxon_p_two_sided": 0.00336,
+      "frozen_protein_blind_pair_accuracy": {
+        "k": 12,
+        "n": 16,
+        "rate": 0.75,
+        "ci_low": 0.4762,
+        "ci_high": 0.9273,
+        "method": "clopper_pearson_95"
+      },
+      "frozen_protein_blind_did": 0.0
+    },
+    "summary_liu_2024_10_pairs": {
+      "n_pairs": 10,
+      "intended_pair_accuracy": {
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci_low": 0.6915,
+        "ci_high": 1.0,
+        "method": "clopper_pearson_95"
+      },
+      "control_pair_accuracy": {
+        "k": 6,
+        "n": 10,
+        "rate": 0.6,
+        "ci_low": 0.2624,
+        "ci_high": 0.8784,
+        "method": "clopper_pearson_95"
+      },
+      "did_positive_rate": {
+        "k": 9,
+        "n": 10,
+        "rate": 0.9,
+        "ci_low": 0.555,
+        "ci_high": 0.9975,
+        "method": "clopper_pearson_95"
+      },
+      "mean_delta_intended": 0.2558,
+      "mean_delta_control": -0.0072,
+      "mean_did": 0.263,
+      "mean_did_ci_95": [
+        0.1763,
+        0.3487
+      ],
+      "median_did": 0.2897,
+      "exact_sign_test_p_two_sided": 0.02148,
+      "permutation_p_two_sided": 0.00391,
+      "wilcoxon_p_two_sided": 0.00391,
+      "frozen_protein_blind_pair_accuracy": {
+        "k": 7,
+        "n": 10,
+        "rate": 0.7,
+        "ci_low": 0.3475,
+        "ci_high": 0.9333,
+        "method": "clopper_pearson_95"
+      },
+      "frozen_protein_blind_did": 0.0
+    },
+    "summary_non_liu_6_pairs": {
+      "n_pairs": 6,
+      "intended_pair_accuracy": {
+        "k": 4,
+        "n": 6,
+        "rate": 0.6667,
+        "ci_low": 0.2228,
+        "ci_high": 0.9567,
+        "method": "clopper_pearson_95"
+      },
+      "control_pair_accuracy": {
+        "k": 2,
+        "n": 6,
+        "rate": 0.3333,
+        "ci_low": 0.0433,
+        "ci_high": 0.7772,
+        "method": "clopper_pearson_95"
+      },
+      "did_positive_rate": {
+        "k": 3,
+        "n": 6,
+        "rate": 0.5,
+        "ci_low": 0.1181,
+        "ci_high": 0.8819,
+        "method": "clopper_pearson_95"
+      },
+      "mean_delta_intended": -0.0026,
+      "mean_delta_control": -0.0093,
+      "mean_did": 0.0067,
+      "mean_did_ci_95": [
+        -0.0427,
+        0.0508
+      ],
+      "median_did": 0.0019,
+      "exact_sign_test_p_two_sided": 1.0,
+      "permutation_p_two_sided": 0.90625,
+      "wilcoxon_p_two_sided": 1.0,
+      "frozen_protein_blind_pair_accuracy": {
+        "k": 5,
+        "n": 6,
+        "rate": 0.8333,
+        "ci_low": 0.3588,
+        "ci_high": 0.9958,
+        "method": "clopper_pearson_95"
+      },
+      "frozen_protein_blind_did": 0.0
+    },
+    "summary_assigned_stereocenters_only": {
+      "n_pairs": 6,
+      "intended_pair_accuracy": {
+        "k": 4,
+        "n": 6,
+        "rate": 0.6667,
+        "ci_low": 0.2228,
+        "ci_high": 0.9567,
+        "method": "clopper_pearson_95"
+      },
+      "control_pair_accuracy": {
+        "k": 2,
+        "n": 6,
+        "rate": 0.3333,
+        "ci_low": 0.0433,
+        "ci_high": 0.7772,
+        "method": "clopper_pearson_95"
+      },
+      "did_positive_rate": {
+        "k": 3,
+        "n": 6,
+        "rate": 0.5,
+        "ci_low": 0.1181,
+        "ci_high": 0.8819,
+        "method": "clopper_pearson_95"
+      },
+      "mean_delta_intended": -0.0026,
+      "mean_delta_control": -0.0093,
+      "mean_did": 0.0067,
+      "mean_did_ci_95": [
+        -0.0427,
+        0.0508
+      ],
+      "median_did": 0.0019,
+      "exact_sign_test_p_two_sided": 1.0,
+      "permutation_p_two_sided": 0.90625,
+      "wilcoxon_p_two_sided": 1.0,
+      "frozen_protein_blind_pair_accuracy": {
+        "k": 5,
+        "n": 6,
+        "rate": 0.8333,
+        "ci_low": 0.3588,
+        "ci_high": 0.9958,
+        "method": "clopper_pearson_95"
+      },
+      "frozen_protein_blind_did": 0.0
+    },
+    "leave_one_study_out": {
+      "drop_CHEMBL3379139": {
+        "n_pairs": 15,
+        "intended_pair_accuracy": {
+          "k": 14,
+          "n": 15,
+          "rate": 0.9333,
+          "ci_low": 0.6805,
+          "ci_high": 0.9983,
+          "method": "clopper_pearson_95"
+        },
+        "control_pair_accuracy": {
+          "k": 8,
+          "n": 15,
+          "rate": 0.5333,
+          "ci_low": 0.2659,
+          "ci_high": 0.7873,
+          "method": "clopper_pearson_95"
+        },
+        "did_positive_rate": {
+          "k": 12,
+          "n": 15,
+          "rate": 0.8,
+          "ci_low": 0.5191,
+          "ci_high": 0.9567,
+          "method": "clopper_pearson_95"
+        },
+        "mean_delta_intended": 0.1722,
+        "mean_delta_control": -0.0072,
+        "mean_did": 0.1793,
+        "mean_did_ci_95": [
+          0.0938,
+          0.2645
+        ],
+        "median_did": 0.163,
+        "exact_sign_test_p_two_sided": 0.03516,
+        "permutation_p_two_sided": 0.00171,
+        "wilcoxon_p_two_sided": 0.00201,
+        "frozen_protein_blind_pair_accuracy": {
+          "k": 11,
+          "n": 15,
+          "rate": 0.7333,
+          "ci_low": 0.449,
+          "ci_high": 0.9221,
+          "method": "clopper_pearson_95"
+        },
+        "frozen_protein_blind_did": 0.0
+      },
+      "drop_CHEMBL4688201": {
+        "n_pairs": 15,
+        "intended_pair_accuracy": {
+          "k": 14,
+          "n": 15,
+          "rate": 0.9333,
+          "ci_low": 0.6805,
+          "ci_high": 0.9983,
+          "method": "clopper_pearson_95"
+        },
+        "control_pair_accuracy": {
+          "k": 8,
+          "n": 15,
+          "rate": 0.5333,
+          "ci_low": 0.2659,
+          "ci_high": 0.7873,
+          "method": "clopper_pearson_95"
+        },
+        "did_positive_rate": {
+          "k": 12,
+          "n": 15,
+          "rate": 0.8,
+          "ci_low": 0.5191,
+          "ci_high": 0.9567,
+          "method": "clopper_pearson_95"
+        },
+        "mean_delta_intended": 0.1728,
+        "mean_delta_control": -0.0063,
+        "mean_did": 0.179,
+        "mean_did_ci_95": [
+          0.0928,
+          0.2636
+        ],
+        "median_did": 0.163,
+        "exact_sign_test_p_two_sided": 0.03516,
+        "permutation_p_two_sided": 0.00177,
+        "wilcoxon_p_two_sided": 0.00262,
+        "frozen_protein_blind_pair_accuracy": {
+          "k": 12,
+          "n": 15,
+          "rate": 0.8,
+          "ci_low": 0.5191,
+          "ci_high": 0.9567,
+          "method": "clopper_pearson_95"
+        },
+        "frozen_protein_blind_did": 0.0
+      },
+      "drop_CHEMBL6101196": {
+        "n_pairs": 13,
+        "intended_pair_accuracy": {
+          "k": 11,
+          "n": 13,
+          "rate": 0.8462,
+          "ci_low": 0.5455,
+          "ci_high": 0.9808,
+          "method": "clopper_pearson_95"
+        },
+        "control_pair_accuracy": {
+          "k": 7,
+          "n": 13,
+          "rate": 0.5385,
+          "ci_low": 0.2513,
+          "ci_high": 0.8078,
+          "method": "clopper_pearson_95"
+        },
+        "did_positive_rate": {
+          "k": 10,
+          "n": 13,
+          "rate": 0.7692,
+          "ci_low": 0.4619,
+          "ci_high": 0.9496,
+          "method": "clopper_pearson_95"
+        },
+        "mean_delta_intended": 0.1919,
+        "mean_delta_control": -0.0092,
+        "mean_did": 0.201,
+        "mean_did_ci_95": [
+          0.1051,
+          0.2826
+        ],
+        "median_did": 0.1723,
+        "exact_sign_test_p_two_sided": 0.09229,
+        "permutation_p_two_sided": 0.00317,
+        "wilcoxon_p_two_sided": 0.00464,
+        "frozen_protein_blind_pair_accuracy": {
+          "k": 9,
+          "n": 13,
+          "rate": 0.6923,
+          "ci_low": 0.3857,
+          "ci_high": 0.9091,
+          "method": "clopper_pearson_95"
+        },
+        "frozen_protein_blind_did": 0.0
+      },
+      "drop_Liu_2024_JMedChem_CHEMBL5589507": {
+        "n_pairs": 6,
+        "intended_pair_accuracy": {
+          "k": 4,
+          "n": 6,
+          "rate": 0.6667,
+          "ci_low": 0.2228,
+          "ci_high": 0.9567,
+          "method": "clopper_pearson_95"
+        },
+        "control_pair_accuracy": {
+          "k": 2,
+          "n": 6,
+          "rate": 0.3333,
+          "ci_low": 0.0433,
+          "ci_high": 0.7772,
+          "method": "clopper_pearson_95"
+        },
+        "did_positive_rate": {
+          "k": 3,
+          "n": 6,
+          "rate": 0.5,
+          "ci_low": 0.1181,
+          "ci_high": 0.8819,
+          "method": "clopper_pearson_95"
+        },
+        "mean_delta_intended": -0.0026,
+        "mean_delta_control": -0.0093,
+        "mean_did": 0.0067,
+        "mean_did_ci_95": [
+          -0.0427,
+          0.0508
+        ],
+        "median_did": 0.0019,
+        "exact_sign_test_p_two_sided": 1.0,
+        "permutation_p_two_sided": 0.90625,
+        "wilcoxon_p_two_sided": 1.0,
+        "frozen_protein_blind_pair_accuracy": {
+          "k": 5,
+          "n": 6,
+          "rate": 0.8333,
+          "ci_low": 0.3588,
+          "ci_high": 0.9958,
+          "method": "clopper_pearson_95"
+        },
+        "frozen_protein_blind_did": 0.0
+      },
+      "drop_PubChem_AID504536": {
+        "n_pairs": 15,
+        "intended_pair_accuracy": {
+          "k": 13,
+          "n": 15,
+          "rate": 0.8667,
+          "ci_low": 0.5954,
+          "ci_high": 0.9834,
+          "method": "clopper_pearson_95"
+        },
+        "control_pair_accuracy": {
+          "k": 7,
+          "n": 15,
+          "rate": 0.4667,
+          "ci_low": 0.2127,
+          "ci_high": 0.7341,
+          "method": "clopper_pearson_95"
+        },
+        "did_positive_rate": {
+          "k": 11,
+          "n": 15,
+          "rate": 0.7333,
+          "ci_low": 0.449,
+          "ci_high": 0.9221,
+          "method": "clopper_pearson_95"
+        },
+        "mean_delta_intended": 0.1677,
+        "mean_delta_control": -0.009,
+        "mean_did": 0.1767,
+        "mean_did_ci_95": [
+          0.0883,
+          0.2603
+        ],
+        "median_did": 0.163,
+        "exact_sign_test_p_two_sided": 0.11847,
+        "permutation_p_two_sided": 0.00195,
+        "wilcoxon_p_two_sided": 0.00427,
+        "frozen_protein_blind_pair_accuracy": {
+          "k": 11,
+          "n": 15,
+          "rate": 0.7333,
+          "ci_low": 0.449,
+          "ci_high": 0.9221,
+          "method": "clopper_pearson_95"
+        },
+        "frozen_protein_blind_did": 0.0
+      }
+    },
+    "pairs": [
+      {
+        "pair_id": "PIN1_SP_01",
+        "pair_type": "similarity_pair",
+        "study_cluster": "Liu_2024_JMedChem_CHEMBL5589507",
+        "tanimoto": 0.6667,
+        "active_id": "CHEMBL5591180",
+        "inactive_id": "CHEMBL5597668",
+        "active_inchikey": "QMUZXRGNTODESB-UHFFFAOYSA-N",
+        "inactive_inchikey": "BAYNEOHPBDBQNS-UHFFFAOYSA-N",
+        "active_ac50_um": 0.025,
+        "same_assay_adjudication": {
+          "active_fp_ic50": {
+            "kd_um": 0.025,
+            "fp_ic50_relation": "=",
+            "fp_ic50_um": 0.15
+          },
+          "inactive_fp_ic50": {
+            "kd_um": 50.98,
+            "fp_ic50_relation": ">",
+            "fp_ic50_um": 100.0
+          },
+          "note": "Adjudicated on same-assay CHEMBL5589507 FP IC50 (doi:10.1021/acs.jmedchem.4c01412)"
+        },
+        "unassigned_stereocenters": {
+          "active": 1,
+          "inactive": 1,
+          "any_unassigned": true
+        },
+        "prob_intended_pin1_active": 0.8559,
+        "prob_intended_pin1_inactive": 0.4674,
+        "prob_control_pgdh_active": 0.1412,
+        "prob_control_pgdh_inactive": 0.1378,
+        "delta_intended": 0.3885,
+        "delta_control": 0.0034,
+        "did_prob": 0.3851,
+        "protein_blind_active": 0.1361,
+        "protein_blind_inactive": 0.2619,
+        "protein_blind_delta": -0.1258
+      },
+      {
+        "pair_id": "PIN1_SP_02",
+        "pair_type": "similarity_pair",
+        "study_cluster": "CHEMBL6101196",
+        "tanimoto": 0.5714,
+        "active_id": "CHEMBL6120754",
+        "inactive_id": "CHEMBL6143710",
+        "active_inchikey": "RCSIXGPWIQUBAG-UHFFFAOYSA-N",
+        "inactive_inchikey": "DNVKQDYKHMTRTC-UHFFFAOYSA-N",
+        "active_ac50_um": 0.0644,
+        "same_assay_adjudication": {
+          "active_fp_ic50": null,
+          "inactive_fp_ic50": null,
+          "note": "Same-assay source: chembl:CHEMBL2288:CHEMBL6101196"
+        },
+        "unassigned_stereocenters": {
+          "active": 0,
+          "inactive": 0,
+          "any_unassigned": false
+        },
+        "prob_intended_pin1_active": 0.2207,
+        "prob_intended_pin1_inactive": 0.2205,
+        "prob_control_pgdh_active": 0.323,
+        "prob_control_pgdh_inactive": 0.3845,
+        "delta_intended": 0.0002,
+        "delta_control": -0.0615,
+        "did_prob": 0.0617,
+        "protein_blind_active": 0.4039,
+        "protein_blind_inactive": 0.2307,
+        "protein_blind_delta": 0.1732
+      },
+      {
+        "pair_id": "PIN1_SP_03",
+        "pair_type": "similarity_pair",
+        "study_cluster": "Liu_2024_JMedChem_CHEMBL5589507",
+        "tanimoto": 0.6375,
+        "active_id": "CHEMBL5598027",
+        "inactive_id": "CHEMBL5596526",
+        "active_inchikey": "KRGJQWGEXXUEAO-UHFFFAOYSA-N",
+        "inactive_inchikey": "FCSHMEGCUJVNBF-UHFFFAOYSA-N",
+        "active_ac50_um": 0.093,
+        "same_assay_adjudication": {
+          "active_fp_ic50": {
+            "kd_um": 0.093,
+            "fp_ic50_relation": "=",
+            "fp_ic50_um": 0.22
+          },
+          "inactive_fp_ic50": {
+            "fp_ic50_relation": ">",
+            "fp_ic50_um": 100.0
+          },
+          "note": "Adjudicated on same-assay CHEMBL5589507 FP IC50 (doi:10.1021/acs.jmedchem.4c01412)"
+        },
+        "unassigned_stereocenters": {
+          "active": 3,
+          "inactive": 1,
+          "any_unassigned": true
+        },
+        "prob_intended_pin1_active": 0.7221,
+        "prob_intended_pin1_inactive": 0.3896,
+        "prob_control_pgdh_active": 0.158,
+        "prob_control_pgdh_inactive": 0.2116,
+        "delta_intended": 0.3325,
+        "delta_control": -0.0536,
+        "did_prob": 0.3861,
+        "protein_blind_active": 0.2399,
+        "protein_blind_inactive": 0.2074,
+        "protein_blind_delta": 0.0325
+      },
+      {
+        "pair_id": "PIN1_SP_04",
+        "pair_type": "similarity_pair",
+        "study_cluster": "Liu_2024_JMedChem_CHEMBL5589507",
+        "tanimoto": 0.7397,
+        "active_id": "CHEMBL5589996",
+        "inactive_id": "CHEMBL5598482",
+        "active_inchikey": "LVSHHZHUWFBHGX-UHFFFAOYSA-N",
+        "inactive_inchikey": "HNOOCJMNRPCCAF-UHFFFAOYSA-N",
+        "active_ac50_um": 0.13,
+        "same_assay_adjudication": {
+          "active_fp_ic50": {
+            "kd_um": 0.13,
+            "fp_ic50_relation": "=",
+            "fp_ic50_um": 0.66
+          },
+          "inactive_fp_ic50": {
+            "fp_ic50_relation": ">",
+            "fp_ic50_um": 100.0
+          },
+          "note": "Adjudicated on same-assay CHEMBL5589507 FP IC50 (doi:10.1021/acs.jmedchem.4c01412)"
+        },
+        "unassigned_stereocenters": {
+          "active": 3,
+          "inactive": 1,
+          "any_unassigned": true
+        },
+        "prob_intended_pin1_active": 0.6965,
+        "prob_intended_pin1_inactive": 0.6228,
+        "prob_control_pgdh_active": 0.2241,
+        "prob_control_pgdh_inactive": 0.3134,
+        "delta_intended": 0.0737,
+        "delta_control": -0.0893,
+        "did_prob": 0.163,
+        "protein_blind_active": 0.2056,
+        "protein_blind_inactive": 0.1415,
+        "protein_blind_delta": 0.0641
+      },
+      {
+        "pair_id": "PIN1_SP_05",
+        "pair_type": "similarity_pair",
+        "study_cluster": "Liu_2024_JMedChem_CHEMBL5589507",
+        "tanimoto": 0.72,
+        "active_id": "CHEMBL5597295",
+        "inactive_id": "CHEMBL5589890",
+        "active_inchikey": "XUDSPKLHGGAHOB-UHFFFAOYSA-N",
+        "inactive_inchikey": "GYAJRICUIFQQTL-UHFFFAOYSA-N",
+        "active_ac50_um": 0.14,
+        "same_assay_adjudication": {
+          "active_fp_ic50": {
+            "kd_um": 0.14,
+            "fp_ic50_relation": "=",
+            "fp_ic50_um": 0.48
+          },
+          "inactive_fp_ic50": {
+            "fp_ic50_relation": ">",
+            "fp_ic50_um": 100.0
+          },
+          "note": "Adjudicated on same-assay CHEMBL5589507 FP IC50 (doi:10.1021/acs.jmedchem.4c01412)"
+        },
+        "unassigned_stereocenters": {
+          "active": 1,
+          "inactive": 1,
+          "any_unassigned": true
+        },
+        "prob_intended_pin1_active": 0.8341,
+        "prob_intended_pin1_inactive": 0.3937,
+        "prob_control_pgdh_active": 0.2135,
+        "prob_control_pgdh_inactive": 0.1706,
+        "delta_intended": 0.4404,
+        "delta_control": 0.0429,
+        "did_prob": 0.3975,
+        "protein_blind_active": 0.0622,
+        "protein_blind_inactive": 0.1652,
+        "protein_blind_delta": -0.103
+      },
+      {
+        "pair_id": "PIN1_SP_06",
+        "pair_type": "similarity_pair",
+        "study_cluster": "CHEMBL6101196",
+        "tanimoto": 0.8182,
+        "active_id": "CHEMBL6161409",
+        "inactive_id": "CHEMBL6132930",
+        "active_inchikey": "DCMHLFOYESMRJU-UHFFFAOYSA-N",
+        "inactive_inchikey": "QTJXJDLLNGBYJR-UHFFFAOYSA-N",
+        "active_ac50_um": 0.148,
+        "same_assay_adjudication": {
+          "active_fp_ic50": null,
+          "inactive_fp_ic50": null,
+          "note": "Same-assay source: chembl:CHEMBL2288:CHEMBL6101196"
+        },
+        "unassigned_stereocenters": {
+          "active": 0,
+          "inactive": 0,
+          "any_unassigned": false
+        },
+        "prob_intended_pin1_active": 0.2498,
+        "prob_intended_pin1_inactive": 0.2231,
+        "prob_control_pgdh_active": 0.2875,
+        "prob_control_pgdh_inactive": 0.3494,
+        "delta_intended": 0.0267,
+        "delta_control": -0.0619,
+        "did_prob": 0.0886,
+        "protein_blind_active": 0.3312,
+        "protein_blind_inactive": 0.2564,
+        "protein_blind_delta": 0.0748
+      },
+      {
+        "pair_id": "PIN1_SP_07",
+        "pair_type": "similarity_pair",
+        "study_cluster": "Liu_2024_JMedChem_CHEMBL5589507",
+        "tanimoto": 0.7162,
+        "active_id": "CHEMBL5590507",
+        "inactive_id": "CHEMBL5597398",
+        "active_inchikey": "HTXWLTSAWFRCQK-UHFFFAOYSA-N",
+        "inactive_inchikey": "OBKADHPQSBMNJS-UHFFFAOYSA-N",
+        "active_ac50_um": 0.36,
+        "same_assay_adjudication": {
+          "active_fp_ic50": {
+            "kd_um": 0.37,
+            "fp_ic50_relation": "=",
+            "fp_ic50_um": 0.36
+          },
+          "inactive_fp_ic50": {
+            "fp_ic50_relation": ">",
+            "fp_ic50_um": 100.0
+          },
+          "note": "Adjudicated on same-assay CHEMBL5589507 FP IC50 (doi:10.1021/acs.jmedchem.4c01412)"
+        },
+        "unassigned_stereocenters": {
+          "active": 1,
+          "inactive": 1,
+          "any_unassigned": true
+        },
+        "prob_intended_pin1_active": 0.7396,
+        "prob_intended_pin1_inactive": 0.4305,
+        "prob_control_pgdh_active": 0.3335,
+        "prob_control_pgdh_inactive": 0.179,
+        "delta_intended": 0.3091,
+        "delta_control": 0.1545,
+        "did_prob": 0.1546,
+        "protein_blind_active": 0.3368,
+        "protein_blind_inactive": 0.1354,
+        "protein_blind_delta": 0.2014
+      },
+      {
+        "pair_id": "PIN1_SP_08",
+        "pair_type": "similarity_pair",
+        "study_cluster": "Liu_2024_JMedChem_CHEMBL5589507",
+        "tanimoto": 0.5349,
+        "active_id": "CHEMBL5598321",
+        "inactive_id": "CHEMBL5597756",
+        "active_inchikey": "RLNMVTKCUHXSIF-UHFFFAOYSA-N",
+        "inactive_inchikey": "ABNKIAVFFDAJQB-UHFFFAOYSA-N",
+        "active_ac50_um": 0.42,
+        "same_assay_adjudication": {
+          "active_fp_ic50": {
+            "kd_um": 0.42,
+            "fp_ic50_relation": "=",
+            "fp_ic50_um": 0.8
+          },
+          "inactive_fp_ic50": {
+            "fp_ic50_relation": "=",
+            "fp_ic50_um": 25.73
+          },
+          "note": "Adjudicated on same-assay CHEMBL5589507 FP IC50 (doi:10.1021/acs.jmedchem.4c01412)"
+        },
+        "unassigned_stereocenters": {
+          "active": 1,
+          "inactive": 1,
+          "any_unassigned": true
+        },
+        "prob_intended_pin1_active": 0.4818,
+        "prob_intended_pin1_inactive": 0.3862,
+        "prob_control_pgdh_active": 0.1569,
+        "prob_control_pgdh_inactive": 0.4687,
+        "delta_intended": 0.0956,
+        "delta_control": -0.3118,
+        "did_prob": 0.4074,
+        "protein_blind_active": 0.192,
+        "protein_blind_inactive": 0.2324,
+        "protein_blind_delta": -0.0404
+      },
+      {
+        "pair_id": "PIN1_SP_09",
+        "pair_type": "similarity_pair",
+        "study_cluster": "Liu_2024_JMedChem_CHEMBL5589507",
+        "tanimoto": 0.6575,
+        "active_id": "CHEMBL5596995",
+        "inactive_id": "CHEMBL5597598",
+        "active_inchikey": "NEOMMPXJGJTDNU-UHFFFAOYSA-N",
+        "inactive_inchikey": "RGFVQTLLZGGRQM-UHFFFAOYSA-N",
+        "active_ac50_um": 0.64,
+        "same_assay_adjudication": {
+          "active_fp_ic50": {
+            "kd_um": 3.05,
+            "fp_ic50_relation": "=",
+            "fp_ic50_um": 0.64
+          },
+          "inactive_fp_ic50": {
+            "fp_ic50_relation": ">",
+            "fp_ic50_um": 100.0
+          },
+          "note": "Adjudicated on same-assay CHEMBL5589507 FP IC50 (doi:10.1021/acs.jmedchem.4c01412)"
+        },
+        "unassigned_stereocenters": {
+          "active": 1,
+          "inactive": 1,
+          "any_unassigned": true
+        },
+        "prob_intended_pin1_active": 0.5246,
+        "prob_intended_pin1_inactive": 0.3597,
+        "prob_control_pgdh_active": 0.2698,
+        "prob_control_pgdh_inactive": 0.4891,
+        "delta_intended": 0.1649,
+        "delta_control": -0.2193,
+        "did_prob": 0.3842,
+        "protein_blind_active": 0.1298,
+        "protein_blind_inactive": 0.0618,
+        "protein_blind_delta": 0.068
+      },
+      {
+        "pair_id": "PIN1_SP_10",
+        "pair_type": "similarity_pair",
+        "study_cluster": "Liu_2024_JMedChem_CHEMBL5589507",
+        "tanimoto": 0.6232,
+        "active_id": "CHEMBL5597961",
+        "inactive_id": "CHEMBL5596679",
+        "active_inchikey": "OVOJGOCNXIQLBB-UHFFFAOYSA-N",
+        "inactive_inchikey": "MWPZIHNAFGBGBH-UHFFFAOYSA-N",
+        "active_ac50_um": 0.78,
+        "same_assay_adjudication": {
+          "active_fp_ic50": {
+            "kd_um": 0.78,
+            "fp_ic50_relation": "=",
+            "fp_ic50_um": 2.53
+          },
+          "inactive_fp_ic50": {
+            "kd_um": 29.78,
+            "fp_ic50_relation": ">",
+            "fp_ic50_um": 10.0
+          },
+          "note": "Adjudicated on same-assay CHEMBL5589507 FP IC50 (doi:10.1021/acs.jmedchem.4c01412)"
+        },
+        "unassigned_stereocenters": {
+          "active": 1,
+          "inactive": 1,
+          "any_unassigned": true
+        },
+        "prob_intended_pin1_active": 0.6781,
+        "prob_intended_pin1_inactive": 0.2931,
+        "prob_control_pgdh_active": 0.3275,
+        "prob_control_pgdh_inactive": 0.1377,
+        "delta_intended": 0.385,
+        "delta_control": 0.1898,
+        "did_prob": 0.1952,
+        "protein_blind_active": 0.112,
+        "protein_blind_inactive": 0.0661,
+        "protein_blind_delta": 0.0459
+      },
+      {
+        "pair_id": "PIN1_SP_11",
+        "pair_type": "similarity_pair",
+        "study_cluster": "CHEMBL3379139",
+        "tanimoto": 0.831,
+        "active_id": "CHEMBL3357850",
+        "inactive_id": "CHEMBL3357851",
+        "active_inchikey": "GREQHDXRBFCKJO-DPDWJHGJSA-N",
+        "inactive_inchikey": "RYVPHYGDJJEMAV-WZEOZWDXSA-N",
+        "active_ac50_um": 0.83,
+        "same_assay_adjudication": {
+          "active_fp_ic50": null,
+          "inactive_fp_ic50": null,
+          "note": "Same-assay source: chembl:CHEMBL2288:CHEMBL3379139"
+        },
+        "unassigned_stereocenters": {
+          "active": 0,
+          "inactive": 0,
+          "any_unassigned": false
+        },
+        "prob_intended_pin1_active": 0.1878,
+        "prob_intended_pin1_inactive": 0.2281,
+        "prob_control_pgdh_active": 0.0558,
+        "prob_control_pgdh_inactive": 0.076,
+        "delta_intended": -0.0403,
+        "delta_control": -0.0202,
+        "did_prob": -0.0201,
+        "protein_blind_active": 0.7488,
+        "protein_blind_inactive": 0.5642,
+        "protein_blind_delta": 0.1846
+      },
+      {
+        "pair_id": "PIN1_SP_12",
+        "pair_type": "similarity_pair",
+        "study_cluster": "Liu_2024_JMedChem_CHEMBL5589507",
+        "tanimoto": 0.5432,
+        "active_id": "CHEMBL5598139",
+        "inactive_id": "CHEMBL5597691",
+        "active_inchikey": "HXMAGTHPIKFVSL-UHFFFAOYSA-N",
+        "inactive_inchikey": "YGCXDTNCOYRFPQ-UHFFFAOYSA-N",
+        "active_ac50_um": 0.92,
+        "same_assay_adjudication": {
+          "active_fp_ic50": {
+            "kd_um": 0.92,
+            "fp_ic50_relation": "=",
+            "fp_ic50_um": 1.26
+          },
+          "inactive_fp_ic50": {
+            "fp_ic50_relation": ">",
+            "fp_ic50_um": 100.0
+          },
+          "note": "Adjudicated on same-assay CHEMBL5589507 FP IC50 (doi:10.1021/acs.jmedchem.4c01412)"
+        },
+        "unassigned_stereocenters": {
+          "active": 1,
+          "inactive": 1,
+          "any_unassigned": true
+        },
+        "prob_intended_pin1_active": 0.5285,
+        "prob_intended_pin1_inactive": 0.2566,
+        "prob_control_pgdh_active": 0.2728,
+        "prob_control_pgdh_inactive": 0.1732,
+        "delta_intended": 0.2719,
+        "delta_control": 0.0996,
+        "did_prob": 0.1723,
+        "protein_blind_active": 0.1936,
+        "protein_blind_inactive": 0.0501,
+        "protein_blind_delta": 0.1435
+      },
+      {
+        "pair_id": "PIN1_SP_13",
+        "pair_type": "similarity_pair",
+        "study_cluster": "CHEMBL4688201",
+        "tanimoto": 0.7031,
+        "active_id": "CHEMBL4747066",
+        "inactive_id": "CHEMBL4744021",
+        "active_inchikey": "FXJBUDRDWMHMFF-UHFFFAOYSA-N",
+        "inactive_inchikey": "JFZCZTIQCVKBNJ-UHFFFAOYSA-N",
+        "active_ac50_um": 0.95,
+        "same_assay_adjudication": {
+          "active_fp_ic50": null,
+          "inactive_fp_ic50": null,
+          "note": "Same-assay source: chembl:CHEMBL2288:CHEMBL4688201"
+        },
+        "unassigned_stereocenters": {
+          "active": 0,
+          "inactive": 0,
+          "any_unassigned": false
+        },
+        "prob_intended_pin1_active": 0.4761,
+        "prob_intended_pin1_inactive": 0.5255,
+        "prob_control_pgdh_active": 0.4331,
+        "prob_control_pgdh_inactive": 0.4668,
+        "delta_intended": -0.0494,
+        "delta_control": -0.0337,
+        "did_prob": -0.0157,
+        "protein_blind_active": 0.3546,
+        "protein_blind_inactive": 0.5834,
+        "protein_blind_delta": -0.2288
+      },
+      {
+        "pair_id": "PIN1_SP_14",
+        "pair_type": "similarity_pair",
+        "study_cluster": "Liu_2024_JMedChem_CHEMBL5589507",
+        "tanimoto": 0.5316,
+        "active_id": "CHEMBL5596339",
+        "inactive_id": "CHEMBL5596259",
+        "active_inchikey": "QREQNCZEUBAOOX-UHFFFAOYSA-N",
+        "inactive_inchikey": "OLJWCIJGKNKVAT-UHFFFAOYSA-N",
+        "active_ac50_um": 1.22,
+        "same_assay_adjudication": {
+          "active_fp_ic50": {
+            "kd_um": 1.22,
+            "fp_ic50_relation": "=",
+            "fp_ic50_um": 2.94
+          },
+          "inactive_fp_ic50": {
+            "kd_um": 39.29,
+            "fp_ic50_relation": ">",
+            "fp_ic50_um": 10.0
+          },
+          "note": "Adjudicated on same-assay CHEMBL5589507 FP IC50 (doi:10.1021/acs.jmedchem.4c01412)"
+        },
+        "unassigned_stereocenters": {
+          "active": 1,
+          "inactive": 1,
+          "any_unassigned": true
+        },
+        "prob_intended_pin1_active": 0.4371,
+        "prob_intended_pin1_inactive": 0.3408,
+        "prob_control_pgdh_active": 0.2394,
+        "prob_control_pgdh_inactive": 0.1276,
+        "delta_intended": 0.0963,
+        "delta_control": 0.1118,
+        "did_prob": -0.0155,
+        "protein_blind_active": 0.2289,
+        "protein_blind_inactive": 0.0907,
+        "protein_blind_delta": 0.1382
+      },
+      {
+        "pair_id": "PIN1_SP_15",
+        "pair_type": "similarity_pair",
+        "study_cluster": "CHEMBL6101196",
+        "tanimoto": 0.6154,
+        "active_id": "CHEMBL6168253",
+        "inactive_id": "CHEMBL6148064",
+        "active_inchikey": "CLDSWIINZKPTKN-UHFFFAOYSA-N",
+        "inactive_inchikey": "HPVNXZGUVKJDAI-UHFFFAOYSA-N",
+        "active_ac50_um": 1.4649,
+        "same_assay_adjudication": {
+          "active_fp_ic50": null,
+          "inactive_fp_ic50": null,
+          "note": "Same-assay source: chembl:CHEMBL2288:CHEMBL6101196"
+        },
+        "unassigned_stereocenters": {
+          "active": 0,
+          "inactive": 0,
+          "any_unassigned": false
+        },
+        "prob_intended_pin1_active": 0.274,
+        "prob_intended_pin1_inactive": 0.253,
+        "prob_control_pgdh_active": 0.5382,
+        "prob_control_pgdh_inactive": 0.4232,
+        "delta_intended": 0.021,
+        "delta_control": 0.115,
+        "did_prob": -0.094,
+        "protein_blind_active": 0.0639,
+        "protein_blind_inactive": 0.0322,
+        "protein_blind_delta": 0.0317
+      },
+      {
+        "pair_id": "PIN1_SP_16",
+        "pair_type": "similarity_pair",
+        "study_cluster": "PubChem_AID504536",
+        "tanimoto": 0.5312,
+        "active_id": "1607",
+        "inactive_id": "2990",
+        "active_inchikey": "XAKAQCMEMMZUEO-UHFFFAOYSA-N",
+        "inactive_inchikey": "HCJOLYFWJWJPTJ-UHFFFAOYSA-N",
+        "active_ac50_um": 4.7755,
+        "same_assay_adjudication": {
+          "active_fp_ic50": null,
+          "inactive_fp_ic50": null,
+          "note": "Same-assay source: pubchem_aid504536"
+        },
+        "unassigned_stereocenters": {
+          "active": 0,
+          "inactive": 0,
+          "any_unassigned": false
+        },
+        "prob_intended_pin1_active": 0.6863,
+        "prob_intended_pin1_inactive": 0.6603,
+        "prob_control_pgdh_active": 0.6494,
+        "prob_control_pgdh_inactive": 0.6429,
+        "delta_intended": 0.026,
+        "delta_control": 0.0065,
+        "did_prob": 0.0195,
+        "protein_blind_active": 0.9291,
+        "protein_blind_inactive": 0.7222,
+        "protein_blind_delta": 0.2069
+      }
+    ]
+  },
+  "pgdh_similarity_pairs_in_pgdh_vs_pin1": {
+    "summary_12_pairs": {
+      "n_pairs": 12,
+      "intended_pair_accuracy": {
+        "k": 12,
+        "n": 12,
+        "rate": 1.0,
+        "ci_low": 0.7354,
+        "ci_high": 1.0,
+        "method": "clopper_pearson_95"
+      },
+      "control_pair_accuracy": {
+        "k": 7,
+        "n": 12,
+        "rate": 0.5833,
+        "ci_low": 0.2767,
+        "ci_high": 0.8483,
+        "method": "clopper_pearson_95"
+      },
+      "did_positive_rate": {
+        "k": 11,
+        "n": 12,
+        "rate": 0.9167,
+        "ci_low": 0.6152,
+        "ci_high": 0.9979,
+        "method": "clopper_pearson_95"
+      },
+      "mean_delta_intended": 0.312,
+      "mean_delta_control": -0.0088,
+      "mean_did": 0.3208,
+      "mean_did_ci_95": [
+        0.2341,
+        0.3961
+      ],
+      "median_did": 0.3235,
+      "exact_sign_test_p_two_sided": 0.00635,
+      "permutation_p_two_sided": 0.00098,
+      "wilcoxon_p_two_sided": 0.00098,
+      "frozen_protein_blind_pair_accuracy": {
+        "k": 6,
+        "n": 12,
+        "rate": 0.5,
+        "ci_low": 0.2109,
+        "ci_high": 0.7891,
+        "method": "clopper_pearson_95"
+      },
+      "frozen_protein_blind_did": 0.0
+    },
+    "pairs": [
+      {
+        "pair_id": "PGDH_SP_01",
+        "pair_type": "similarity_pair",
+        "study_cluster": "NIH_15PGDH_AID894_AID2429",
+        "tanimoto": 0.8788,
+        "active_id": "1370",
+        "inactive_id": "1009581",
+        "active_inchikey": "BXBNADAPIHHXJQ-UHFFFAOYSA-N",
+        "inactive_inchikey": "ZFJVXSLVRYYZGX-UHFFFAOYSA-N",
+        "active_ac50_um": 0.0631,
+        "prob_intended_pgdh_active": 0.9154,
+        "prob_intended_pgdh_inactive": 0.6429,
+        "prob_control_pin1_active": 0.2118,
+        "prob_control_pin1_inactive": 0.3173,
+        "delta_intended": 0.2725,
+        "delta_control": -0.1055,
+        "did_prob": 0.378,
+        "protein_blind_active": 0.1117,
+        "protein_blind_inactive": 0.1034,
+        "protein_blind_delta": 0.0083
+      },
+      {
+        "pair_id": "PGDH_SP_02",
+        "pair_type": "similarity_pair",
+        "study_cluster": "NIH_15PGDH_AID894_AID2429",
+        "tanimoto": 0.6122,
+        "active_id": "3234274",
+        "inactive_id": "921587",
+        "active_inchikey": "KLZGRCRZGBAWII-UHFFFAOYSA-N",
+        "inactive_inchikey": "WVEZZMMWJAYZCN-UHFFFAOYSA-N",
+        "active_ac50_um": 0.1122,
+        "prob_intended_pgdh_active": 0.7068,
+        "prob_intended_pgdh_inactive": 0.2932,
+        "prob_control_pin1_active": 0.401,
+        "prob_control_pin1_inactive": 0.4831,
+        "delta_intended": 0.4136,
+        "delta_control": -0.0821,
+        "did_prob": 0.4957,
+        "protein_blind_active": 0.315,
+        "protein_blind_inactive": 0.3332,
+        "protein_blind_delta": -0.0182
+      },
+      {
+        "pair_id": "PGDH_SP_03",
+        "pair_type": "similarity_pair",
+        "study_cluster": "NIH_15PGDH_AID894_AID2429",
+        "tanimoto": 0.5441,
+        "active_id": "2997804",
+        "inactive_id": "2999786",
+        "active_inchikey": "CNXZBVFXBIHCNH-UHFFFAOYSA-N",
+        "inactive_inchikey": "HSSAMQKRQGWFEL-UHFFFAOYSA-N",
+        "active_ac50_um": 0.1259,
+        "prob_intended_pgdh_active": 0.6449,
+        "prob_intended_pgdh_inactive": 0.4427,
+        "prob_control_pin1_active": 0.2915,
+        "prob_control_pin1_inactive": 0.2677,
+        "delta_intended": 0.2022,
+        "delta_control": 0.0238,
+        "did_prob": 0.1784,
+        "protein_blind_active": 0.6667,
+        "protein_blind_inactive": 0.0088,
+        "protein_blind_delta": 0.6579
+      },
+      {
+        "pair_id": "PGDH_SP_04",
+        "pair_type": "similarity_pair",
+        "study_cluster": "NIH_15PGDH_AID894_AID2429",
+        "tanimoto": 0.6,
+        "active_id": "301653",
+        "inactive_id": "7489",
+        "active_inchikey": "FWPQAYDKDSTZHK-UHFFFAOYSA-N",
+        "inactive_inchikey": "KKEYFWRCBNTPAC-UHFFFAOYSA-N",
+        "active_ac50_um": 0.1995,
+        "prob_intended_pgdh_active": 0.412,
+        "prob_intended_pgdh_inactive": 0.2393,
+        "prob_control_pin1_active": 0.2339,
+        "prob_control_pin1_inactive": 0.316,
+        "delta_intended": 0.1727,
+        "delta_control": -0.0821,
+        "did_prob": 0.2548,
+        "protein_blind_active": 0.3129,
+        "protein_blind_inactive": 0.4857,
+        "protein_blind_delta": -0.1728
+      },
+      {
+        "pair_id": "PGDH_SP_05",
+        "pair_type": "similarity_pair",
+        "study_cluster": "NIH_15PGDH_AID894_AID2429",
+        "tanimoto": 0.5273,
+        "active_id": "1069750",
+        "inactive_id": "1437827",
+        "active_inchikey": "XOQHFVPPBHUJLU-UHFFFAOYSA-N",
+        "inactive_inchikey": "KGIUJRGQOQHMBY-UHFFFAOYSA-N",
+        "active_ac50_um": 0.1995,
+        "prob_intended_pgdh_active": 0.944,
+        "prob_intended_pgdh_inactive": 0.5539,
+        "prob_control_pin1_active": 0.2745,
+        "prob_control_pin1_inactive": 0.263,
+        "delta_intended": 0.3901,
+        "delta_control": 0.0115,
+        "did_prob": 0.3786,
+        "protein_blind_active": 0.0072,
+        "protein_blind_inactive": 0.0012,
+        "protein_blind_delta": 0.006
+      },
+      {
+        "pair_id": "PGDH_SP_06",
+        "pair_type": "similarity_pair",
+        "study_cluster": "NIH_15PGDH_AID894_AID2429",
+        "tanimoto": 0.6136,
+        "active_id": "2890",
+        "inactive_id": "2952447",
+        "active_inchikey": "LJUNPHMOGNFFOS-UHFFFAOYSA-N",
+        "inactive_inchikey": "WMRBTTICAUAOEB-UHFFFAOYSA-N",
+        "active_ac50_um": 0.2239,
+        "prob_intended_pgdh_active": 0.9158,
+        "prob_intended_pgdh_inactive": 0.3654,
+        "prob_control_pin1_active": 0.2267,
+        "prob_control_pin1_inactive": 0.1725,
+        "delta_intended": 0.5504,
+        "delta_control": 0.0542,
+        "did_prob": 0.4962,
+        "protein_blind_active": 0.1303,
+        "protein_blind_inactive": 0.2102,
+        "protein_blind_delta": -0.0799
+      },
+      {
+        "pair_id": "PGDH_SP_07",
+        "pair_type": "similarity_pair",
+        "study_cluster": "NIH_15PGDH_AID894_AID2429",
+        "tanimoto": 0.5714,
+        "active_id": "659809",
+        "inactive_id": "3137721",
+        "active_inchikey": "IWKPAHWKPGDXQM-UHFFFAOYSA-N",
+        "inactive_inchikey": "VIYNPWILURWZPA-UHFFFAOYSA-N",
+        "active_ac50_um": 0.2512,
+        "prob_intended_pgdh_active": 0.8582,
+        "prob_intended_pgdh_inactive": 0.4974,
+        "prob_control_pin1_active": 0.2808,
+        "prob_control_pin1_inactive": 0.2591,
+        "delta_intended": 0.3608,
+        "delta_control": 0.0217,
+        "did_prob": 0.3391,
+        "protein_blind_active": 0.3367,
+        "protein_blind_inactive": 0.0555,
+        "protein_blind_delta": 0.2812
+      },
+      {
+        "pair_id": "PGDH_SP_08",
+        "pair_type": "similarity_pair",
+        "study_cluster": "NIH_15PGDH_AID894_AID2429",
+        "tanimoto": 0.6731,
+        "active_id": "707716",
+        "inactive_id": "613092",
+        "active_inchikey": "FVNNYBWGXRDHNG-UHFFFAOYSA-N",
+        "inactive_inchikey": "SZGVOSLMLBHQDE-UHFFFAOYSA-N",
+        "active_ac50_um": 0.2512,
+        "prob_intended_pgdh_active": 0.8414,
+        "prob_intended_pgdh_inactive": 0.4661,
+        "prob_control_pin1_active": 0.3983,
+        "prob_control_pin1_inactive": 0.3308,
+        "delta_intended": 0.3753,
+        "delta_control": 0.0675,
+        "did_prob": 0.3078,
+        "protein_blind_active": 0.1181,
+        "protein_blind_inactive": 0.2897,
+        "protein_blind_delta": -0.1716
+      },
+      {
+        "pair_id": "PGDH_SP_09",
+        "pair_type": "similarity_pair",
+        "study_cluster": "NIH_15PGDH_AID894_AID2429",
+        "tanimoto": 0.5636,
+        "active_id": "3237640",
+        "inactive_id": "700001",
+        "active_inchikey": "ZVGIGYPSULULCS-UHFFFAOYSA-N",
+        "inactive_inchikey": "RHPVPBNKURDNMV-UHFFFAOYSA-N",
+        "active_ac50_um": 0.2512,
+        "prob_intended_pgdh_active": 0.9544,
+        "prob_intended_pgdh_inactive": 0.5789,
+        "prob_control_pin1_active": 0.4116,
+        "prob_control_pin1_inactive": 0.5167,
+        "delta_intended": 0.3755,
+        "delta_control": -0.1051,
+        "did_prob": 0.4806,
+        "protein_blind_active": 0.1818,
+        "protein_blind_inactive": 0.3441,
+        "protein_blind_delta": -0.1623
+      },
+      {
+        "pair_id": "PGDH_SP_10",
+        "pair_type": "similarity_pair",
+        "study_cluster": "NIH_15PGDH_AID894_AID2429",
+        "tanimoto": 0.7368,
+        "active_id": "1370112",
+        "inactive_id": "1046582",
+        "active_inchikey": "AYOAFHISXLNZCI-UHFFFAOYSA-N",
+        "inactive_inchikey": "APPISXLWZYHSDY-UHFFFAOYSA-N",
+        "active_ac50_um": 0.2818,
+        "prob_intended_pgdh_active": 0.9405,
+        "prob_intended_pgdh_inactive": 0.6484,
+        "prob_control_pin1_active": 0.3589,
+        "prob_control_pin1_inactive": 0.3649,
+        "delta_intended": 0.2921,
+        "delta_control": -0.006,
+        "did_prob": 0.2981,
+        "protein_blind_active": 0.1547,
+        "protein_blind_inactive": 0.2851,
+        "protein_blind_delta": -0.1304
+      },
+      {
+        "pair_id": "PGDH_SP_11",
+        "pair_type": "similarity_pair",
+        "study_cluster": "NIH_15PGDH_AID894_AID2429",
+        "tanimoto": 0.7073,
+        "active_id": "3241410",
+        "inactive_id": "758205",
+        "active_inchikey": "QSRLSFVKIVMJAJ-UHFFFAOYSA-N",
+        "inactive_inchikey": "HNFRXZMDJDRDTA-UHFFFAOYSA-N",
+        "active_ac50_um": 0.2818,
+        "prob_intended_pgdh_active": 0.964,
+        "prob_intended_pgdh_inactive": 0.6618,
+        "prob_control_pin1_active": 0.2664,
+        "prob_control_pin1_inactive": 0.2344,
+        "delta_intended": 0.3022,
+        "delta_control": 0.032,
+        "did_prob": 0.2702,
+        "protein_blind_active": 0.3865,
+        "protein_blind_inactive": 0.2623,
+        "protein_blind_delta": 0.1242
+      },
+      {
+        "pair_id": "PGDH_SP_12",
+        "pair_type": "similarity_pair",
+        "study_cluster": "NIH_15PGDH_AID894_AID2429",
+        "tanimoto": 0.7846,
+        "active_id": "135450653",
+        "inactive_id": "135401733",
+        "active_inchikey": "DNMBYEQXONUABP-UHFFFAOYSA-N",
+        "inactive_inchikey": "HZJKCHWJNQZSJQ-UHFFFAOYSA-N",
+        "active_ac50_um": 0.3162,
+        "prob_intended_pgdh_active": 0.6686,
+        "prob_intended_pgdh_inactive": 0.6319,
+        "prob_control_pin1_active": 0.4635,
+        "prob_control_pin1_inactive": 0.3993,
+        "delta_intended": 0.0367,
+        "delta_control": 0.0642,
+        "did_prob": -0.0275,
+        "protein_blind_active": 0.7724,
+        "protein_blind_inactive": 0.5909,
+        "protein_blind_delta": 0.1815
+      }
+    ]
+  },
+  "pooled_bidirectional_28_pairs": {
+    "n_pairs": 28,
+    "intended_pair_accuracy": {
+      "k": 26,
+      "n": 28,
+      "rate": 0.9286,
+      "ci_low": 0.765,
+      "ci_high": 0.9912,
+      "method": "clopper_pearson_95"
+    },
+    "control_pair_accuracy": {
+      "k": 15,
+      "n": 28,
+      "rate": 0.5357,
+      "ci_low": 0.3387,
+      "ci_high": 0.7249,
+      "method": "clopper_pearson_95"
+    },
+    "did_positive_rate": {
+      "k": 23,
+      "n": 28,
+      "rate": 0.8214,
+      "ci_low": 0.6311,
+      "ci_high": 0.9394,
+      "method": "clopper_pearson_95"
+    },
+    "mean_delta_intended": 0.2245,
+    "mean_delta_control": -0.0083,
+    "mean_did": 0.2329,
+    "mean_did_ci_95": [
+      0.1641,
+      0.2979
+    ],
+    "median_did": 0.2625,
+    "exact_sign_test_p_two_sided": 0.00091,
+    "permutation_p_two_sided": 0.0001,
+    "wilcoxon_p_two_sided": 0.0
+  }
+}

@@ -1,0 +1,396 @@
+[
+  {
+    "name": "SW033291",
+    "inchikey": "LCYAYKSMOVLVRL-UHFFFAOYSA-N",
+    "smiles": "CCCCS(=O)c1sc2nc(-c3cccs3)cc(-c3ccccc3)c2c1N",
+    "apo": {
+      "prob": 0.8536,
+      "log10_uM": -1.8407,
+      "ic50_uM": 0.0144,
+      "iptm": 0.9834,
+      "plddt": 97.08,
+      "strain_glob": 9.666,
+      "wall_sec": 117.1,
+      "triad": {
+        "catalytic_contact_count": 3,
+        "catalytic_hbond_count": 3,
+        "min_catalytic_heavy_dist_angstrom": 2.718,
+        "min_catalytic_hbond_dist_angstrom": 2.718,
+        "per_residue_heavy_angstrom": {
+          "SER138": 2.718,
+          "GLN148": 2.837,
+          "TYR151": 2.873,
+          "LYS155": 5.865
+        },
+        "per_residue_polar_angstrom": {
+          "SER138": 2.718,
+          "GLN148": 2.837,
+          "TYR151": 2.873,
+          "LYS155": 6.781
+        }
+      },
+      "cif_path": "artifacts/folding/15-pgdh_LCYAYKSMOVLVRL-UHFFFAOYSA-N_full/out/boltz_results_15-pgdh_LCYAYKSMOVLVRL/predictions/15-pgdh_LCYAYKSMOVLVRL/15-pgdh_LCYAYKSMOVLVRL_model_0.cif"
+    },
+    "holo_nad": {
+      "prob": 0.9354,
+      "log10_uM": -1.8121,
+      "ic50_uM": 0.0154,
+      "iptm": 0.9862,
+      "plddt": 97.41,
+      "strain_glob": 9.165,
+      "wall_sec": 140.41,
+      "triad": {
+        "catalytic_contact_count": 3,
+        "catalytic_hbond_count": 3,
+        "min_catalytic_heavy_dist_angstrom": 2.72,
+        "min_catalytic_hbond_dist_angstrom": 2.72,
+        "per_residue_heavy_angstrom": {
+          "SER138": 2.72,
+          "GLN148": 2.797,
+          "TYR151": 2.847,
+          "LYS155": 5.828
+        },
+        "per_residue_polar_angstrom": {
+          "SER138": 2.72,
+          "GLN148": 2.797,
+          "TYR151": 2.847,
+          "LYS155": 6.771
+        }
+      },
+      "pocket_contacts": [
+        "ASN95",
+        "SER138",
+        "LEU139",
+        "ALA140",
+        "MET143",
+        "VAL145",
+        "GLN147",
+        "GLN148",
+        "TYR151",
+        "PRO183",
+        "GLY184",
+        "PHE185",
+        "ILE190",
+        "LEU191",
+        "ILE194",
+        "HIS209",
+        "ILE210",
+        "MET213",
+        "TYR217",
+        "THR246"
+      ],
+      "cif_path": "artifacts/folding/phase2_calibration/15-pgdh-holo_LCYAYKSMOVLVRL-UHFFFAOYSA-N_full/out/boltz_results_15-pgdh-holo_LCYAYKSMOVLVRL/predictions/15-pgdh-holo_LCYAYKSMOVLVRL/15-pgdh-holo_LCYAYKSMOVLVRL_model_0.cif"
+    }
+  },
+  {
+    "name": "PIRFENIDONE",
+    "inchikey": "ISWRGOKTTBVCFA-UHFFFAOYSA-N",
+    "smiles": "Cc1ccc(=O)n(-c2ccccc2)c1",
+    "apo": {
+      "prob": 0.5226,
+      "log10_uM": 0.3156,
+      "ic50_uM": 2.0682,
+      "iptm": 0.9357,
+      "plddt": 89.99,
+      "strain_glob": 4.252,
+      "wall_sec": 117.48,
+      "triad": {
+        "catalytic_contact_count": 3,
+        "catalytic_hbond_count": 1,
+        "min_catalytic_heavy_dist_angstrom": 2.585,
+        "min_catalytic_hbond_dist_angstrom": 2.585,
+        "per_residue_heavy_angstrom": {
+          "SER138": 2.585,
+          "GLN148": 2.59,
+          "TYR151": 3.837,
+          "LYS155": 6.783
+        },
+        "per_residue_polar_angstrom": {
+          "SER138": 2.585,
+          "GLN148": 5.577,
+          "TYR151": 5.564,
+          "LYS155": 8.994
+        }
+      },
+      "cif_path": "artifacts/folding/discovery/15-pgdh_ISWRGOKTTBVCFA-UHFFFAOYSA-N_full/out/boltz_results_15-pgdh_ISWRGOKTTBVCFA/predictions/15-pgdh_ISWRGOKTTBVCFA/15-pgdh_ISWRGOKTTBVCFA_model_0.cif"
+    },
+    "holo_nad": {
+      "prob": 0.6566,
+      "log10_uM": -0.09,
+      "ic50_uM": 0.8128,
+      "iptm": 0.9691,
+      "plddt": 95.46,
+      "strain_glob": 2.705,
+      "wall_sec": 140.44,
+      "triad": {
+        "catalytic_contact_count": 3,
+        "catalytic_hbond_count": 2,
+        "min_catalytic_heavy_dist_angstrom": 2.672,
+        "min_catalytic_hbond_dist_angstrom": 2.672,
+        "per_residue_heavy_angstrom": {
+          "SER138": 2.869,
+          "GLN148": 3.454,
+          "TYR151": 2.672,
+          "LYS155": 5.743
+        },
+        "per_residue_polar_angstrom": {
+          "SER138": 2.869,
+          "GLN148": 4.248,
+          "TYR151": 2.672,
+          "LYS155": 6.615
+        }
+      },
+      "pocket_contacts": [
+        "ASN95",
+        "SER138",
+        "LEU139",
+        "ALA140",
+        "VAL145",
+        "GLN148",
+        "TYR151",
+        "PRO183",
+        "GLY184",
+        "PHE185",
+        "ILE190",
+        "LEU191",
+        "ILE194",
+        "ILE210"
+      ],
+      "cif_path": "artifacts/folding/phase2_calibration/15-pgdh-holo_ISWRGOKTTBVCFA-UHFFFAOYSA-N_full/out/boltz_results_15-pgdh-holo_ISWRGOKTTBVCFA/predictions/15-pgdh-holo_ISWRGOKTTBVCFA/15-pgdh-holo_ISWRGOKTTBVCFA_model_0.cif"
+    }
+  },
+  {
+    "name": "TOLOXATONE",
+    "inchikey": "MXUNKHLAEDCYJL-UHFFFAOYSA-N",
+    "smiles": "Cc1cccc(N2CC(CO)OC2=O)c1",
+    "apo": {
+      "prob": 0.3457,
+      "log10_uM": 0.2356,
+      "ic50_uM": 1.7203,
+      "iptm": 0.9353,
+      "plddt": 93.57,
+      "strain_glob": 5.96,
+      "wall_sec": 117.32,
+      "triad": {
+        "catalytic_contact_count": 3,
+        "catalytic_hbond_count": 2,
+        "min_catalytic_heavy_dist_angstrom": 2.425,
+        "min_catalytic_hbond_dist_angstrom": 2.425,
+        "per_residue_heavy_angstrom": {
+          "SER138": 2.425,
+          "GLN148": 2.986,
+          "TYR151": 3.436,
+          "LYS155": 6.574
+        },
+        "per_residue_polar_angstrom": {
+          "SER138": 2.425,
+          "GLN148": 2.986,
+          "TYR151": 3.626,
+          "LYS155": 7.913
+        }
+      },
+      "cif_path": "artifacts/folding/discovery/15-pgdh_MXUNKHLAEDCYJL-UHFFFAOYSA-N_full/out/boltz_results_15-pgdh_MXUNKHLAEDCYJL/predictions/15-pgdh_MXUNKHLAEDCYJL/15-pgdh_MXUNKHLAEDCYJL_model_0.cif"
+    },
+    "holo_nad": {
+      "prob": 0.6408,
+      "log10_uM": -0.0831,
+      "ic50_uM": 0.8258,
+      "iptm": 0.9659,
+      "plddt": 96.01,
+      "strain_glob": 6.238,
+      "wall_sec": 141.98,
+      "triad": {
+        "catalytic_contact_count": 3,
+        "catalytic_hbond_count": 3,
+        "min_catalytic_heavy_dist_angstrom": 2.596,
+        "min_catalytic_hbond_dist_angstrom": 2.596,
+        "per_residue_heavy_angstrom": {
+          "SER138": 2.596,
+          "GLN148": 2.799,
+          "TYR151": 2.823,
+          "LYS155": 5.695
+        },
+        "per_residue_polar_angstrom": {
+          "SER138": 2.596,
+          "GLN148": 2.799,
+          "TYR151": 2.823,
+          "LYS155": 6.585
+        }
+      },
+      "pocket_contacts": [
+        "ASN95",
+        "SER138",
+        "LEU139",
+        "ALA140",
+        "VAL145",
+        "GLN148",
+        "TYR151",
+        "PRO183",
+        "GLY184",
+        "PHE185",
+        "LEU191",
+        "ILE194",
+        "ILE210",
+        "MET213"
+      ],
+      "cif_path": "artifacts/folding/phase2_calibration/15-pgdh-holo_MXUNKHLAEDCYJL-UHFFFAOYSA-N_full/out/boltz_results_15-pgdh-holo_MXUNKHLAEDCYJL/predictions/15-pgdh-holo_MXUNKHLAEDCYJL/15-pgdh-holo_MXUNKHLAEDCYJL_model_0.cif"
+    }
+  },
+  {
+    "name": "TACRINE",
+    "inchikey": "YLJREFDVOIBQDA-UHFFFAOYSA-N",
+    "smiles": "Nc1c2c(nc3ccccc13)CCCC2",
+    "apo": {
+      "prob": 0.5373,
+      "log10_uM": -0.6824,
+      "ic50_uM": 0.2078,
+      "iptm": 0.9298,
+      "plddt": 86.28,
+      "strain_glob": 0.0,
+      "wall_sec": 111.64,
+      "triad": {
+        "catalytic_contact_count": 3,
+        "catalytic_hbond_count": 2,
+        "min_catalytic_heavy_dist_angstrom": 2.469,
+        "min_catalytic_hbond_dist_angstrom": 2.469,
+        "per_residue_heavy_angstrom": {
+          "SER138": 3.299,
+          "GLN148": 2.469,
+          "TYR151": 3.183,
+          "LYS155": 6.787
+        },
+        "per_residue_polar_angstrom": {
+          "SER138": 3.364,
+          "GLN148": 2.469,
+          "TYR151": 4.051,
+          "LYS155": 8.357
+        }
+      },
+      "cif_path": "artifacts/folding/discovery/15-pgdh_YLJREFDVOIBQDA-UHFFFAOYSA-N_full/out/boltz_results_15-pgdh_YLJREFDVOIBQDA/predictions/15-pgdh_YLJREFDVOIBQDA/15-pgdh_YLJREFDVOIBQDA_model_0.cif"
+    },
+    "holo_nad": {
+      "prob": 0.6735,
+      "log10_uM": -0.8454,
+      "ic50_uM": 0.1428,
+      "iptm": 0.9663,
+      "plddt": 89.99,
+      "strain_glob": 0.076,
+      "wall_sec": 139.67,
+      "triad": {
+        "catalytic_contact_count": 3,
+        "catalytic_hbond_count": 2,
+        "min_catalytic_heavy_dist_angstrom": 2.529,
+        "min_catalytic_hbond_dist_angstrom": 2.529,
+        "per_residue_heavy_angstrom": {
+          "SER138": 3.15,
+          "GLN148": 2.529,
+          "TYR151": 3.107,
+          "LYS155": 6.589
+        },
+        "per_residue_polar_angstrom": {
+          "SER138": 3.287,
+          "GLN148": 2.529,
+          "TYR151": 4.192,
+          "LYS155": 8.206
+        }
+      },
+      "pocket_contacts": [
+        "ASN95",
+        "SER138",
+        "LEU139",
+        "ALA140",
+        "VAL145",
+        "GLN148",
+        "TYR151",
+        "PRO183",
+        "GLY184",
+        "PHE185",
+        "ILE190",
+        "LEU191",
+        "ILE194",
+        "ILE210",
+        "MET213"
+      ],
+      "cif_path": "artifacts/folding/phase2_calibration/15-pgdh-holo_YLJREFDVOIBQDA-UHFFFAOYSA-N_full/out/boltz_results_15-pgdh-holo_YLJREFDVOIBQDA/predictions/15-pgdh-holo_YLJREFDVOIBQDA/15-pgdh-holo_YLJREFDVOIBQDA_model_0.cif"
+    }
+  },
+  {
+    "name": "BUPROPION",
+    "inchikey": "SNPPWIUOZRMYNY-UHFFFAOYSA-N",
+    "smiles": "CC(NC(C)(C)C)C(=O)c1cccc(Cl)c1",
+    "apo": {
+      "prob": 0.3641,
+      "log10_uM": 0.399,
+      "ic50_uM": 2.5061,
+      "iptm": 0.9548,
+      "plddt": 93.96,
+      "strain_glob": 4.607,
+      "wall_sec": 117.74,
+      "triad": {
+        "catalytic_contact_count": 3,
+        "catalytic_hbond_count": 2,
+        "min_catalytic_heavy_dist_angstrom": 2.69,
+        "min_catalytic_hbond_dist_angstrom": 2.69,
+        "per_residue_heavy_angstrom": {
+          "SER138": 2.69,
+          "GLN148": 2.817,
+          "TYR151": 3.353,
+          "LYS155": 6.146
+        },
+        "per_residue_polar_angstrom": {
+          "SER138": 2.69,
+          "GLN148": 3.125,
+          "TYR151": 3.774,
+          "LYS155": 7.767
+        }
+      },
+      "cif_path": "artifacts/folding/discovery/15-pgdh_SNPPWIUOZRMYNY-UHFFFAOYSA-N_full/out/boltz_results_15-pgdh_SNPPWIUOZRMYNY/predictions/15-pgdh_SNPPWIUOZRMYNY/15-pgdh_SNPPWIUOZRMYNY_model_0.cif"
+    },
+    "holo_nad": {
+      "prob": 0.6377,
+      "log10_uM": -0.1509,
+      "ic50_uM": 0.7065,
+      "iptm": 0.9718,
+      "plddt": 95.6,
+      "strain_glob": 4.815,
+      "wall_sec": 140.26,
+      "triad": {
+        "catalytic_contact_count": 3,
+        "catalytic_hbond_count": 2,
+        "min_catalytic_heavy_dist_angstrom": 2.596,
+        "min_catalytic_hbond_dist_angstrom": 2.596,
+        "per_residue_heavy_angstrom": {
+          "SER138": 2.596,
+          "GLN148": 2.757,
+          "TYR151": 3.31,
+          "LYS155": 6.068
+        },
+        "per_residue_polar_angstrom": {
+          "SER138": 2.596,
+          "GLN148": 3.276,
+          "TYR151": 3.689,
+          "LYS155": 7.573
+        }
+      },
+      "pocket_contacts": [
+        "ASN95",
+        "SER138",
+        "LEU139",
+        "ALA140",
+        "MET143",
+        "VAL145",
+        "GLN148",
+        "TYR151",
+        "PRO183",
+        "GLY184",
+        "PHE185",
+        "ILE190",
+        "LEU191",
+        "ILE194",
+        "ILE210",
+        "MET213"
+      ],
+      "cif_path": "artifacts/folding/phase2_calibration/15-pgdh-holo_SNPPWIUOZRMYNY-UHFFFAOYSA-N_full/out/boltz_results_15-pgdh-holo_SNPPWIUOZRMYNY/predictions/15-pgdh-holo_SNPPWIUOZRMYNY/15-pgdh-holo_SNPPWIUOZRMYNY_model_0.cif"
+    }
+  }
+]

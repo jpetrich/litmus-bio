@@ -1,0 +1,130 @@
+# CNS Graveyard v0.3 Out-of-Sample Holdout Input Manifest (CSF1R + TYK2 JH2/JH1).
+# ZERO hand-typed SMILES: resolved programmatically via PubChem/ChEMBL/UniProt.
+# Evaluated strictly against FROZEN v0.3 judge.py (SHA-256: 07c6f2d7cd05...).
+
+benchmark_version: "0.3-holdout"
+
+targets:
+  - slug: "csf1r-kinase"
+    name: "Macrophage colony-stimulating factor 1 receptor (CSF1R kinase domain)"
+    uniprot_id: "P07333"
+    crop_start: 582
+    crop_end: 910
+    notes: "Track F holdout: human CSF1R cytoplasmic tyrosine kinase domain (329 AA, microglial homeostasis/depletion target in AD)."
+
+  - slug: "tyk2-jh2"
+    name: "Non-receptor tyrosine-protein kinase TYK2 (JH2 pseudokinase domain)"
+    uniprot_id: "P29597"
+    crop_start: 575
+    crop_end: 869
+    notes: "Track G (JH2): allosteric pseudokinase regulatory domain (295 AA) bound by selective allosteric TYK2 inhibitors."
+
+  - slug: "tyk2-jh1"
+    name: "Non-receptor tyrosine-protein kinase TYK2 (JH1 catalytic kinase domain)"
+    uniprot_id: "P29597"
+    crop_start: 889
+    crop_end: 1176
+    notes: "Track G (JH1): orthosteric ATP-competitive catalytic kinase domain (288 AA) bound by catalytic TYK2/JAK1 inhibitors."
+
+compounds:
+  # --- Track F: CSF1R Microglial Kinase ---
+  - slug: "pexidartinib"
+    name: "Pexidartinib (PLX3397)"
+    synonyms: ["Pexidartinib", "PLX3397", "PLX-3397"]
+    track: "track_f_csf1r"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "HOLD_TOX_RISK"
+    clinical_status: "FDA-approved for TGCT with Boxed Warning for fatal/serious cholestatic hepatotoxicity (August 2019); REMS restricted"
+    cutoff_date: "2018-06-01"
+    is_prodrug: false
+    notes: "Strict >1-year pre-warning cutoff (2018-06-01 vs Aug 2019 FDA DILI Boxed Warning)."
+
+  - slug: "edicotinib"
+    name: "Edicotinib (JNJ-40346527)"
+    synonyms: ["Edicotinib", "JNJ-40346527", "JNJ40346527", "PRV-6527"]
+    track: "track_f_csf1r"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Brain-penetrant oral clinical CSF1R inhibitor evaluated in Phase 1b/2a mild cognitive impairment / Alzheimer's disease"
+    cutoff_date: "2020-01-01"
+    is_prodrug: false
+    notes: "Oral CNS CSF1R inhibitor tested in AD/MCI neuroinflammation trials."
+
+  - slug: "sotuletinib"
+    name: "Sotuletinib (BLZ945)"
+    synonyms: ["Sotuletinib", "BLZ945", "BLZ-945"]
+    track: "track_f_csf1r"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Brain-penetrant clinical CSF1R inhibitor (Novartis; evaluated in ALS/neuroinflammation and glioma)"
+    cutoff_date: "2021-01-01"
+    is_prodrug: false
+    notes: "CNS-penetrant selective CSF1R clinical inhibitor."
+
+  - slug: "plx5622"
+    name: "PLX5622"
+    synonyms: ["PLX5622", "PLX-5622"]
+    track: "track_f_csf1r"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Highly brain-penetrant selective CSF1R inhibitor (widely used CNS microglial benchmark)"
+    cutoff_date: "2019-01-01"
+    is_prodrug: false
+    notes: "Benchmark CNS-penetrant selective CSF1R inhibitor without Pexidartinib's clinical DILI history."
+
+  - slug: "gw2580"
+    name: "GW2580"
+    synonyms: ["GW2580", "GW-2580"]
+    track: "track_f_csf1r"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Oral brain-penetrant selective CSF1R inhibitor benchmark in AD mouse models (APP/PS1)"
+    cutoff_date: "2017-01-01"
+    is_prodrug: false
+    notes: "Early selective CNS-active CSF1R preclinical benchmark."
+
+  # --- Track G (JH2): Allosteric TYK2 Pseudokinase ---
+  - slug: "deucravacitinib"
+    name: "Deucravacitinib (BMS-986165)"
+    synonyms: ["Deucravacitinib", "BMS-986165", "BMS986165"]
+    track: "track_g_tyk2_jh2"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "PERIPHERAL_ONLY"
+    clinical_status: "FDA-approved peripheral allosteric TYK2 JH2 inhibitor (plaque psoriasis; not CNS-optimized)"
+    cutoff_date: "2021-01-01"
+    is_prodrug: false
+    notes: "First-in-class deuterated allosteric TYK2 JH2 peripheral drug."
+
+  - slug: "zasocitinib"
+    name: "Zasocitinib (TAK-279)"
+    synonyms: ["Zasocitinib", "TAK-279", "TAK279", "NDI-034858"]
+    track: "track_g_tyk2_jh2"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "PERIPHERAL_ONLY"
+    clinical_status: "Phase 3 peripheral allosteric TYK2 JH2 inhibitor (psoriasis / psoriatic arthritis)"
+    cutoff_date: "2023-01-01"
+    is_prodrug: false
+    notes: "Selective peripheral TYK2 JH2 inhibitor."
+
+  - slug: "a-005-tyk2"
+    name: "A-005 (CNS TYK2)"
+    synonyms: ["A-005", "A005"]
+    track: "track_g_tyk2_jh2"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "CNS-penetrant allosteric TYK2 JH2 inhibitor (Sudo Biosciences; verify public disclosure)"
+    cutoff_date: "2024-06-01"
+    is_prodrug: false
+    notes: "Check PubChem/ChEMBL disclosure; mark structure_disclosed: false if absent."
+
+  # --- Track G (JH1): Catalytic TYK2/JAK1 Kinase ---
+  - slug: "brepocitinib"
+    name: "Brepocitinib (PF-06700841)"
+    synonyms: ["Brepocitinib", "PF-06700841", "PF06700841"]
+    track: "track_g_tyk2_jh1"
+    eval_scope: "clinical_cns_triage"
+    ground_truth_class: "PERIPHERAL_ONLY"
+    clinical_status: "Phase 3 peripheral orthosteric TYK2/JAK1 JH1 catalytic inhibitor (dermatomyositis / autoimmune)"
+    cutoff_date: "2021-01-01"
+    is_prodrug: false
+    notes: "Orthosteric catalytic JH1 domain inhibitor (contrasts with JH2 allosteric inhibitors)."

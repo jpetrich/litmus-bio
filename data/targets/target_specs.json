@@ -1,0 +1,281 @@
+{
+  "15-pgdh": {
+    "target_slug": "15-pgdh",
+    "uniprot_id": "P15428",
+    "gene_symbol": "HPGD",
+    "name": "15-hydroxyprostaglandin dehydrogenase [NAD+] (Apo)",
+    "sequence": "MHVNGKVALVTGAAQGIGRAFAEALLLKGAKVALVDWNLEAGVQCKAALDEQFEPQKTLFIQCDVADQQQLRDTFRKVVDHFGRLDILVNNAGVNNEKNWEKTLQINLVSVISGTYLGLDYMSKQNGGEGGIIINMSSLAGLMPVAQQPVYCASKHGIVGFTRSAALAANLMNSGVRLNAICPGFVNTAILESIEKEENMGQYIEYKDHIKDMIKYYGILDPPLIANGLITLIEDDALNGAIMKITTSKGIHFQDYDTTPFQAKTQ",
+    "crop_start": 1,
+    "crop_end": 266,
+    "cofactors": [],
+    "active_site_resnums": [
+      138,
+      148,
+      151,
+      155
+    ],
+    "target_hash": "896d919bf6539513108fd166c2e2692936d4880644898c00192e4096814984c1",
+    "msa_filename": "15-pgdh_896d919bf653.a3m"
+  },
+  "15-pgdh-holo": {
+    "target_slug": "15-pgdh-holo",
+    "uniprot_id": "P15428",
+    "gene_symbol": "HPGD",
+    "name": "15-hydroxyprostaglandin dehydrogenase [NAD+] (Holo + NAD+)",
+    "sequence": "MHVNGKVALVTGAAQGIGRAFAEALLLKGAKVALVDWNLEAGVQCKAALDEQFEPQKTLFIQCDVADQQQLRDTFRKVVDHFGRLDILVNNAGVNNEKNWEKTLQINLVSVISGTYLGLDYMSKQNGGEGGIIINMSSLAGLMPVAQQPVYCASKHGIVGFTRSAALAANLMNSGVRLNAICPGFVNTAILESIEKEENMGQYIEYKDHIKDMIKYYGILDPPLIANGLITLIEDDALNGAIMKITTSKGIHFQDYDTTPFQAKTQ",
+    "crop_start": 1,
+    "crop_end": 266,
+    "cofactors": [
+      {
+        "chain_id": "B",
+        "ccd": "NAD"
+      }
+    ],
+    "active_site_resnums": [
+      138,
+      148,
+      151,
+      155
+    ],
+    "target_hash": "7118177e40f45ff3c3d208c0cad9e10a60060eaaeb0dd198961eb1973d7ec567",
+    "msa_filename": "15-pgdh_896d919bf653.a3m"
+  },
+  "hsd17b4-sdr-holo": {
+    "target_slug": "hsd17b4-sdr-holo",
+    "uniprot_id": "P51659",
+    "gene_symbol": "HSD17B4",
+    "name": "Peroxisomal multifunctional enzyme type 2 SDR domain (Holo + NAD+)",
+    "sequence": "MGSPLRFDGRVVLVTGAGAGLGRAYALAFAERGALVVVNDLGGDFKGVGKGSLAADKVVEEIRRRGGKAVANYDSVEEGEKVVKTALDAFGRIDVVVNNAGILRDRSFARISDEDWDIIHRVHLRGSFQVTRAAWEHMKKQKYGRIIMTSSASGIYGNFGQANYSAAKLGLLGLANSLAIEGRKSNIHCNTIAPNAGSRMTQTVMPEDLVEALKPEYVAPLVLWLCHESCEENGGLFEVGAGWIGKLRWERTLGAIVRQKNHPMTPEAVKANWKKICDFENASKPQSIQESTGSIIEVLSKIDSE",
+    "crop_start": 1,
+    "crop_end": 305,
+    "cofactors": [
+      {
+        "chain_id": "B",
+        "ccd": "NAD"
+      }
+    ],
+    "active_site_resnums": [
+      151,
+      164,
+      168
+    ],
+    "target_hash": "397310945aed7c48e110e1708509f2754d1492710a2f9bb7deda1eeced1b9eb2",
+    "msa_filename": "hsd17b4-sdr-holo_397310945aed.a3m"
+  },
+  "hsd17b4-sdr-apo": {
+    "target_slug": "hsd17b4-sdr-apo",
+    "uniprot_id": "P51659",
+    "gene_symbol": "HSD17B4",
+    "name": "Peroxisomal multifunctional enzyme type 2 SDR domain (Apo)",
+    "sequence": "MGSPLRFDGRVVLVTGAGAGLGRAYALAFAERGALVVVNDLGGDFKGVGKGSLAADKVVEEIRRRGGKAVANYDSVEEGEKVVKTALDAFGRIDVVVNNAGILRDRSFARISDEDWDIIHRVHLRGSFQVTRAAWEHMKKQKYGRIIMTSSASGIYGNFGQANYSAAKLGLLGLANSLAIEGRKSNIHCNTIAPNAGSRMTQTVMPEDLVEALKPEYVAPLVLWLCHESCEENGGLFEVGAGWIGKLRWERTLGAIVRQKNHPMTPEAVKANWKKICDFENASKPQSIQESTGSIIEVLSKIDSE",
+    "crop_start": 1,
+    "crop_end": 305,
+    "cofactors": [],
+    "active_site_resnums": [
+      151,
+      164,
+      168
+    ],
+    "target_hash": "7d68dd680c7cced4335c23b14336167f4cbd5285f41b09bfda996b8c1f7ffd46",
+    "msa_filename": "hsd17b4-sdr-holo_397310945aed.a3m"
+  },
+  "pin1-apo": {
+    "target_slug": "pin1-apo",
+    "uniprot_id": "Q13526",
+    "gene_symbol": "PIN1",
+    "name": "pin1-apo",
+    "sequence": "MADEEKLPPGWEKRMSRSSGRVYYFNHITNASQWERPSGNSSSGGKNGQGEPARVRCSHLLVKHSQSRRPSSWRQEKITRTKEEALELINGYIQKIKSGEEDFESLASQFSDCSSAKARGDLGAFSRGQMQKPFEDASFALRTGEMSGPVFTDSGIHIILRTE",
+    "crop_start": 1,
+    "crop_end": 163,
+    "cofactors": [],
+    "active_site_resnums": [
+      63,
+      68,
+      69,
+      113,
+      131,
+      154
+    ],
+    "target_hash": "d8766228613d90eec8b5d683e0b08d0ac0a267d8b20d557e73af40590e9ea5bb",
+    "msa_filename": "pin1-apo_d8766228613d.a3m"
+  },
+  "ehmt2-set-holo": {
+    "target_slug": "ehmt2-set-holo",
+    "uniprot_id": "Q96KQ7",
+    "gene_symbol": "EHMT2",
+    "name": "ehmt2-set-holo",
+    "sequence": "NRAIRTEKIICRDVARGYENVPIPCVNGVDGEPCPEDYKYISENCETSTMNIDRNITHLQHCTCVDDCSSSNCLCGQLSIRCWYDKDGRLLQEFNKIEPPLIFECNQACSCWRNCKNRVVQSGIKVRLQLYRTAKMGWGVRALQTIPQGTFICEYVGELISDAEADVREDDSYLFDLDNKDGEVYCIDARYYGNISRFINHLCDPNIIPVRVFMLHQDLRFPRIAFFSSRDIRTGEELGFDYGDRFWDIKSKYFTCQCGSEKCKHSAEAIALEQSRLARLD",
+    "crop_start": 913,
+    "crop_end": 1193,
+    "cofactors": [
+      {
+        "chain_id": "B",
+        "ccd": "SAM"
+      }
+    ],
+    "active_site_resnums": [
+      1074,
+      1083,
+      1085,
+      1154,
+      1158
+    ],
+    "target_hash": "f3f22e06a1e2ec5fa2a572a01bc6a66526b5d01e65fc30a559fdb4c7c7249f40",
+    "msa_filename": "ehmt2-set-holo_f3f22e06a1e2.a3m"
+  },
+  "ape1-mg-holo": {
+    "target_slug": "ape1-mg-holo",
+    "uniprot_id": "P27695",
+    "gene_symbol": "APEX1",
+    "name": "ape1-mg-holo",
+    "sequence": "MPKRGKKGAVAEDGDELRTEPEAKKSKTAAKKNDKEAAGEGPALYEDPPDQKTSPSGKPATLKICSWNVDGLRAWIKKKGLDWVKEEAPDILCLQETKCSENKLPAELQELPGLSHQYWSAPSDKEGYSGVGLLSRQCPLKVSYGIGDEEHDQEGRVIVAEFDSFVLVTAYVPNAGRGLVRLEYRQRWDEAFRKFLKGLASRKPLVLCGDLNVAHEEIDLRNPKGNKKNAGFTPQERQGFGELLQAVPLADSFRHLYPNTPYAYTFWTYMMNARSKNVGWRLDYFLLSHSLLPALCDSKIRSKALGSDHCPITLYLAL",
+    "crop_start": 1,
+    "crop_end": 318,
+    "cofactors": [
+      {
+        "chain_id": "B",
+        "ccd": "MG"
+      }
+    ],
+    "active_site_resnums": [
+      70,
+      96,
+      210,
+      212,
+      283,
+      309
+    ],
+    "target_hash": "1ec3282551fa1410d76446d4cf80741e56033d94c6a2bd8b7b43a55302500b1a",
+    "msa_filename": "ape1-mg-holo_1ec3282551fa.a3m"
+  },
+  "ldha-nad-holo": {
+    "target_slug": "ldha-nad-holo",
+    "uniprot_id": "P00338",
+    "gene_symbol": "LDHA",
+    "name": "ldha-nad-holo",
+    "sequence": "MATLKDQLIYNLLKEEQTPQNKITVVGVGAVGMACAISILMKDLADELALVDVIEDKLKGEMMDLQHGSLFLRTPKIVSGKDYNVTANSKLVIITAGARQQEGESRLNLVQRNVNIFKFIIPNVVKYSPNCKLLIVSNPVDILTYVAWKISGFPKNRVIGSGCNLDSARFRYLMGERLGVHPLSCHGWVLGEHGDSSVPVWSGMNVAGVSLKTLHPDLGTDKDKEQWKEVHKQVVESAYEVIKLKGYTSWAIGLSVADLAESIMKNLRRVHPVSTMIKGLYGIKDDVFLSVPCILGQNGISDLVKVTLTSEEEARLKKSADTLWGIQKELQF",
+    "crop_start": 1,
+    "crop_end": 332,
+    "cofactors": [
+      {
+        "chain_id": "B",
+        "ccd": "NAD"
+      }
+    ],
+    "active_site_resnums": [
+      106,
+      169,
+      193,
+      248
+    ],
+    "target_hash": "10fa6a1a85f58c06c62f98e290b2e9f83515f2e40fca7a7ef46ed3214bac640c",
+    "msa_filename": "ldha-nad-holo_10fa6a1a85f5.a3m"
+  },
+  "cdc25b-cat": {
+    "target_slug": "cdc25b-cat",
+    "uniprot_id": "P30305",
+    "gene_symbol": "CDC25B",
+    "name": "cdc25b-cat",
+    "sequence": "KSLCHDEIENLLDSDHRELIGDYSKAFLLQTVDGKHQDLKYISPETMVALLTGKFSNIVDKFVIVDCRYPYEYEGGHIKTAVNLPLERDAESFLLKSPIAPCSLDKRVILIFHCEFSSERGPRMCRFIRERDRAVNDYPSLYYPEMYILKGGYKEFFPQHPNFCEPQDYRPMNHEAF",
+    "crop_start": 374,
+    "crop_end": 550,
+    "cofactors": [],
+    "active_site_resnums": [
+      473,
+      474,
+      475,
+      476,
+      479
+    ],
+    "target_hash": "5342d19a28b06f0e2499689881aba72fee64b19d46489d8b1130f2f0935b0c2a",
+    "msa_filename": "cdc25b-cat_5342d19a28b0.a3m"
+  },
+  "polb-mg-holo": {
+    "target_slug": "polb-mg-holo",
+    "uniprot_id": "P06746",
+    "gene_symbol": "POLB",
+    "name": "DNA polymerase beta (Holo + Mg2+)",
+    "sequence": "MSKRKAPQETLNGGITDMLTELANFEKNVSQAIHKYNAYRKAASVIAKYPHKIKSGAEAKKLPGVGTKIAEKIDEFLATGKLRKLEKIRQDDTSSSINFLTRVSGIGPSAARKFVDEGIKTLEDLRKNEDKLNHHQRIGLKYFGDFEKRIPREEMLQMQDIVLNEVKKVDSEYIATVCGSFRRGAESSGDMDVLLTHPSFTSESTKQPKLLHQVVEQLQKVHFITDTLSKGETKFMGVCQLPSKNDEKEYPHRRIDIRLIPKDQYYCGVLYFTGSDIFNKNMRAHALEKGFTINEYTIRPLGVTGVAGEPLPVDSEKDIFDYIQWKYREPKDRSE",
+    "crop_start": 1,
+    "crop_end": 335,
+    "cofactors": [
+      {
+        "chain_id": "B",
+        "ccd": "MG"
+      }
+    ],
+    "active_site_resnums": [
+      190,
+      192,
+      256,
+      272,
+      276
+    ],
+    "target_hash": "93692bcdef5c25135e3b65127495f3b09eef6915e7d4b3cfb8b9f68a75df7c96",
+    "msa_filename": "polb-mg-holo_93692bcdef5c.a3m"
+  },
+  "kdm4e-jmjc-holo": {
+    "target_slug": "kdm4e-jmjc-holo",
+    "uniprot_id": "B2RXH2",
+    "gene_symbol": "KDM4E",
+    "name": "Lysine-specific demethylase 4E / JMJD2E JmjC domain (Holo + Fe2+ + AKG)",
+    "sequence": "MKSVHSSPQNTSHTIMTFYPTMEEFADFNTYVAYMESQGAHQAGLAKVIPPKEWKARQMYDDIEDILIATPLQQVTSGQGGVFTQYHKKKKAMRVGQYRRLANSKKYQTPPHQNFADLEQRYWKSHPGNPPIYGADISGSLFEESTKQWNLGHLGTILDLLEQECGVVIEGVNTPYLYFGMWKTTFAWHTEDMDLYSINYLHFGEPKTWYVVPPEHGQHLERLARELFPDISRGCEAFLRHKVALISPTVLKENGIPFNCMTQEAGEFMVTFPYGYHAGFNHGFNCAEAINFATPRWIDYGKMASQCSCGESTVTFSMDPFVRIVQPESYELWKHRQ",
+    "crop_start": 1,
+    "crop_end": 337,
+    "cofactors": [
+      {
+        "chain_id": "B",
+        "ccd": "FE2"
+      },
+      {
+        "chain_id": "C",
+        "ccd": "AKG"
+      }
+    ],
+    "active_site_resnums": [
+      189,
+      191,
+      207,
+      277,
+      291
+    ],
+    "target_hash": "af063f20e1724af033c420d313e8091fbb59d8323f0e45262a9c71cdc71fb73a",
+    "msa_filename": "kdm4e-jmjc-holo_af063f20e172.a3m"
+  },
+  "kdm4a-tudor-apo": {
+    "target_slug": "kdm4a-tudor-apo",
+    "uniprot_id": "O75164",
+    "gene_symbol": "KDM4A_TUDOR",
+    "name": "Lysine-specific demethylase 4A double Tudor domain (KDM4A-Tudor, Apo)",
+    "sequence": "ALQSITAGQKVISKHKNGRFYQCEVVRLTTETFYEVNFDDGSFSDNLYPEDIVSQDCLQFGPPAEGEVVQVRWTDGQVYGAKFVASHPIQMYQVEFEDGSQLVVKRDDVYTLDEELP",
+    "crop_start": 895,
+    "crop_end": 1011,
+    "cofactors": [],
+    "active_site_resnums": [
+      45,
+      73,
+      79,
+      81
+    ],
+    "target_hash": "22ddf8727fc918265ec55b7762c5dce13da26623cc809e39af9bb15cd6f2816a",
+    "msa_filename": "kdm4a-tudor-apo_22ddf8727fc9.a3m"
+  },
+  "tdp1-cat-apo": {
+    "target_slug": "tdp1-cat-apo",
+    "uniprot_id": "Q9NUW8",
+    "gene_symbol": "TDP1",
+    "name": "Tyrosyl-DNA phosphodiesterase 1 catalytic domain (TDP1, Apo)",
+    "sequence": "GEGQDIWDMLDKGNPFQFYLTRVSGVKPKYNSGALHIKDILSPLFGTLVSSAQFNYCFDVDWLVKQYPPEFRKKPILLVHGDKREAKAHLHAQAKPYENISLCQAKLDIAFGTHHTKMMLLLYEEGLRVVIHTSNLIHADWHQKTQGIWLSPLYPRIADGTHKSGESPTHFKADLISYLMAYNAPSLKEWIDVIHKHDLSETNVYLIGSTPGRFQGSQKDNWGHFRLKKLLKDHASSMPNAESWPVVGQFSSVGSLGADESKWLCSEFKESMLTLGKESKTPGKSSVPLYLIYPSVENVRTSLEGYPAGGSLPYSIQTAEKQNWLHSYFHKWSAETSGRSNAMPHIKTYMRPSPDFSKIAWFLVTSANLSKAAWGALEKNGTQLMIRSYELGVLFLPSAFGLDSFKVKQKFFAGSQEPMATFPVPYDLPPELYGSKDRPWIWNIPYVKAPDTHGNMWVPS",
+    "crop_start": 149,
+    "crop_end": 608,
+    "cofactors": [],
+    "active_site_resnums": [
+      115,
+      117,
+      345,
+      347
+    ],
+    "target_hash": "3618da3709755a80e56c24350609c7090278f0eebf4d05084faca397293e1850",
+    "msa_filename": "tdp1-cat-apo_3618da370975.a3m"
+  }
+}

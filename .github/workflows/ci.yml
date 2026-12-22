@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python-version }}
+
+      - name: Sync locked environment
+        run: uv sync --locked --dev --python ${{ matrix.python-version }}
+
+      - name: Lint with Ruff
+        if: matrix.python-version == '3.12'
+        run: uv run ruff check src scripts tests
+
+      - name: Run offline test suite
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+        run: uv run pytest -q
+
+  wheel-smoke:
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Build sdist and wheel and verify isolated read-only wheel install
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          set -euo pipefail
+          W="$(mktemp -d)"
+          trap 'chmod -R u+w "$W" 2>/dev/null || true; rm -rf "$W"' EXIT
+
+          uv build --out-dir "$W/dist"
+          mkdir -p "$W/sdist_unpack" "$W/dist_from_sdist"
+          tar -xzf "$W"/dist/*.tar.gz -C "$W/sdist_unpack"
+          SDIST_DIR="$(find "$W/sdist_unpack" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          uv build --wheel --out-dir "$W/dist_from_sdist" "$SDIST_DIR"
+
+          python3 -c '
+          import sys, zipfile
+          from pathlib import Path
+          w1 = next(Path(sys.argv[1]).glob("*.whl"))
+          w2 = next(Path(sys.argv[2]).glob("*.whl"))
+          with zipfile.ZipFile(w1) as z1, zipfile.ZipFile(w2) as z2:
+              n1, n2 = sorted(z1.namelist()), sorted(z2.namelist())
+              assert n1 == n2, set(n1) ^ set(n2)
+              diffs = [n for n in n1 if z1.read(n) != z2.read(n)]
+              assert not diffs, diffs
+              for req in ("litmus_bio/_bundled_data/LICENSE", "litmus_bio/_bundled_data/THIRD_PARTY_DATA.md"):
+                  assert req in n1, req
+          print("sdist->wheel parity OK:", len(n1), "files")
+          ' "$W/dist" "$W/dist_from_sdist"
+
+          uv venv "$W/venv" --python 3.12
+          uv pip install --python "$W/venv/bin/python" "$W"/dist/*.whl
+          uv pip check --python "$W/venv/bin/python"
+          PKG_DIR="$("$W/venv/bin/python" -c 'import litmus_bio, pathlib; print(pathlib.Path(litmus_bio.__file__).resolve().parent)')"
+          chmod -R a-w "$PKG_DIR"
+
+          (
+            cd "$W"
+            export LITMUS_CACHE_DIR="$W/cache"
+            "$W/venv/bin/python" -c '
+          import litmus_bio
+          from litmus_bio.config import resolve_benchmarks_dir, resolve_target_specs_path
+          assert resolve_target_specs_path().exists()
+          assert len(list(resolve_benchmarks_dir().glob("*.json"))) >= 25
+          print("Read-only wheel OK:", litmus_bio.__version__)
+          '
+            for cmd in audit benchmark interference triage analogs check-shortcut; do
+              "$W/venv/bin/litmus" "$cmd" --help >/dev/null
+            done
+          )

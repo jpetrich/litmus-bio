@@ -1,0 +1,229 @@
+# Curated CNS Graveyard v0.1 input manifest.
+# CRITICAL GUARDRAIL: ZERO hand-typed SMILES in this file.
+# Every canonical SMILES, InChIKey, and MW in cns_graveyard_v01.yaml is resolved
+# programmatically via PubChem PUG-REST and ChEMBL REST by scripts/verify_seed_compounds.py.
+
+benchmark_version: "0.1"
+
+targets:
+  - slug: "15-pgdh"
+    name: "15-hydroxyprostaglandin dehydrogenase [NAD(+)] (HPGD)"
+    uniprot_id: "P15428"
+    crop_start: 1
+    crop_end: 266
+    notes: "Track A compact BBB-protective enzymatic target (full 266 AA) for MPS smoke test and active-site controls."
+
+  - slug: "nlrp3-fisna-nacht"
+    name: "NLRP3 Inflammasome (FISNA + NACHT domains)"
+    uniprot_id: "Q96P20"
+    crop_start: 131
+    crop_end: 536
+    notes: "Track B cropped FISNA+NACHT domain (406 AA) preserving the MCC950-class allosteric binding pocket interface (PDB 7ALV/7PZC)."
+
+chembl_series_harvest:
+  track_a_15pgdh:
+    uniprot_id: "P15428"
+    target_chembl_id: "CHEMBL1293255"
+    active_ic50_max_nm: 50.0
+    decoy_ic50_min_nm: 10000.0
+    n_actives: 3
+    n_decoys: 3
+    cutoff_date: "2020-01-01"
+  track_b_nlrp3_analog_pool:
+    target_query: "NLRP3"
+    active_ic50_max_nm: 100.0
+    max_analogs: 4
+    cutoff_date: "2022-01-01"
+
+compounds:
+  # --- Track B: Advancing / Clinical CNS NLRP3 Benchmarks (Positive Class) ---
+  - slug: "dapansutrile"
+    name: "Dapansutrile"
+    synonyms: ["Dapansutrile", "OLT1177", "OLT-1177"]
+    track: "track_b_nlrp3"
+    eval_scope: "full_target_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Phase 2 oral NLRP3 inhibitor (neuroinflammation / AD / gout programs)"
+    cutoff_date: "2021-06-01"
+    is_prodrug: false
+    notes: "Small beta-sulfonyl nitrile NLRP3 inhibitor with clean safety profile in Phase 1/2."
+
+  - slug: "nt-0796"
+    name: "NT-0796"
+    synonyms: ["NT-0796", "NT0796"]
+    known_metabolite_synonyms: ["NDT-19795", "NDT19795"]
+    track: "track_b_nlrp3"
+    eval_scope: "full_target_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Phase 1b/2a brain-penetrant ester prodrug NLRP3 inhibitor (Parkinson's / neurodegeneration)"
+    cutoff_date: "2023-06-01"
+    is_prodrug: true
+    notes: "Isopropyl ester prodrug designed to cross BBB and hydrolyze via CES1 inside microglia to active carboxylic acid metabolite."
+
+  - slug: "vtx3232"
+    name: "VTX3232"
+    synonyms: ["VTX3232", "VTX-3232"]
+    track: "track_b_nlrp3"
+    eval_scope: "full_target_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Phase 2a CNS-penetrant NLRP3 inhibitor"
+    cutoff_date: "2024-01-01"
+    is_prodrug: false
+    notes: "Brain-penetrant clinical NLRP3 inhibitor; verify public structure disclosure."
+
+  - slug: "selnoflast"
+    name: "Selnoflast"
+    synonyms: ["Selnoflast", "RO7486967", "RO-7486967"]
+    track: "track_b_nlrp3"
+    eval_scope: "full_target_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Phase 1b/2 clinical NLRP3 inhibitor (Roche / Inflazome WHO INN)"
+    cutoff_date: "2023-01-01"
+    is_prodrug: false
+    notes: "WHO INN disclosed clinical NLRP3 inhibitor evaluated in Parkinson's and inflammatory indications."
+
+  - slug: "dfv890"
+    name: "DFV890"
+    synonyms: ["DFV890", "DFV-890", "IFM-2427", "IFM2427"]
+    track: "track_b_nlrp3"
+    eval_scope: "full_target_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Phase 2 clinical NLRP3 inhibitor (Novartis / IFM)"
+    cutoff_date: "2022-06-01"
+    is_prodrug: false
+    notes: "Disclosed clinical sulfonylurea-class NLRP3 inhibitor (distinct from Inzomelid/Emlenoflast)."
+
+  - slug: "rg6434-clasornoflast"
+    name: "RG6434 / Clasornoflast"
+    synonyms: ["Clasornoflast", "RG6434", "RG-6434"]
+    track: "track_b_nlrp3"
+    eval_scope: "full_target_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Clinical CNS NLRP3 inhibitor candidate"
+    cutoff_date: "2023-06-01"
+    is_prodrug: false
+    notes: "Verify public structure disclosure via WHO INN / PubChem / ChEMBL."
+
+  # --- CNS PK Calibration Controls (Non-NLRP3 brain-penetrant clinical drugs) ---
+  - slug: "donepezil"
+    name: "Donepezil"
+    synonyms: ["Donepezil"]
+    track: "cns_control"
+    eval_scope: "cns_pk_calibration"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "FDA-approved Alzheimer's disease AChE inhibitor"
+    cutoff_date: "2015-01-01"
+    is_prodrug: false
+    notes: "Positive CNS PK / BBB calibration control; excluded from NLRP3 target binding scoring."
+
+  - slug: "memantine"
+    name: "Memantine"
+    synonyms: ["Memantine"]
+    track: "cns_control"
+    eval_scope: "cns_pk_calibration"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "FDA-approved Alzheimer's disease NMDA antagonist"
+    cutoff_date: "2015-01-01"
+    is_prodrug: false
+    notes: "Positive CNS PK / BBB calibration control; excluded from NLRP3 target binding scoring."
+
+  - slug: "lacosamide"
+    name: "Lacosamide"
+    synonyms: ["Lacosamide"]
+    track: "cns_control"
+    eval_scope: "cns_pk_calibration"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "FDA-approved CNS antiepileptic (high CNS MPO benchmark)"
+    cutoff_date: "2015-01-01"
+    is_prodrug: false
+    notes: "Positive CNS PK / BBB calibration control; excluded from NLRP3 target binding scoring."
+
+  # --- Track B: Discontinued / Tox / Poor-BBB / Preclinical Tool Casualties ---
+  - slug: "mcc950"
+    name: "MCC950"
+    synonyms: ["MCC950", "CRID3", "CP-456,773", "CP-456773"]
+    track: "track_b_nlrp3"
+    eval_scope: "full_target_triage"
+    ground_truth_class: "HOLD_TOX_RISK"
+    clinical_status: "Discontinued in Phase 2 due to drug-induced liver injury (DILI / elevated transaminases)"
+    cutoff_date: "2019-01-01"
+    is_prodrug: false
+    notes: "Gold-standard potent NLRP3 diarylsulfonylurea inhibitor; clinical failure due to hepatotoxicity."
+
+  - slug: "inzomelid"
+    name: "Inzomelid (Emlenoflast)"
+    synonyms: ["Inzomelid", "Emlenoflast", "IZD174", "IZD-174"]
+    track: "track_b_nlrp3"
+    eval_scope: "full_target_triage"
+    ground_truth_class: "HOLD_TOX_RISK"
+    clinical_status: "Discontinued / deprioritized clinical NLRP3 inhibitor (Inflazome / Roche; WHO INN Emlenoflast)"
+    cutoff_date: "2021-01-01"
+    is_prodrug: false
+    notes: "Clinical NLRP3 candidate (IZD174 / Emlenoflast) discontinued after Phase 1/2 portfolio reprioritization."
+
+  - slug: "glibenclamide"
+    name: "Glibenclamide"
+    synonyms: ["Glibenclamide", "Glyburide"]
+    track: "track_b_nlrp3"
+    eval_scope: "full_target_triage"
+    ground_truth_class: "PERIPHERAL_ONLY"
+    clinical_status: "Approved antidiabetic sulfonylurea; poor BBB penetration + hypoglycemia liability"
+    cutoff_date: "2015-01-01"
+    is_prodrug: false
+    notes: "Micromolar NLRP3 inhibitor with poor passive CNS penetration and severe systemic hypoglycemia ceiling."
+
+  - slug: "vtx2735"
+    name: "VTX2735"
+    synonyms: ["VTX2735", "VTX-2735"]
+    track: "track_b_nlrp3"
+    eval_scope: "full_target_triage"
+    ground_truth_class: "PERIPHERAL_ONLY"
+    clinical_status: "Peripherally restricted Phase 2 NLRP3 inhibitor"
+    cutoff_date: "2023-06-01"
+    is_prodrug: false
+    notes: "Intentionally peripherally restricted NLRP3 control; verify public structure disclosure."
+
+  - slug: "cy-09"
+    name: "CY-09"
+    synonyms: ["CY-09", "CY09"]
+    track: "track_b_nlrp3"
+    eval_scope: "full_target_triage"
+    ground_truth_class: "REJECT_ARTIFACT"
+    clinical_status: "Preclinical tool compound only (high-micromolar cellular activity, rhodanine-adjacent)"
+    cutoff_date: "2019-01-01"
+    is_prodrug: false
+    notes: "Deceptive preclinical NLRP3 tool compound (CFTR(inh)-172 analog with rhodanine/thiazolidinone liability)."
+
+  - slug: "oridonin"
+    name: "Oridonin"
+    synonyms: ["Oridonin"]
+    track: "track_b_nlrp3"
+    eval_scope: "full_target_triage"
+    ground_truth_class: "REJECT_ARTIFACT"
+    clinical_status: "Preclinical diterpenoid natural product (covalent Cys279 Michael acceptor)"
+    cutoff_date: "2019-01-01"
+    is_prodrug: false
+    notes: "Reactive alpha,beta-unsaturated ketone warhead; promiscuous covalent preclinical tool."
+
+  - slug: "bay-11-7082"
+    name: "Bay 11-7082"
+    synonyms: ["Bay 11-7082", "BAY 11-7082"]
+    track: "track_b_nlrp3"
+    eval_scope: "full_target_triage"
+    ground_truth_class: "REJECT_ARTIFACT"
+    clinical_status: "Preclinical tool compound (promiscuous covalent vinyl sulfone / Michael acceptor)"
+    cutoff_date: "2015-01-01"
+    is_prodrug: false
+    notes: "Classic PAINS/covalent cysteine-modifying artifact frequently misattributed to selective pathway inhibition."
+
+  # --- Track A: 15-PGDH Structural Smoke-Test & Active-Site Control ---
+  - slug: "sw033291"
+    name: "SW033291"
+    synonyms: ["SW033291", "SW-033291"]
+    track: "track_a_15pgdh"
+    eval_scope: "full_target_triage"
+    ground_truth_class: "ADVANCE_CNS"
+    clinical_status: "Potent preclinical/lead 15-PGDH inhibitor active-site control (Ki ~0.1 nM)"
+    cutoff_date: "2018-01-01"
+    is_prodrug: false
+    notes: "Track A primary structural control for 15-PGDH (P15428) MPS smoke test."

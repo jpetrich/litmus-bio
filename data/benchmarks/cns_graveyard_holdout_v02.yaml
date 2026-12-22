@@ -1,0 +1,306 @@
+benchmark_version: 0.2-holdout
+generated_at_utc: '2026-12-20T02:03:05.225704+00:00'
+generator: scripts/verify_holdout_v02.py
+targets:
+- slug: btk-kinase
+  name: Bruton's tyrosine kinase (BTK kinase domain)
+  uniprot_id: Q06187
+  full_length: 659
+  crop_start: 387
+  crop_end: 659
+  cropped_length: 273
+  sequence_sha256: 3e1f3f29596e673960237f6fd61e84a61e221df79797111f96c685eac6ad0c69
+  full_sequence: MAAVILESIFLKRSQQKKKTSPLNFKKRLFLLTVHKLSYYEYDFERGRRGSKKGSIDVEKITCVETVVPEKNPPPERQIPRRGEESSEMEQISIIERFPYPFQVVYDEGPLYVFSPTEELRKRWIHQLKNVIRYNSDLVQKYHPCFWIDGQYLCCSQTAKNAMGCQILENRNGSLKPGSSHRKTKKPLPPTPEEDQILKKPLPPEPAAAPVSTSELKKVVALYDYMPMNANDLQLRKGDEYFILEESNLPWWRARDKNGQEGYIPSNYVTEAEDSIEMYEWYSKHMTRSQAEQLLKQEGKEGGFIVRDSSKAGKYTVSVFAKSTGDPQGVIRHYVVCSTPQSQYYLAEKHLFSTIPELINYHQHNSAGLISRLKYPVSQQNKNAPSTAGLGYGSWEIDPKDLTFLKELGTGQFGVVKYGKWRGQYDVAIKMIKEGSMSEDEFIEEAKVMMNLSHEKLVQLYGVCTKQRPIFIITEYMANGCLLNYLREMRHRFQTQQLLEMCKDVCEAMEYLESKQFLHRDLAARNCLVNDQGVVKVSDFGLSRYVLDDEYTSSVGSKFPVRWSPPEVLMYSKFSSKSDIWAFGVLMWEIYSLGKMPYERFTNSETAEHIAQGLRLYRPHLASEKVYTIMYSCWHEKADERPTFKILLSNILDVMDEES
+  cropped_sequence: TAGLGYGSWEIDPKDLTFLKELGTGQFGVVKYGKWRGQYDVAIKMIKEGSMSEDEFIEEAKVMMNLSHEKLVQLYGVCTKQRPIFIITEYMANGCLLNYLREMRHRFQTQQLLEMCKDVCEAMEYLESKQFLHRDLAARNCLVNDQGVVKVSDFGLSRYVLDDEYTSSVGSKFPVRWSPPEVLMYSKFSSKSDIWAFGVLMWEIYSLGKMPYERFTNSETAEHIAQGLRLYRPHLASEKVYTIMYSCWHEKADERPTFKILLSNILDVMDEES
+  notes: 'Track C holdout: human BTK catalytic kinase domain (273 AA, including Cys481 covalent hinge region).'
+- slug: lrrk2-kinase
+  name: Leucine-rich repeat serine/threonine-protein kinase 2 (LRRK2 kinase domain)
+  uniprot_id: Q5S007
+  full_length: 2527
+  crop_start: 1879
+  crop_end: 2138
+  cropped_length: 260
+  sequence_sha256: 1811656fa2b65daf082468e71518ce6ea42ed083393dd17428fb9e9bdc5a4add
+  full_sequence: MASGSCQGCEEDEETLKKLIVRLNNVQEGKQIETLVQILEDLLVFTYSERASKLFQGKNIHVPLLIVLDSYMRVASVQQVGWSLLCKLIEVCPGTMQSLMGPQDVGNDWEVLGVHQLILKMLTVHNASVNLSVIGLKTLDLLLTSGKITLLILDEESDIFMLIFDAMHSFPANDEVQKLGCKALHVLFERVSEEQLTEFVENKDYMILLSALTNFKDEEEIVLHVLHCLHSLAIPCNNVEVLMSGNVRCYNIVVEAMKAFPMSERIQEVSCCLLHRLTLGNFFNILVLNEVHEFVVKAVQQYPENAALQISALSCLALLTETIFLNQDLEEKNENQENDDEGEEDKLFWLEACYKALTWHRKNKHVQEAACWALNNLLMYQNSLHEKIGDEDGHFPAHREVMLSMLMHSSSKEVFQASANALSTLLEQNVNFRKILLSKGIHLNVLELMQKHIHSPEVAESGCKMLNHLFEGSNTSLDIMAAVVPKILTVMKRHETSLPVQLEALRAILHFIVPGMPEESREDTEFHHKLNMVKKQCFKNDIHKLVLAALNRFIGNPGIQKCGLKVISSIVHFPDALEMLSLEGAMDSVLHTLQMYPDDQEIQCLGLSLIGYLITKKNVFIGTGHLLAKILVSSLYRFKDVAEIQTKGFQTILAILKLSASFSKLLVHHSFDLVIFHQMSSNIMEQKDQQFLNLCCKCFAKVAMDDYLKNVMLERACDQNNSIMVECLLLLGADANQAKEGSSLICQVCEKESSPKLVELLLNSGSREQDVRKALTISIGKGDSQIISLLLRRLALDVANNSICLGGFCIGKVEPSWLGPLFPDKTSNLRKQTNIASTLARMVIRYQMKSAVEEGTASGSDGNFSEDVLSKFDEWTFIPDSSMDSVFAQSDDLDSEGSEGSFLVKKKSNSISVGEFYRDAVLQRCSPNLQRHSNSLGPIFDHEDLLKRKRKILSSDDSLRSSKLQSHMRHSDSISSLASEREYITSLDLSANELRDIDALSQKCCISVHLEHLEKLELHQNALTSFPQQLCETLKSLTHLDLHSNKFTSFPSYLLKMSCIANLDVSRNDIGPSVVLDPTVKCPTLKQFNLSYNQLSFVPENLTDVVEKLEQLILEGNKISGICSPLRLKELKILNLSKNHISSLSENFLEACPKVESFSARMNFLAAMPFLPPSMTILKLSQNKFSCIPEAILNLPHLRSLDMSSNDIQYLPGPAHWKSLNLRELLFSHNQISILDLSEKAYLWSRVEKLHLSHNKLKEIPPEIGCLENLTSLDVSYNLELRSFPNEMGKLSKIWDLPLDELHLNFDFKHIGCKAKDIIRFLQQRLKKAVPYNRMKLMIVGNTGSGKTTLLQQLMKTKKSDLGMQSATVGIDVKDWPIQIRDKRKRDLVLNVWDFAGREEFYSTHPHFMTQRALYLAVYDLSKGQAEVDAMKPWLFNIKARASSSPVILVGTHLDVSDEKQRKACMSKITKELLNKRGFPAIRDYHFVNATEESDALAKLRKTIINESLNFKIRDQLVVGQLIPDCYVELEKIILSERKNVPIEFPVIDRKRLLQLVRENQLQLDENELPHAVHFLNESGVLLHFQDPALQLSDLYFVEPKWLCKIMAQILTVKVEGCPKHPKGIISRRDVEKFLSKKRKFPKNYMSQYFKLLEKFQIALPIGEEYLLVPSSLSDHRPVIELPHCENSEIIIRLYEMPYFPMGFWSRLINRLLEISPYMLSGRERALRPNRMYWRQGIYLNWSPEAYCLVGSEVLDNHPESFLKITVPSCRKGCILLGQVVDHIDSLMEEWFPGLLEIDICGEGETLLKKWALYSFNDGEEHQKILLDDLMKKAEEGDLLVNPDQPRLTIPISQIAPDLILADLPRNIMLNNDELEFEQAPEFLLGDGSFGSVYRAAYEGEEVAVKIFNKHTSLRLLRQELVVLCHLHHPSLISLLAAGIRPRMLVMELASKGSLDRLLQQDKASLTRTLQHRIALHVADGLRYLHSAMIIYRDLKPHNVLLFTLYPNAAIIAKIADYGIAQYCCRMGIKTSEGTPGFRAPEVARGNVIYNQQADVYSFGLLLYDILTTGGRIVEGLKFPNEFDELEIQGKLPDPVKEYGCAPWPMVEKLIKQCLKENPQERPTSAQVFDILNSAELVCLTRRILLPKNVIVECMVATHHNSRNASIWLGCGHTDRGQLSFLDLNTEGYTSEEVADSRILCLALVHLPVEKESWIVSGTQSGTLLVINTEDGKKRHTLEKMTDSVTCLYCNSFSKQSKQKNFLLVGTADGKLAIFEDKTVKLKGAAPLKILNIGNVSTPLMCLSESTNSTERNVMWGGCGTKIFSFSNDFTIQKLIETRTSQLFSYAAFSDSNIITVVVDTALYIAKQNSPVVEVWDKKTEKLCGLIDCVHFLREVMVKENKESKHKMSYSGRVKTLCLQKNTALWIGTGGGHILLLDLSTRRLIRVIYNFCNSVRVMMTAQLGSLKNVMLVLGYNRKNTEGTQKQKEIQSCLTVWDINLPHEVQNLEKHIEVRKELAEKMRRTSVE
+  cropped_sequence: QAPEFLLGDGSFGSVYRAAYEGEEVAVKIFNKHTSLRLLRQELVVLCHLHHPSLISLLAAGIRPRMLVMELASKGSLDRLLQQDKASLTRTLQHRIALHVADGLRYLHSAMIIYRDLKPHNVLLFTLYPNAAIIAKIADYGIAQYCCRMGIKTSEGTPGFRAPEVARGNVIYNQQADVYSFGLLLYDILTTGGRIVEGLKFPNEFDELEIQGKLPDPVKEYGCAPWPMVEKLIKQCLKENPQERPTSAQVFDILNSAELV
+  notes: 'Track D holdout: human LRRK2 catalytic kinase domain (260 AA, Parkinson''s / neurodegeneration target).'
+- slug: ripk1-kinase
+  name: Receptor-interacting serine/threonine-protein kinase 1 (RIPK1 kinase domain)
+  uniprot_id: Q13546
+  full_length: 671
+  crop_start: 1
+  crop_end: 324
+  cropped_length: 324
+  sequence_sha256: 10a1890d54bf1640ac5bffdd79e4f2bda74807c48b9c18cc59516dd311852d75
+  full_sequence: MQPDMSLNVIKMKSSDFLESAELDSGGFGKVSLCFHRTQGLMIMKTVYKGPNCIEHNEALLEEAKMMNRLRHSRVVKLLGVIIEEGKYSLVMEYMEKGNLMHVLKAEMSTPLSVKGRIILEIIEGMCYLHGKGVIHKDLKPENILVDNDFHIKIADLGLASFKMWSKLNNEEHNELREVDGTAKKNGGTLYYMAPEHLNDVNAKPTEKSDVYSFAVVLWAIFANKEPYENAICEQQLIMCIKSGNRPDVDDITEYCPREIISLMKLCWEANPEARPTFPGIEEKFRPFYLSQLEESVEEDVKSLKKEYSNENAVVKRMQSLQLDCVAVPSSRSNSATEQPGSLHSSQGLGMGPVEESWFAPSLEHPQEENEPSLQSKLQDEANYHLYGSRMDRQTKQQPRQNVAYNREEERRRRVSHDPFAQQRPYENFQNTEGKGTAYSSAASHGNAVHQPSGLTSQPQVLYQNNGLYSSHGFGTRPLDPGTAGPRVWYRPIPSHMPSLHNIPVPETNYLGNTPTMPFSSLPPTDESIKYTIYNSTGIQIGAYNYMEIGGTSSSLLDSTNTNFKEEPAAKYQAIFDNTTSLTDKHLDPIRENLGKHWKNCARKLGFTQSQIDEIDHDYERDGLKEKVYQMLQKWVMREGIKGATVGKLAQALHQCSRIDLLSSLIYVSQN
+  cropped_sequence: MQPDMSLNVIKMKSSDFLESAELDSGGFGKVSLCFHRTQGLMIMKTVYKGPNCIEHNEALLEEAKMMNRLRHSRVVKLLGVIIEEGKYSLVMEYMEKGNLMHVLKAEMSTPLSVKGRIILEIIEGMCYLHGKGVIHKDLKPENILVDNDFHIKIADLGLASFKMWSKLNNEEHNELREVDGTAKKNGGTLYYMAPEHLNDVNAKPTEKSDVYSFAVVLWAIFANKEPYENAICEQQLIMCIKSGNRPDVDDITEYCPREIISLMKLCWEANPEARPTFPGIEEKFRPFYLSQLEESVEEDVKSLKKEYSNENAVVKRMQSLQLD
+  notes: 'Track E holdout: human RIPK1 N-terminal kinase domain (324 AA, AD/ALS neuroinflammation necroptosis target).'
+compounds:
+- slug: tolebrutinib
+  name: Tolebrutinib
+  synonyms:
+  - Tolebrutinib
+  - SAR442168
+  - PRN2246
+  - PRN-2246
+  track: track_c_btk
+  eval_scope: clinical_cns_triage
+  ground_truth_class: HOLD_TOX_RISK
+  clinical_status: Brain-penetrant intentional covalent (acrylamide) BTK inhibitor hit by June 2022 FDA partial clinical hold
+    for severe DILI
+  cutoff_date: '2022-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: C=CC(=O)N1CCC[C@@H](n2c(=O)n(-c3ccc(Oc4ccccc4)cc3)c3c(N)nccc32)C1
+  inchikey: KOEUOFPEZFUWRF-LJQANCHMSA-N
+  molecular_weight: 455.518
+  pubchem_cid: 124111565
+  chembl_id: CHEMBL4650323
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: 'Key stress test: intentional targeted covalent Cys481 acrylamide BTK inhibitor with real clinical DILI hold post-cutoff.
+    | PubChem and ChEMBL connectivity layers match.'
+- slug: evobrutinib
+  name: Evobrutinib
+  synonyms:
+  - Evobrutinib
+  - M2951
+  - M-2951
+  - MSC2364447C
+  track: track_c_btk
+  eval_scope: clinical_cns_triage
+  ground_truth_class: HOLD_TOX_RISK
+  clinical_status: CNS covalent BTK inhibitor hit with FDA clinical hold / Phase 3 liver enzyme (ALT) elevations and efficacy
+    failure
+  cutoff_date: '2022-06-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: C=CC(=O)N1CCC(CNc2ncnc(N)c2-c2ccc(Oc3ccccc3)cc2)CC1
+  inchikey: QUIWHXQETADMGN-UHFFFAOYSA-N
+  molecular_weight: 429.524
+  pubchem_cid: 71479709
+  chembl_id: CHEMBL4072833
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Intentional covalent acrylamide BTK inhibitor with clinical hepatotoxicity signal. | PubChem and ChEMBL connectivity
+    layers match.
+- slug: fenebrutinib
+  name: Fenebrutinib
+  synonyms:
+  - Fenebrutinib
+  - GDC-0853
+  - GDC0853
+  - RG7845
+  track: track_c_btk
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Non-covalent reversible CNS-penetrant BTK inhibitor advancing in Phase 3 MS trials
+  cutoff_date: '2022-06-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: C[C@H]1CN(C2COC2)CCN1c1ccc(Nc2cc(-c3ccnc(N4CCn5c(cc6c5CC(C)(C)C6)C4=O)c3CO)cn(C)c2=O)nc1
+  inchikey: WNEODWDFDXWOLU-QHCPKHFHSA-N
+  molecular_weight: 664.811
+  pubchem_cid: 86567195
+  chembl_id: CHEMBL4065122
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Non-covalent reversible CNS BTK inhibitor (contrasts directly with covalent Tolebrutinib/Evobrutinib). | PubChem
+    and ChEMBL connectivity layers match.
+- slug: ibrutinib
+  name: Ibrutinib
+  synonyms:
+  - Ibrutinib
+  - PCI-32765
+  - PCI32765
+  track: track_c_btk
+  eval_scope: clinical_cns_triage
+  ground_truth_class: PERIPHERAL_ONLY
+  clinical_status: FDA-approved oncology peripheral covalent BTK inhibitor (not CNS-optimized; off-target bleeding/AFib)
+  cutoff_date: '2018-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: C=CC(=O)N1CCC[C@@H](n2nc(-c3ccc(Oc4ccccc4)cc3)c3c(N)ncnc32)C1
+  inchikey: XYFPWWZEPKGCCK-GOSISDBHSA-N
+  molecular_weight: 440.507
+  pubchem_cid: 24821094
+  chembl_id: CHEMBL1873475
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Peripheral oncology covalent acrylamide BTK benchmark. | PubChem and ChEMBL connectivity layers match.
+- slug: dnl201
+  name: DNL201 (GNE-0877)
+  synonyms:
+  - DNL201
+  - GNE-0877
+  - GNE0877
+  track: track_d_lrrk2
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Brain-penetrant clinical LRRK2 inhibitor (completed Phase 1b in Parkinson's disease)
+  cutoff_date: '2020-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CNc1nc(Nc2cn(C(C)(C)C#N)nc2C)ncc1C(F)(F)F
+  inchikey: ZPPUMAMZIMPJGP-UHFFFAOYSA-N
+  molecular_weight: 339.325
+  pubchem_cid: 69093374
+  chembl_id: CHEMBL3122113
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Denali/Genentech CNS-penetrant reversible LRRK2 clinical benchmark. | PubChem and ChEMBL connectivity layers match.
+- slug: dnl151
+  name: DNL151 (BIIB122)
+  synonyms:
+  - BIIB122
+  - DNL151
+  - DNL-151
+  - BIIB-122
+  track: track_d_lrrk2
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Brain-penetrant Phase 2b clinical LRRK2 inhibitor (Denali / Biogen)
+  cutoff_date: '2020-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CCNc1nc(Nc2cc(C(C)(C)n3nccn3)nn2C2CC2)ncc1C(F)(F)F
+  inchikey: KMRYIKRXGJGPPB-UHFFFAOYSA-N
+  molecular_weight: 421.431
+  pubchem_cid: 132232498
+  chembl_id: null
+  source_provenance: pubchem
+  is_prodrug: false
+  parent_slug: null
+  notes: Lead clinical CNS LRRK2 candidate; verify public structure disclosure. | Resolved via PubChem (CID 132232498) on
+    query 'BIIB122'.
+- slug: lrrk2-in-1
+  name: LRRK2-IN-1
+  synonyms:
+  - LRRK2-IN-1
+  - LRRK2 IN 1
+  track: track_d_lrrk2
+  eval_scope: clinical_cns_triage
+  ground_truth_class: PERIPHERAL_ONLY
+  clinical_status: Classic preclinical LRRK2 tool compound with poor BBB penetration and off-target ERK5/DCLK1 activity
+  cutoff_date: '2016-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: COc1cc(C(=O)N2CCC(N3CCN(C)CC3)CC2)ccc1Nc1ncc2c(n1)N(C)c1ccccc1C(=O)N2C
+  inchikey: IWMCPJZTADUIFX-UHFFFAOYSA-N
+  molecular_weight: 570.698
+  pubchem_cid: 46843906
+  chembl_id: CHEMBL2012582
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Well-known poorly brain-penetrant preclinical LRRK2 tool compound. | PubChem and ChEMBL connectivity layers match.
+- slug: gsk2982772
+  name: GSK2982772
+  synonyms:
+  - GSK2982772
+  - GSK-2982772
+  track: track_e_ripk1
+  eval_scope: clinical_cns_triage
+  ground_truth_class: PERIPHERAL_ONLY
+  clinical_status: Peripherally biased clinical RIPK1 inhibitor (psoriasis/RA/UC; poor brain penetration)
+  cutoff_date: '2020-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CN1C(=O)[C@@H](NC(=O)c2n[nH]c(Cc3ccccc3)n2)COc2ccccc21
+  inchikey: LYPAFUINURXJSG-AWEZNQCLSA-N
+  molecular_weight: 377.404
+  pubchem_cid: 77108121
+  chembl_id: CHEMBL4071864
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Peripherally restricted clinical RIPK1 control. | PubChem and ChEMBL connectivity layers match.
+- slug: dnl747
+  name: DNL747 (SAR443060)
+  synonyms:
+  - DNL747
+  - SAR443060
+  - DNL-747
+  - SAR-443060
+  track: track_e_ripk1
+  eval_scope: clinical_cns_triage
+  ground_truth_class: HOLD_TOX_RISK
+  clinical_status: Brain-penetrant RIPK1 inhibitor halted in AD/ALS Phase 1b/2 due to chronic preclinical safety / therapeutic
+    window ceiling
+  cutoff_date: '2019-06-01'
+  structure_disclosed: false
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: null
+  inchikey: null
+  molecular_weight: null
+  pubchem_cid: null
+  chembl_id: null
+  source_provenance: undisclosed
+  is_prodrug: false
+  parent_slug: null
+  notes: 'Halted CNS RIPK1 clinical candidate; verify public structure disclosure. | No public structure found in PubChem
+    or ChEMBL for queries: [''DNL747'', ''SAR443060'', ''DNL-747'', ''SAR-443060''].'
+- slug: dnl788
+  name: DNL788 (SAR443820 / Higlasertib)
+  synonyms:
+  - Higlasertib
+  - Eclitasertib
+  - DNL788
+  - SAR443820
+  - DNL-788
+  - SAR-443820
+  track: track_e_ripk1
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: Next-generation brain-penetrant Phase 2 CNS RIPK1 inhibitor (Denali / Sanofi)
+  cutoff_date: '2022-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CN1C(=O)[C@@H](NC(=O)c2n[nH]c(Cc3ccccc3)n2)COc2cccnc21
+  inchikey: XUZICJHIIJCKQQ-ZDUSSCGKSA-N
+  molecular_weight: 378.392
+  pubchem_cid: 130298939
+  chembl_id: CHEMBL4861471
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  notes: Next-gen CNS RIPK1 clinical candidate replacing DNL747; verify public disclosure. | PubChem and ChEMBL connectivity
+    layers match.
+- slug: necrostatin-1
+  name: Necrostatin-1 (Nec-1)
+  synonyms:
+  - Necrostatin-1
+  - Nec-1
+  track: track_e_ripk1
+  eval_scope: clinical_cns_triage
+  ground_truth_class: REJECT_ARTIFACT
+  clinical_status: Preclinical RIPK1 tool compound with severe metabolic instability, weak potency, and off-target IDO1 inhibition
+  cutoff_date: '2016-01-01'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CN1C(=O)C(Cc2c[nH]c3ccccc23)NC1=S
+  inchikey: TXUWMXQFNYDOEZ-UHFFFAOYSA-N
+  molecular_weight: 259.334
+  pubchem_cid: 2828334
+  chembl_id: null
+  source_provenance: pubchem
+  is_prodrug: false
+  parent_slug: null
+  notes: Classic flawed preclinical RIPK1 tool compound (thiohydantoin / IDO1 off-target liability). | Resolved via PubChem
+    (CID 2828334) on query 'Necrostatin-1'.

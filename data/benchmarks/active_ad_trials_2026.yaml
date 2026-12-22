@@ -1,0 +1,524 @@
+benchmark_version: 2026-prospective-ad
+generated_at_utc: '2026-12-20T03:47:15.717099+00:00'
+generator: scripts/fetch_active_ad_trials.py
+targets:
+- slug: ad-target-p50406
+  name: 5-hydroxytryptamine receptor 6 (P50406)
+  uniprot_id: P50406
+  full_length: 440
+  crop_start: 1
+  crop_end: 440
+  cropped_length: 440
+  sequence_sha256: a9754aa0eed81bf0e9e2fd8ef8d35d6f3d58f467b794f3e3b2a3037373e0c7ad
+  full_sequence: MVPEPGPTANSTPAWGAGPPSAPGGSGWVAAALCVVIALTAAANSLLIALICTQPALRNTSNFFLVSLFTSDLMVGLVVMPPAMLNALYGRWVLARGLCLLWTAFDVMCCSASILNLCLISLDRYLLILSPLRYKLRMTPLRALALVLGAWSLAALASFLPLLLGWHELGHARPPVPGQCRLLASLPFVLVASGLTFFLPSGAICFTYCRILLAARKQAVQVASLTTGMASQASETLQVPRTPRPGVESADSRRLATKHSRKALKASLTLGILLGMFFVTWLPFFVANIVQAVCDCISPGLFDVLTWLGYCNSTMNPIIYPLFMRDFKRALGRFLPCPRCPRERQASLASPSLRTSHSGPRPGLSLQQVLPLPLPPDSDSDSDAGSGGSSGLRLTAQLLLPGEATQDPPLPTRAAAAVNFFNIDPAEPELRPHPLGIPTN
+  cropped_sequence: MVPEPGPTANSTPAWGAGPPSAPGGSGWVAAALCVVIALTAAANSLLIALICTQPALRNTSNFFLVSLFTSDLMVGLVVMPPAMLNALYGRWVLARGLCLLWTAFDVMCCSASILNLCLISLDRYLLILSPLRYKLRMTPLRALALVLGAWSLAALASFLPLLLGWHELGHARPPVPGQCRLLASLPFVLVASGLTFFLPSGAICFTYCRILLAARKQAVQVASLTTGMASQASETLQVPRTPRPGVESADSRRLATKHSRKALKASLTLGILLGMFFVTWLPFFVANIVQAVCDCISPGLFDVLTWLGYCNSTMNPIIYPLFMRDFKRALGRFLPCPRCPRERQASLASPSLRTSHSGPRPGLSLQQVLPLPLPPDSDSDSDAGSGGSSGLRLTAQLLLPGEATQDPPLPTRAAAAVNFFNIDPAEPELRPHPLGIPTN
+  notes: Full-length (440 AA)
+- slug: ad-target-p21554
+  name: Cannabinoid receptor 1 (P21554)
+  uniprot_id: P21554
+  full_length: 472
+  crop_start: 102
+  crop_end: 414
+  cropped_length: 313
+  sequence_sha256: 4c9b61dc2414031a6d8a17cbaea64eca5640cadcd0141eeb4cf29996b3ff8847
+  full_sequence: MKSILDGLADTTFRTITTDLLYVGSNDIQYEDIKGDMASKLGYFPQKFPLTSFRGSPFQEKMTAGDNPQLVPADQVNITEFYNKSLSSFKENEENIQCGENFMDIECFMVLNPSQQLAIAVLSLTLGTFTVLENLLVLCVILHSRSLRCRPSYHFIGSLAVADLLGSVIFVYSFIDFHVFHRKDSRNVFLFKLGGVTASFTASVGSLFLTAIDRYISIHRPLAYKRIVTRPKAVVAFCLMWTIAIVIAVLPLLGWNCEKLQSVCSDIFPHIDETYLMFWIGVTSVLLLFIVYAYMYILWKAHSHAVRMIQRGTQKSIIIHTSEDGKVQVTRPDQARMDIRLAKTLVLILVVLIICWGPLLAIMVYDVFGKMNKLIKTVFAFCSMLCLLNSTVNPIIYALRSKDLRHAFRSMFPSCEGTAQPLDNSMGDSDCLHKHANNAASVHRAAESCIKSTVKIAKVTMSVSTDTSAEAL
+  cropped_sequence: FMDIECFMVLNPSQQLAIAVLSLTLGTFTVLENLLVLCVILHSRSLRCRPSYHFIGSLAVADLLGSVIFVYSFIDFHVFHRKDSRNVFLFKLGGVTASFTASVGSLFLTAIDRYISIHRPLAYKRIVTRPKAVVAFCLMWTIAIVIAVLPLLGWNCEKLQSVCSDIFPHIDETYLMFWIGVTSVLLLFIVYAYMYILWKAHSHAVRMIQRGTQKSIIIHTSEDGKVQVTRPDQARMDIRLAKTLVLILVVLIICWGPLLAIMVYDVFGKMNKLIKTVFAFCSMLCLLNSTVNPIIYALRSKDLRHAFRSMFPS
+  notes: Transmembrane 7TM bundle [102-414]
+- slug: ad-target-p14867
+  name: Gamma-aminobutyric acid receptor subunit alpha-1 (P14867)
+  uniprot_id: P14867
+  full_length: 456
+  crop_start: 1
+  crop_end: 456
+  cropped_length: 456
+  sequence_sha256: b7c5362c168b0a1efb482e33444363f383ebfedc7cbf97406491bbca73a78b70
+  full_sequence: MRKSPGLSDCLWAWILLLSTLTGRSYGQPSLQDELKDNTTVFTRILDRLLDGYDNRLRPGLGERVTEVKTDIFVTSFGPVSDHDMEYTIDVFFRQSWKDERLKFKGPMTVLRLNNLMASKIWTPDTFFHNGKKSVAHNMTMPNKLLRITEDGTLLYTMRLTVRAECPMHLEDFPMDAHACPLKFGSYAYTRAEVVYEWTREPARSVVVAEDGSRLNQYDLLGQTVDSGIVQSSTGEYVVMTTHFHLKRKIGYFVIQTYLPCIMTVILSQVSFWLNRESVPARTVFGVTTVLTMTTLSISARNSLPKVAYATAMDWFIAVCYAFVFSALIEFATVNYFTKRGYAWDGKSVVPEKPKKVKDPLIKKNNTYAPTATSYTPNLARGDPGLATIAKSATIEPKEVKPETKPPEPKKTFNSVSKIDRLSRIAFPLLFGIFNLVYWATYLNREPQLKAPTPHQ
+  cropped_sequence: MRKSPGLSDCLWAWILLLSTLTGRSYGQPSLQDELKDNTTVFTRILDRLLDGYDNRLRPGLGERVTEVKTDIFVTSFGPVSDHDMEYTIDVFFRQSWKDERLKFKGPMTVLRLNNLMASKIWTPDTFFHNGKKSVAHNMTMPNKLLRITEDGTLLYTMRLTVRAECPMHLEDFPMDAHACPLKFGSYAYTRAEVVYEWTREPARSVVVAEDGSRLNQYDLLGQTVDSGIVQSSTGEYVVMTTHFHLKRKIGYFVIQTYLPCIMTVILSQVSFWLNRESVPARTVFGVTTVLTMTTLSISARNSLPKVAYATAMDWFIAVCYAFVFSALIEFATVNYFTKRGYAWDGKSVVPEKPKKVKDPLIKKNNTYAPTATSYTPNLARGDPGLATIAKSATIEPKEVKPETKPPEPKKTFNSVSKIDRLSRIAFPLLFGIFNLVYWATYLNREPQLKAPTPHQ
+  notes: Full-length (456 AA)
+- slug: ad-target-o43614
+  name: Orexin receptor type 2 (O43614)
+  uniprot_id: O43614
+  full_length: 444
+  crop_start: 1
+  crop_end: 444
+  cropped_length: 444
+  sequence_sha256: e6a80905b838e43a89b0ad4e131b00b60220ad862701cd82a95e3ce4070fa1db
+  full_sequence: MSGTKLEDSPPCRNWSSASELNETQEPFLNPTDYDDEEFLRYLWREYLHPKEYEWVLIAGYIIVFVVALIGNVLVCVAVWKNHHMRTVTNYFIVNLSLADVLVTITCLPATLVVDITETWFFGQSLCKVIPYLQTVSVSVSVLTLSCIALDRWYAICHPLMFKSTAKRARNSIVIIWIVSCIIMIPQAIVMECSTVFPGLANKTTLFTVCDERWGGEIYPKMYHICFFLVTYMAPLCLMVLAYLQIFRKLWCRQIPGTSSVVQRKWKPLQPVSQPRGPGQPTKSRMSAVAAEIKQIRARRKTARMLMIVLLVFAICYLPISILNVLKRVFGMFAHTEDRETVYAWFTFSHWLVYANSAANPIIYNFLSGKFREEFKAAFSCCCLGVHHRQEDRLTRGRTSTESRKSLTTQISNFDNISKLSEQVVLTSISTLPAANGAGPLQNW
+  cropped_sequence: MSGTKLEDSPPCRNWSSASELNETQEPFLNPTDYDDEEFLRYLWREYLHPKEYEWVLIAGYIIVFVVALIGNVLVCVAVWKNHHMRTVTNYFIVNLSLADVLVTITCLPATLVVDITETWFFGQSLCKVIPYLQTVSVSVSVLTLSCIALDRWYAICHPLMFKSTAKRARNSIVIIWIVSCIIMIPQAIVMECSTVFPGLANKTTLFTVCDERWGGEIYPKMYHICFFLVTYMAPLCLMVLAYLQIFRKLWCRQIPGTSSVVQRKWKPLQPVSQPRGPGQPTKSRMSAVAAEIKQIRARRKTARMLMIVLLVFAICYLPISILNVLKRVFGMFAHTEDRETVYAWFTFSHWLVYANSAANPIIYNFLSGKFREEFKAAFSCCCLGVHHRQEDRLTRGRTSTESRKSLTTQISNFDNISKLSEQVVLTSISTLPAANGAGPLQNW
+  notes: Full-length (444 AA)
+- slug: ad-target-p00519
+  name: Tyrosine-protein kinase ABL1 (P00519)
+  uniprot_id: P00519
+  full_length: 1130
+  crop_start: 242
+  crop_end: 493
+  cropped_length: 252
+  sequence_sha256: dd485fe9599ed426d74af897ea9446ed91e0cc3a076659464142b78235d7dc92
+  full_sequence: MLEICLKLVGCKSKKGLSSSSSCYLEEALQRPVASDFEPQGLSEAARWNSKENLLAGPSENDPNLFVALYDFVASGDNTLSITKGEKLRVLGYNHNGEWCEAQTKNGQGWVPSNYITPVNSLEKHSWYHGPVSRNAAEYLLSSGINGSFLVRESESSPGQRSISLRYEGRVYHYRINTASDGKLYVSSESRFNTLAELVHHHSTVADGLITTLHYPAPKRNKPTVYGVSPNYDKWEMERTDITMKHKLGGGQYGEVYEGVWKKYSLTVAVKTLKEDTMEVEEFLKEAAVMKEIKHPNLVQLLGVCTREPPFYIITEFMTYGNLLDYLRECNRQEVNAVVLLYMATQISSAMEYLEKKNFIHRDLAARNCLVGENHLVKVADFGLSRLMTGDTYTAHAGAKFPIKWTAPESLAYNKFSIKSDVWAFGVLLWEIATYGMSPYPGIDLSQVYELLEKDYRMERPEGCPEKVYELMRACWQWNPSDRPSFAEIHQAFETMFQESSISDEVEKELGKQGVRGAVSTLLQAPELPTKTRTSRRAAEHRDTTDVPEMPHSKGQGESDPLDHEPAVSPLLPRKERGPPEGGLNEDERLLPKDKKTNLFSALIKKKKKTAPTPPKRSSSFREMDGQPERRGAGEEEGRDISNGALAFTPLDTADPAKSPKPSNGAGVPNGALRESGGSGFRSPHLWKKSSTLTSSRLATGEEEGGGSSSKRFLRSCSASCVPHGAKDTEWRSVTLPRDLQSTGRQFDSSTFGGHKSEKPALPRKRAGENRSDQVTRGTVTPPPRLVKKNEEAADEVFKDIMESSPGSSPPNLTPKPLRRQVTVAPASGLPHKEEAGKGSALGTPAAAEPVTPTSKAGSGAPGGTSKGPAEESRVRRHKHSSESPGRDKGKLSRLKPAPPPPPAASAGKAGGKPSQSPSQEAAGEAVLGAKTKATSLVDAVNSDAAKPSQPGEGLKKPVLPATPKPQSAKPSGTPISPAPVPSTLPSASSALAGDQPSSTAFIPLISTRVSLRKTRQPPERIASGAITKGVVLDSTEALCLAISRNSEQMASHSAVLEAGKNLYTFCVSYVDSIQQMRNKFAFREAINKLENNLRELQICPATAGSGPAATQDFSKLLSSVKEISDIVQR
+  cropped_sequence: ITMKHKLGGGQYGEVYEGVWKKYSLTVAVKTLKEDTMEVEEFLKEAAVMKEIKHPNLVQLLGVCTREPPFYIITEFMTYGNLLDYLRECNRQEVNAVVLLYMATQISSAMEYLEKKNFIHRDLAARNCLVGENHLVKVADFGLSRLMTGDTYTAHAGAKFPIKWTAPESLAYNKFSIKSDVWAFGVLLWEIATYGMSPYPGIDLSQVYELLEKDYRMERPEGCPEKVYELMRACWQWNPSDRPSFAEIHQAF
+  notes: 'Domain: Protein kinase [242-493]'
+- slug: ad-target-o75116
+  name: Rho-associated protein kinase 2 (O75116)
+  uniprot_id: O75116
+  full_length: 1388
+  crop_start: 92
+  crop_end: 354
+  cropped_length: 263
+  sequence_sha256: e113ca5b551eda908a4a0d3876fd327b0bee76fc31e9018d30c45c635cfd3b23
+  full_sequence: MSRPPPTGKMPGAPETAPGDGAGASRQRKLEALIRDPRSPINVESLLDGLNSLVLDLDFPALRKNKNIDNFLNRYEKIVKKIRGLQMKAEDYDVVKVIGRGAFGEVQLVRHKASQKVYAMKLLSKFEMIKRSDSAFFWEERDIMAFANSPWVVQLFYAFQDDRYLYMVMEYMPGGDLVNLMSNYDVPEKWAKFYTAEVVLALDAIHSMGLIHRDVKPDNMLLDKHGHLKLADFGTCMKMDETGMVHCDTAVGTPDYISPEVLKSQGGDGFYGRECDWWSVGVFLYEMLVGDTPFYADSLVGTYSKIMDHKNSLCFPEDAEISKHAKNLICAFLTDREVRLGRNGVEEIRQHPFFKNDQWHWDNIRETAAPVVPELSSDIDSSNFDDIEDDKGDVETFPIPKAFVGNQLPFIGFTYYRENLLLSDSPSCRETDSIQSRKNEESQEIQKKLYTLEEHLSNEMQAKEELEQKCKSVNTRLEKTAKELEEEITLRKSVESALRQLEREKALLQHKNAEYQRKADHEADKKRNLENDVNSLKDQLEDLKKRNQNSQISTEKVNQLQRQLDETNALLRTESDTAARLRKTQAESSKQIQQLESNNRDLQDKNCLLETAKLKLEKEFINLQSALESERRDRTHGSEIINDLQGRICGLEEDLKNGKILLAKVELEKRQLQERFTDLEKEKSNMEIDMTYQLKVIQQSLEQEEAEHKATKARLADKNKIYESIEEAKSEAMKEMEKKLLEERTLKQKVENLLLEAEKRCSLLDCDLKQSQQKINELLKQKDVLNEDVRNLTLKIEQETQKRCLTQNDLKMQTQQVNTLKMSEKQLKQENNHLMEMKMNLEKQNAELRKERQDADGQMKELQDQLEAEQYFSTLYKTQVRELKEECEEKTKLGKELQQKKQELQDERDSLAAQLEITLTKADSEQLARSIAEEQYSDLEKEKIMKELEIKEMMARHKQELTEKDATIASLEETNRTLTSDVANLANEKEELNNKLKDVQEQLSRLKDEEISAAAIKAQFEKQLLTERTLKTQAVNKLAEIMNRKEPVKRGNDTDVRRKEKENRKLHMELKSEREKLTQQMIKYQKELNEMQAQIAEESQIRIELQMTLDSKDSDIEQLRSQLQALHIGLDSSSIGSGPGDAEADDGFPESRLEGWLSLPVRNNTKKFGWVKKYVIVSSKKILFYDSEQDKEQSNPYMVLDIDKLFHVRPVTQTDVYRADAKEIPRIFQILYANEGESKKEQEFPVEPVGEKSNYICHKGHEFIPTLYHFPTNCEACMKPLWHMFKPPPALECRRCHIKCHKDHMDKKEEIIAPCKVYYDISTAKNLLLLANSTEEQQKWVSRLVKKIPKKPPAPDPFARSSPRTSMKIQQNQSIRRPSRQLAPNKPS
+  cropped_sequence: YDVVKVIGRGAFGEVQLVRHKASQKVYAMKLLSKFEMIKRSDSAFFWEERDIMAFANSPWVVQLFYAFQDDRYLYMVMEYMPGGDLVNLMSNYDVPEKWAKFYTAEVVLALDAIHSMGLIHRDVKPDNMLLDKHGHLKLADFGTCMKMDETGMVHCDTAVGTPDYISPEVLKSQGGDGFYGRECDWWSVGVFLYEMLVGDTPFYADSLVGTYSKIMDHKNSLCFPEDAEISKHAKNLICAFLTDREVRLGRNGVEEIRQHPFF
+  notes: 'Domain: Protein kinase [92-354]'
+- slug: ad-target-q9h228
+  name: Sphingosine 1-phosphate receptor 5 (Q9H228)
+  uniprot_id: Q9H228
+  full_length: 398
+  crop_start: 1
+  crop_end: 398
+  cropped_length: 398
+  sequence_sha256: 955064a6b00ad109bd1ed7e526edbfa9a8cd46814d4d6ba4aa8bea47fa43923e
+  full_sequence: MESGLLRPAPVSEVIVLHYNYTGKLRGARYQPGAGLRADAVVCLAVCAFIVLENLAVLLVLGRHPRFHAPMFLLLGSLTLSDLLAGAAYAANILLSGPLTLKLSPALWFAREGGVFVALTASVLSLLAIALERSLTMARRGPAPVSSRGRTLAMAAAAWGVSLLLGLLPALGWNCLGRLDACSTVLPLYAKAYVLFCVLAFVGILAAICALYARIYCQVRANARRLPARPGTAGTTSTRARRKPRSLALLRTLSVVLLAFVACWGPLFLLLLLDVACPARTCPVLLQADPFLGLAMANSLLNPIIYTLTNRDLRHALLRLVCCGRHSCGRDPSGSQQSASAAEASGGLRRCLPPGLDGSFSGSERSSPQRDGLDTSGSTGSPGAPTAARTLVSEPAAD
+  cropped_sequence: MESGLLRPAPVSEVIVLHYNYTGKLRGARYQPGAGLRADAVVCLAVCAFIVLENLAVLLVLGRHPRFHAPMFLLLGSLTLSDLLAGAAYAANILLSGPLTLKLSPALWFAREGGVFVALTASVLSLLAIALERSLTMARRGPAPVSSRGRTLAMAAAAWGVSLLLGLLPALGWNCLGRLDACSTVLPLYAKAYVLFCVLAFVGILAAICALYARIYCQVRANARRLPARPGTAGTTSTRARRKPRSLALLRTLSVVLLAFVACWGPLFLLLLLDVACPARTCPVLLQADPFLGLAMANSLLNPIIYTLTNRDLRHALLRLVCCGRHSCGRDPSGSQQSASAAEASGGLRRCLPPGLDGSFSGSERSSPQRDGLDTSGSTGSPGAPTAARTLVSEPAAD
+  notes: Full-length (398 AA)
+- slug: ad-target-p28223
+  name: 5-hydroxytryptamine receptor 2A (P28223)
+  uniprot_id: P28223
+  full_length: 471
+  crop_start: 66
+  crop_end: 397
+  cropped_length: 332
+  sequence_sha256: 5f3fb470192db1e2af2ff3e69ff3815784b69602871675a309da2e5c41bf3814
+  full_sequence: MDILCEENTSLSSTTNSLMQLNDDTRLYSNDFNSGEANTSDAFNWTVDSENRTNLSCEGCLSPSCLSLLHLQEKNWSALLTAVVIILTIAGNILVIMAVSLEKKLQNATNYFLMSLAIADMLLGFLVMPVSMLTILYGYRWPLPSKLCAVWIYLDVLFSTASIMHLCAISLDRYVAIQNPIHHSRFNSRTKAFLKIIAVWTISVGISMPIPVFGLQDDSKVFKEGSCLLADDNFVLIGSFVSFFIPLTIMVITYFLTIKSLQKEATLCVSDLGTRAKLASFSFLPQSSLSSEKLFQRSIHREPGSYTGRRTMQSISNEQKACKVLGIVFFLFVVMWCPFFITNIMAVICKESCNEDVIGALLNVFVWIGYLSSAVNPLVYTLFNKTYRSAFSRYIQCQYKENKKPLQLILVNTIPALAYKSSQLQMGQKKNSKQDAKTTDNDCSMVALGKQHSEEASKDNSDGVNEKVSCV
+  cropped_sequence: LSLLHLQEKNWSALLTAVVIILTIAGNILVIMAVSLEKKLQNATNYFLMSLAIADMLLGFLVMPVSMLTILYGYRWPLPSKLCAVWIYLDVLFSTASIMHLCAISLDRYVAIQNPIHHSRFNSRTKAFLKIIAVWTISVGISMPIPVFGLQDDSKVFKEGSCLLADDNFVLIGSFVSFFIPLTIMVITYFLTIKSLQKEATLCVSDLGTRAKLASFSFLPQSSLSSEKLFQRSIHREPGSYTGRRTMQSISNEQKACKVLGIVFFLFVVMWCPFFITNIMAVICKESCNEDVIGALLNVFVWIGYLSSAVNPLVYTLFNKTYRSAFSRYIQC
+  notes: Transmembrane 7TM bundle [66-397]
+- slug: ad-target-o15554
+  name: Intermediate conductance calcium-activated potassium channel protein 4 (O15554)
+  uniprot_id: O15554
+  full_length: 427
+  crop_start: 1
+  crop_end: 427
+  cropped_length: 427
+  sequence_sha256: bf748f82514de6ba0970b64a7ebe3c2f03477f9e4ce23b5dfdc5aa2eedc6d687
+  full_sequence: MGGDLVLGLGALRRRKRLLEQEKSLAGWALVLAGTGIGLMVLHAEMLWFGGCSWALYLFLVKCTISISTFLLLCLIVAFHAKEVQLFMTDNGLRDWRVALTGRQAAQIVLELVVCGLHPAPVRGPPCVQDLGAPLTSPQPWPGFLGQGEALLSLAMLLRLYLVPRAVLLRSGVLLNASYRSIGALNQVRFRHWFVAKLYMNTHPGRLLLGLTLGLWLTTAWVLSVAERQAVNATGHLSDTLWLIPITFLTIGYGDVVPGTMWGKIVCLCTGVMGVCCTALLVAVVARKLEFNKAEKHVHNFMMDIQYTKEMKESAARVLQEAWMFYKHTRRKESHAARRHQRKLLAAINAFRQVRLKHRKLREQVNSMVDISKMHMILYDLQQNLSSSHRALEKQIDTLAGKLDALTELLSTALGPRQLPEPSQQSK
+  cropped_sequence: MGGDLVLGLGALRRRKRLLEQEKSLAGWALVLAGTGIGLMVLHAEMLWFGGCSWALYLFLVKCTISISTFLLLCLIVAFHAKEVQLFMTDNGLRDWRVALTGRQAAQIVLELVVCGLHPAPVRGPPCVQDLGAPLTSPQPWPGFLGQGEALLSLAMLLRLYLVPRAVLLRSGVLLNASYRSIGALNQVRFRHWFVAKLYMNTHPGRLLLGLTLGLWLTTAWVLSVAERQAVNATGHLSDTLWLIPITFLTIGYGDVVPGTMWGKIVCLCTGVMGVCCTALLVAVVARKLEFNKAEKHVHNFMMDIQYTKEMKESAARVLQEAWMFYKHTRRKESHAARRHQRKLLAAINAFRQVRLKHRKLREQVNSMVDISKMHMILYDLQQNLSSSHRALEKQIDTLAGKLDALTELLSTALGPRQLPEPSQQSK
+  notes: Full-length (427 AA)
+- slug: ad-target-p21453
+  name: Sphingosine 1-phosphate receptor 1 (P21453)
+  uniprot_id: P21453
+  full_length: 382
+  crop_start: 1
+  crop_end: 382
+  cropped_length: 382
+  sequence_sha256: db9ec94c53b2528bce535764268b67bb99f9c6f0c4d1e45d09c64b7d2913b66e
+  full_sequence: MGPTSVPLVKAHRSSVSDYVNYDIIVRHYNYTGKLNISADKENSIKLTSVVFILICCFIILENIFVLLTIWKTKKFHRPMYYFIGNLALSDLLAGVAYTANLLLSGATTYKLTPAQWFLREGSMFVALSASVFSLLAIAIERYITMLKMKLHNGSNNFRLFLLISACWVISLILGGLPIMGWNCISALSSCSTVLPLYHKHYILFCTTVFTLLLLSIVILYCRIYSLVRTRSRRLTFRKNISKASRSSEKSLALLKTVIIVLSVFIACWAPLFILLLLDVGCKVKTCDILFRAEYFLVLAVLNSGTNPIIYTLTNKEMRRAFIRIMSCCKCPSGDSAGKFKRPIIAGMEFSRSKSDNSSHPQKDEGDNPETIMSSGNVNSSS
+  cropped_sequence: MGPTSVPLVKAHRSSVSDYVNYDIIVRHYNYTGKLNISADKENSIKLTSVVFILICCFIILENIFVLLTIWKTKKFHRPMYYFIGNLALSDLLAGVAYTANLLLSGATTYKLTPAQWFLREGSMFVALSASVFSLLAIAIERYITMLKMKLHNGSNNFRLFLLISACWVISLILGGLPIMGWNCISALSSCSTVLPLYHKHYILFCTTVFTLLLLSIVILYCRIYSLVRTRSRRLTFRKNISKASRSSEKSLALLKTVIIVLSVFIACWAPLFILLLLDVGCKVKTCDILFRAEYFLVLAVLNSGTNPIIYTLTNKEMRRAFIRIMSCCKCPSGDSAGKFKRPIIAGMEFSRSKSDNSSHPQKDEGDNPETIMSSGNVNSSS
+  notes: Full-length (382 AA)
+- slug: ad-target-p30536
+  name: Translocator protein (P30536)
+  uniprot_id: P30536
+  full_length: 169
+  crop_start: 1
+  crop_end: 169
+  cropped_length: 169
+  sequence_sha256: 20a6b94861f0cf314539c09f81e963061ffb85f749a47a103bb6de76c0fb62fc
+  full_sequence: MAPPWVPAMGFTLAPSLGCFVGSRFVHGEGLRWYAGLQKPSWHPPHWVLGPVWGTLYSAMGYGSYLVWKELGGFTEKAVVPLGLYTGQLALNWAWPPIFFGARQMGWALVDLLLVSGAAAATTVAWYQVSPLAARLLYPYLAWLAFTTTLNYCVWRDNHGWRGGRRLPE
+  cropped_sequence: MAPPWVPAMGFTLAPSLGCFVGSRFVHGEGLRWYAGLQKPSWHPPHWVLGPVWGTLYSAMGYGSYLVWKELGGFTEKAVVPLGLYTGQLALNWAWPPIFFGARQMGWALVDLLLVSGAAAATTVAWYQVSPLAARLLYPYLAWLAFTTTLNYCVWRDNHGWRGGRRLPE
+  notes: Full-length (169 AA)
+compounds:
+- slug: ad2026-masupirdine
+  name: Masupirdine
+  synonyms:
+  - Masupirdine
+  - CHEMBL4117187
+  track: prospective_ad_p50406
+  target_slug: ad-target-p50406
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: 'ACTIVE AD TRIAL (NCT05397639, PHASE3, ACTIVE_NOT_RECRUITING): Masupirdine for the Treatment of Agitation
+    in Dementia of the Alzheimer''s Type'
+  cutoff_date: '2026-12-31'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: COc1ccc2c(c1)c(CN1CCN(C)CC1)cn2S(=O)(=O)c1ccccc1Br
+  inchikey: GWCYPEHWIZXYFZ-UHFFFAOYSA-N
+  molecular_weight: 478.412
+  pubchem_cid: 10073773
+  chembl_id: CHEMBL4117187
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  nct_id: NCT05397639
+  trial_phases: PHASE3
+  trial_status: ACTIVE_NOT_RECRUITING
+  trial_title: Masupirdine for the Treatment of Agitation in Dementia of the Alzheimer's Type
+  target_uniprot: P50406
+  target_mechanism: Serotonin 6 (5-HT6) receptor antagonist
+  target_cropped_length: 440
+  notes: 'Prospective active AD trial NCT05397639 (PHASE3) | Target: P50406 (Serotonin 6 (5-HT6) receptor antagonist)'
+- slug: ad2026-nabilone
+  name: Nabilone
+  synonyms:
+  - Nabilone
+  - CHEMBL2218896
+  track: prospective_ad_p21554
+  target_slug: ad-target-p21554
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: 'ACTIVE AD TRIAL (NCT04516057, PHASE3, RECRUITING): Nabilone for Agitation Blinded Intervention Trial'
+  cutoff_date: '2026-12-31'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CCCCCCC(C)(C)c1cc(O)c2c(c1)OC(C)(C)[C@@H]1CCC(=O)C[C@@H]21
+  inchikey: GECBBEABIDMGGL-RTBURBONSA-N
+  molecular_weight: 372.549
+  pubchem_cid: 5284592
+  chembl_id: CHEMBL2218896
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  nct_id: NCT04516057
+  trial_phases: PHASE3
+  trial_status: RECRUITING
+  trial_title: Nabilone for Agitation Blinded Intervention Trial
+  target_uniprot: P21554
+  target_mechanism: Cannabinoid CB1 receptor agonist
+  target_cropped_length: 313
+  notes: 'Prospective active AD trial NCT04516057 (PHASE3) | Target: P21554 (Cannabinoid CB1 receptor agonist)'
+- slug: ad2026-allopregnanolone
+  name: Allopregnanolone
+  synonyms:
+  - Allopregnanolone
+  - CHEMBL207538
+  track: prospective_ad_p14867
+  target_slug: ad-target-p14867
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: 'ACTIVE AD TRIAL (NCT04838301, PHASE2, ACTIVE_NOT_RECRUITING): Allopregnanolone Regenerative Therapeutic
+    for Mild Alzheimer''s Disease'
+  cutoff_date: '2026-12-31'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CC(=O)[C@H]1CC[C@H]2[C@@H]3CC[C@H]4C[C@H](O)CC[C@]4(C)[C@H]3CC[C@]12C
+  inchikey: AURFZBICLPNKBZ-SYBPFIFISA-N
+  molecular_weight: 318.501
+  pubchem_cid: 92786
+  chembl_id: CHEMBL207538
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  nct_id: NCT04838301
+  trial_phases: PHASE2
+  trial_status: ACTIVE_NOT_RECRUITING
+  trial_title: Allopregnanolone Regenerative Therapeutic for Mild Alzheimer's Disease
+  target_uniprot: P14867
+  target_mechanism: GABA-A receptor; anion channel positive allosteric modulator
+  target_cropped_length: 456
+  notes: 'Prospective active AD trial NCT04838301 (PHASE2) | Target: P14867 (GABA-A receptor; anion channel positive allosteric
+    modulator)'
+- slug: ad2026-daridorexant
+  name: Daridorexant
+  synonyms:
+  - Daridorexant
+  - CHEMBL4297590
+  track: prospective_ad_o43614
+  target_slug: ad-target-o43614
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: 'ACTIVE AD TRIAL (NCT07213349, PHASE2, RECRUITING): Daridorexant for Alzheimer Disease Prevention'
+  cutoff_date: '2026-12-31'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: COc1ccc(-n2nccn2)c(C(=O)N2CCC[C@@]2(C)c2nc3c(C)c(Cl)ccc3[nH]2)c1
+  inchikey: NBGABHGMJVIVBW-QHCPKHFHSA-N
+  molecular_weight: 450.93
+  pubchem_cid: 91801202
+  chembl_id: CHEMBL4297590
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  nct_id: NCT07213349
+  trial_phases: PHASE2
+  trial_status: RECRUITING
+  trial_title: Daridorexant for Alzheimer Disease Prevention
+  target_uniprot: O43614
+  target_mechanism: Orexin receptor antagonist
+  target_cropped_length: 444
+  notes: 'Prospective active AD trial NCT07213349 (PHASE2) | Target: O43614 (Orexin receptor antagonist)'
+- slug: ad2026-dasatinib
+  name: Dasatinib
+  synonyms:
+  - Dasatinib
+  - CHEMBL5416410
+  track: prospective_ad_p00519
+  target_slug: ad-target-p00519
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: 'ACTIVE AD TRIAL (NCT04785300, PHASE1, PHASE2, ACTIVE_NOT_RECRUITING): ALSENLITE: Senolytics for Alzheimer''s
+    Disease'
+  cutoff_date: '2026-12-31'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: Cc1nc(Nc2ncc(C(=O)Nc3c(C)cccc3Cl)s2)cc(N2CCN(CCO)CC2)n1
+  inchikey: ZBNZXTGUTAYRHI-UHFFFAOYSA-N
+  molecular_weight: 488.017
+  pubchem_cid: 3062316
+  chembl_id: CHEMBL5416410
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  nct_id: NCT04785300
+  trial_phases: PHASE1, PHASE2
+  trial_status: ACTIVE_NOT_RECRUITING
+  trial_title: 'ALSENLITE: Senolytics for Alzheimer''s Disease'
+  target_uniprot: P00519
+  target_mechanism: Bcr/Abl fusion protein inhibitor
+  target_cropped_length: 252
+  notes: 'Prospective active AD trial NCT04785300 (PHASE1, PHASE2) | Target: P00519 (Bcr/Abl fusion protein inhibitor)'
+- slug: ad2026-fasudil
+  name: Fasudil
+  synonyms:
+  - Fasudil
+  - CHEMBL38380
+  track: prospective_ad_o75116
+  target_slug: ad-target-o75116
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: 'ACTIVE AD TRIAL (NCT06362707, PHASE2, RECRUITING): Fasudil Trial for Treatment of Early Alzheimer''s Disease
+    (FEAD)'
+  cutoff_date: '2026-12-31'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: O=S(=O)(c1cccc2cnccc12)N1CCCNCC1
+  inchikey: NGOGFTYYXHNFQH-UHFFFAOYSA-N
+  molecular_weight: 291.376
+  pubchem_cid: 3547
+  chembl_id: CHEMBL38380
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  nct_id: NCT06362707
+  trial_phases: PHASE2
+  trial_status: RECRUITING
+  trial_title: Fasudil Trial for Treatment of Early Alzheimer's Disease (FEAD)
+  target_uniprot: O75116
+  target_mechanism: Rho-associated protein kinase inhibitor
+  target_cropped_length: 263
+  notes: 'Prospective active AD trial NCT06362707 (PHASE2) | Target: O75116 (Rho-associated protein kinase inhibitor)'
+- slug: ad2026-ozanimod
+  name: Ozanimod
+  synonyms:
+  - Ozanimod
+  - CHEMBL3707247
+  track: prospective_ad_q9h228
+  target_slug: ad-target-q9h228
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: 'ACTIVE AD TRIAL (NCT06862960, PHASE2, RECRUITING): Ozanimod in Patients With Alzheimer''s Disease'
+  cutoff_date: '2026-12-31'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CC(C)Oc1ccc(-c2nc(-c3cccc4c3CC[C@@H]4NCCO)no2)cc1C#N
+  inchikey: XRVDGNKRPOAQTN-FQEVSTJZSA-N
+  molecular_weight: 404.47
+  pubchem_cid: 52938427
+  chembl_id: CHEMBL3707247
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  nct_id: NCT06862960
+  trial_phases: PHASE2
+  trial_status: RECRUITING
+  trial_title: Ozanimod in Patients With Alzheimer's Disease
+  target_uniprot: Q9H228
+  target_mechanism: Sphingosine 1-phosphate receptor 5 modulator
+  target_cropped_length: 398
+  notes: 'Prospective active AD trial NCT06862960 (PHASE2) | Target: Q9H228 (Sphingosine 1-phosphate receptor 5 modulator)'
+- slug: ad2026-psilocybin
+  name: Psilocybin
+  synonyms:
+  - Psilocybin
+  - CHEMBL194378
+  track: prospective_ad_p28223
+  target_slug: ad-target-p28223
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: 'ACTIVE AD TRIAL (NCT07721467, PHASE2, RECRUITING): Neuroplasticity Enhancement From Cognitive Training
+    Reinforced by Psilocybin'
+  cutoff_date: '2026-12-31'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CN(C)CCc1c[nH]c2cccc(OP(=O)(O)O)c12
+  inchikey: QVDSEJDULKLHCG-UHFFFAOYSA-N
+  molecular_weight: 284.252
+  pubchem_cid: 10624
+  chembl_id: CHEMBL194378
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  nct_id: NCT07721467
+  trial_phases: PHASE2
+  trial_status: RECRUITING
+  trial_title: Neuroplasticity Enhancement From Cognitive Training Reinforced by Psilocybin
+  target_uniprot: P28223
+  target_mechanism: Serotonin 2a (5-HT2a) receptor agonist
+  target_cropped_length: 332
+  notes: 'Prospective active AD trial NCT07721467 (PHASE2) | Target: P28223 (Serotonin 2a (5-HT2a) receptor agonist)'
+- slug: ad2026-senicapoc
+  name: Senicapoc
+  synonyms:
+  - Senicapoc
+  - CHEMBL405821
+  track: prospective_ad_o15554
+  target_slug: ad-target-o15554
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: 'ACTIVE AD TRIAL (NCT04804241, PHASE2, RECRUITING): Senicapoc in Alzheimer''s Disease'
+  cutoff_date: '2026-12-31'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: NC(=O)C(c1ccccc1)(c1ccc(F)cc1)c1ccc(F)cc1
+  inchikey: SCTZUZTYRMOMKT-UHFFFAOYSA-N
+  molecular_weight: 323.342
+  pubchem_cid: 216327
+  chembl_id: CHEMBL405821
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  nct_id: NCT04804241
+  trial_phases: PHASE2
+  trial_status: RECRUITING
+  trial_title: Senicapoc in Alzheimer's Disease
+  target_uniprot: O15554
+  target_mechanism: Intermediate conductance calcium-activated potassium channel protein 4 blocker
+  target_cropped_length: 427
+  notes: 'Prospective active AD trial NCT04804241 (PHASE2) | Target: O15554 (Intermediate conductance calcium-activated potassium
+    channel protein 4 blocker)'
+- slug: ad2026-siponimod
+  name: Siponimod
+  synonyms:
+  - Siponimod
+  - CHEMBL2336071
+  track: prospective_ad_p21453
+  target_slug: ad-target-p21453
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: 'ACTIVE AD TRIAL (NCT06639282, PHASE2, RECRUITING): Repurposing Siponimod for Alzheimer''s Disease'
+  cutoff_date: '2026-12-31'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CCc1cc(/C(C)=N/OCc2ccc(C3CCCCC3)c(C(F)(F)F)c2)ccc1CN1CC(C(=O)O)C1
+  inchikey: KIHYPELVXPAIDH-HNSNBQBZSA-N
+  molecular_weight: 516.604
+  pubchem_cid: 44599207
+  chembl_id: CHEMBL2336071
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  nct_id: NCT06639282
+  trial_phases: PHASE2
+  trial_status: RECRUITING
+  trial_title: Repurposing Siponimod for Alzheimer's Disease
+  target_uniprot: P21453
+  target_mechanism: Sphingosine 1-phosphate receptor Edg-1 agonist
+  target_cropped_length: 382
+  notes: 'Prospective active AD trial NCT06639282 (PHASE2) | Target: P21453 (Sphingosine 1-phosphate receptor Edg-1 agonist)'
+- slug: ad2026-suvorexant
+  name: Suvorexant
+  synonyms:
+  - Suvorexant
+  - CHEMBL1083659
+  track: prospective_ad_o43614
+  target_slug: ad-target-o43614
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: 'ACTIVE AD TRIAL (NCT04629547, PHASE2, RECRUITING): Sleep Trial to Prevent Alzheimer''s Disease'
+  cutoff_date: '2026-12-31'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: Cc1ccc(-n2nccn2)c(C(=O)N2CCN(c3nc4cc(Cl)ccc4o3)CC[C@H]2C)c1
+  inchikey: JYTNQNCOQXFQPK-MRXNPFEDSA-N
+  molecular_weight: 450.93
+  pubchem_cid: 24965990
+  chembl_id: CHEMBL1083659
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  nct_id: NCT04629547
+  trial_phases: PHASE2
+  trial_status: RECRUITING
+  trial_title: Sleep Trial to Prevent Alzheimer's Disease
+  target_uniprot: O43614
+  target_mechanism: Orexin receptor antagonist
+  target_cropped_length: 444
+  notes: 'Prospective active AD trial NCT04629547 (PHASE2) | Target: O43614 (Orexin receptor antagonist)'
+- slug: ad2026-trazodone
+  name: Trazodone
+  synonyms:
+  - Trazodone
+  - CHEMBL621
+  track: prospective_ad_p28223
+  target_slug: ad-target-p28223
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: 'ACTIVE AD TRIAL (NCT05282550, PHASE2, RECRUITING): Targeting Cognition in Early Alzheimer''s Disease by
+    Improving Sleep With Trazodone'
+  cutoff_date: '2026-12-31'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: O=c1n(CCCN2CCN(c3cccc(Cl)c3)CC2)nc2ccccn12
+  inchikey: PHLBKPHSAVXXEF-UHFFFAOYSA-N
+  molecular_weight: 371.872
+  pubchem_cid: 5533
+  chembl_id: CHEMBL621
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  nct_id: NCT05282550
+  trial_phases: PHASE2
+  trial_status: RECRUITING
+  trial_title: Targeting Cognition in Early Alzheimer's Disease by Improving Sleep With Trazodone
+  target_uniprot: P28223
+  target_mechanism: 5-hydroxytryptamine receptor 2A (Ki=5.602 nM)
+  target_cropped_length: 332
+  notes: 'Prospective active AD trial NCT05282550 (PHASE2) | Target: P28223 (5-hydroxytryptamine receptor 2A (Ki=5.602 nM))'
+- slug: ad2026-xbd173
+  name: XBD173
+  synonyms:
+  - XBD173
+  - CHEMBL513922
+  track: prospective_ad_p30536
+  target_slug: ad-target-p30536
+  eval_scope: clinical_cns_triage
+  ground_truth_class: ADVANCE_CNS
+  clinical_status: 'ACTIVE AD TRIAL (NCT07191821, PHASE2, ENROLLING_BY_INVITATION): TSPO Modulation in AD'
+  cutoff_date: '2026-12-31'
+  structure_disclosed: true
+  is_analog_proxy: false
+  proxy_for_slug: null
+  canonical_smiles: CCN(Cc1ccccc1)C(=O)Cn1c(=O)n(C)c2cnc(-c3ccccc3)nc21
+  inchikey: NBMBIEOUVBHEBM-UHFFFAOYSA-N
+  molecular_weight: 401.47
+  pubchem_cid: 6433109
+  chembl_id: CHEMBL513922
+  source_provenance: pubchem+chembl
+  is_prodrug: false
+  parent_slug: null
+  nct_id: NCT07191821
+  trial_phases: PHASE2
+  trial_status: ENROLLING_BY_INVITATION
+  trial_title: TSPO Modulation in AD
+  target_uniprot: P30536
+  target_mechanism: Translocator protein agonist
+  target_cropped_length: 169
+  notes: 'Prospective active AD trial NCT07191821 (PHASE2) | Target: P30536 (Translocator protein agonist)'

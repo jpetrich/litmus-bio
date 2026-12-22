@@ -1,0 +1,34 @@
+"""litmus-bio: verification, experimental provenance, and model-discrimination platform."""
+
+from __future__ import annotations
+
+from litmus_bio.audit.interference import profile_assay_interference
+from litmus_bio.audit.provenance import (
+    audit_compound_target,
+    find_tested_analogs,
+    triage_compound_batch,
+)
+from litmus_bio.benchmark.baselines import (
+    check_benchmark_shortcuts,
+    evaluate_property_null_checks,
+    evaluate_protein_blind_shortcut,
+    evaluate_scaffold_split_ecfp4_baselines,
+)
+from litmus_bio.chem.hygiene import evaluate_chemical_hygiene
+from litmus_bio.chem.identity import resolve_chemical_identity
+
+__version__ = "0.3.2a2"
+
+__all__ = [
+    "__version__",
+    "audit_compound_target",
+    "check_benchmark_shortcuts",
+    "evaluate_chemical_hygiene",
+    "evaluate_property_null_checks",
+    "evaluate_protein_blind_shortcut",
+    "evaluate_scaffold_split_ecfp4_baselines",
+    "find_tested_analogs",
+    "profile_assay_interference",
+    "resolve_chemical_identity",
+    "triage_compound_batch",
+]

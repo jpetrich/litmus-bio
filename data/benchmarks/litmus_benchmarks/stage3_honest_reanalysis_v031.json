@@ -1,0 +1,598 @@
+{
+  "version": "0.3.1a1",
+  "generated_at_utc": "2026-12-22T02:46:55.731211+00:00",
+  "pin1_qhts_ledger": {
+    "235598": {
+      "true_aid": "AID:624308",
+      "status": "clean",
+      "note": "Active in PIN1 fluorescence-polarization qHTS AID 624308"
+    },
+    "263058": {
+      "true_aid": "AID:624308",
+      "status": "clean",
+      "note": "Active in PIN1 fluorescence-polarization qHTS AID 624308"
+    },
+    "107794": {
+      "true_aid": "AID:504536",
+      "status": "flagged_dual_active_15pgdh",
+      "note": "Active in PIN1 AID 504536 AND also active in 15-PGDH AID 894 (AC50 = 4.47 uM); non-selective across swap targets."
+    },
+    "1263816": {
+      "true_aid": "AID:624308",
+      "status": "quarantined_fluorescent_tamra_inactive",
+      "note": "Inactive in orthogonal TAMRA counter-assay AID 624312 and fluorescent/inconclusive in AID 504891; quarantined from clean qHTS sensitivity analysis."
+    }
+  },
+  "sub_arm_protein_blind_audit": [
+    {
+      "subset": "PIN1_RegimeA_pooled_all_45",
+      "n": 45,
+      "n_pos": 15,
+      "n_neg": 30,
+      "boltz_roc_auc": {
+        "estimate": 0.6756,
+        "ci_low": 0.4866,
+        "ci_high": 0.8467,
+        "n": 45,
+        "n_pos": 15,
+        "n_neg": 30,
+        "method": "stratified_bootstrap_95"
+      },
+      "frozen_protein_blind_roc_auc": {
+        "estimate": 0.6289,
+        "ci_low": 0.4666,
+        "ci_high": 0.7911,
+        "n": 45,
+        "n_pos": 15,
+        "n_neg": 30,
+        "method": "stratified_bootstrap_95"
+      },
+      "boltz_minus_protein_blind": {
+        "metric": "ROC-AUC",
+        "score_a_name": "Boltz-2",
+        "score_b_name": "Frozen_4Target_ProteinBlind",
+        "estimate_a": 0.6756,
+        "estimate_b": 0.6289,
+        "delta_a_minus_b": 0.0467,
+        "ci_low": -0.1533,
+        "ci_high": 0.2422,
+        "p_value_two_sided": 0.6107,
+        "n": 45
+      }
+    },
+    {
+      "subset": "PIN1_RegimeA_qhts_deck_4v8",
+      "n": 12,
+      "n_pos": 4,
+      "n_neg": 8,
+      "boltz_roc_auc": {
+        "estimate": 1.0,
+        "ci_low": 1.0,
+        "ci_high": 1.0,
+        "n": 12,
+        "n_pos": 4,
+        "n_neg": 8,
+        "method": "stratified_bootstrap_95"
+      },
+      "frozen_protein_blind_roc_auc": {
+        "estimate": 1.0,
+        "ci_low": 1.0,
+        "ci_high": 1.0,
+        "n": 12,
+        "n_pos": 4,
+        "n_neg": 8,
+        "method": "stratified_bootstrap_95"
+      },
+      "boltz_minus_protein_blind": {
+        "metric": "ROC-AUC",
+        "score_a_name": "Boltz-2",
+        "score_b_name": "Frozen_4Target_ProteinBlind",
+        "estimate_a": 1.0,
+        "estimate_b": 1.0,
+        "delta_a_minus_b": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "p_value_two_sided": 1.0,
+        "n": 12
+      }
+    },
+    {
+      "subset": "PIN1_RegimeA_medchem_lit_11v22",
+      "n": 33,
+      "n_pos": 11,
+      "n_neg": 22,
+      "boltz_roc_auc": {
+        "estimate": 0.5496,
+        "ci_low": 0.3222,
+        "ci_high": 0.7603,
+        "n": 33,
+        "n_pos": 11,
+        "n_neg": 22,
+        "method": "stratified_bootstrap_95"
+      },
+      "frozen_protein_blind_roc_auc": {
+        "estimate": 0.4752,
+        "ci_low": 0.2769,
+        "ci_high": 0.6736,
+        "n": 33,
+        "n_pos": 11,
+        "n_neg": 22,
+        "method": "stratified_bootstrap_95"
+      },
+      "boltz_minus_protein_blind": {
+        "metric": "ROC-AUC",
+        "score_a_name": "Boltz-2",
+        "score_b_name": "Frozen_4Target_ProteinBlind",
+        "estimate_a": 0.5496,
+        "estimate_b": 0.4752,
+        "delta_a_minus_b": 0.0744,
+        "ci_low": -0.1983,
+        "ci_high": 0.3182,
+        "p_value_two_sided": 0.5507,
+        "n": 33
+      }
+    },
+    {
+      "subset": "PIN1_RegimeA_clean_excl_1263816_107794",
+      "n": 43,
+      "n_pos": 13,
+      "n_neg": 30,
+      "boltz_roc_auc": {
+        "estimate": 0.6308,
+        "ci_low": 0.441,
+        "ci_high": 0.8154,
+        "n": 43,
+        "n_pos": 13,
+        "n_neg": 30,
+        "method": "stratified_bootstrap_95"
+      },
+      "frozen_protein_blind_roc_auc": {
+        "estimate": 0.6128,
+        "ci_low": 0.4359,
+        "ci_high": 0.7744,
+        "n": 43,
+        "n_pos": 13,
+        "n_neg": 30,
+        "method": "stratified_bootstrap_95"
+      },
+      "boltz_minus_protein_blind": {
+        "metric": "ROC-AUC",
+        "score_a_name": "Boltz-2",
+        "score_b_name": "Frozen_4Target_ProteinBlind",
+        "estimate_a": 0.6308,
+        "estimate_b": 0.6128,
+        "delta_a_minus_b": 0.0179,
+        "ci_low": -0.1949,
+        "ci_high": 0.2308,
+        "p_value_two_sided": 0.8746,
+        "n": 43
+      }
+    },
+    {
+      "subset": "PIN1_RegimeA_qhts_clean_2v8",
+      "n": 10,
+      "n_pos": 2,
+      "n_neg": 8,
+      "boltz_roc_auc": {
+        "estimate": 1.0,
+        "ci_low": 1.0,
+        "ci_high": 1.0,
+        "n": 10,
+        "n_pos": 2,
+        "n_neg": 8,
+        "method": "stratified_bootstrap_95"
+      },
+      "frozen_protein_blind_roc_auc": {
+        "estimate": 1.0,
+        "ci_low": 1.0,
+        "ci_high": 1.0,
+        "n": 10,
+        "n_pos": 2,
+        "n_neg": 8,
+        "method": "stratified_bootstrap_95"
+      },
+      "boltz_minus_protein_blind": {
+        "metric": "ROC-AUC",
+        "score_a_name": "Boltz-2",
+        "score_b_name": "Frozen_4Target_ProteinBlind",
+        "estimate_a": 1.0,
+        "estimate_b": 1.0,
+        "delta_a_minus_b": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "p_value_two_sided": 1.0,
+        "n": 10
+      }
+    },
+    {
+      "subset": "PIN1_SwapArm_all_15v15_in_PIN1",
+      "n": 30,
+      "n_pos": 15,
+      "n_neg": 15,
+      "boltz_roc_auc": {
+        "estimate": 0.6844,
+        "ci_low": 0.4711,
+        "ci_high": 0.8667,
+        "n": 30,
+        "n_pos": 15,
+        "n_neg": 15,
+        "method": "stratified_bootstrap_95"
+      },
+      "frozen_protein_blind_roc_auc": {
+        "estimate": 0.6489,
+        "ci_low": 0.4444,
+        "ci_high": 0.8444,
+        "n": 30,
+        "n_pos": 15,
+        "n_neg": 15,
+        "method": "stratified_bootstrap_95"
+      },
+      "boltz_minus_protein_blind": {
+        "metric": "ROC-AUC",
+        "score_a_name": "Boltz-2",
+        "score_b_name": "Frozen_4Target_ProteinBlind",
+        "estimate_a": 0.6844,
+        "estimate_b": 0.6489,
+        "delta_a_minus_b": 0.0356,
+        "ci_low": -0.1778,
+        "ci_high": 0.2489,
+        "p_value_two_sided": 0.7646,
+        "n": 30
+      }
+    },
+    {
+      "subset": "PIN1_SwapArm_all_15v15_in_PGDH",
+      "n": 30,
+      "n_pos": 15,
+      "n_neg": 15,
+      "boltz_roc_auc": {
+        "estimate": 0.6311,
+        "ci_low": 0.4177,
+        "ci_high": 0.8223,
+        "n": 30,
+        "n_pos": 15,
+        "n_neg": 15,
+        "method": "stratified_bootstrap_95"
+      },
+      "frozen_protein_blind_roc_auc": {
+        "estimate": 0.6489,
+        "ci_low": 0.4444,
+        "ci_high": 0.8444,
+        "n": 30,
+        "n_pos": 15,
+        "n_neg": 15,
+        "method": "stratified_bootstrap_95"
+      },
+      "boltz_minus_protein_blind": {
+        "metric": "ROC-AUC",
+        "score_a_name": "Boltz-2",
+        "score_b_name": "Frozen_4Target_ProteinBlind",
+        "estimate_a": 0.6311,
+        "estimate_b": 0.6489,
+        "delta_a_minus_b": -0.0178,
+        "ci_low": -0.32,
+        "ci_high": 0.2889,
+        "p_value_two_sided": 0.9025,
+        "n": 30
+      }
+    },
+    {
+      "subset": "PIN1_SwapArm_qhts_4v4_in_PIN1",
+      "n": 8,
+      "n_pos": 4,
+      "n_neg": 4,
+      "boltz_roc_auc": {
+        "estimate": 1.0,
+        "ci_low": 1.0,
+        "ci_high": 1.0,
+        "n": 8,
+        "n_pos": 4,
+        "n_neg": 4,
+        "method": "stratified_bootstrap_95"
+      },
+      "frozen_protein_blind_roc_auc": {
+        "estimate": 1.0,
+        "ci_low": 1.0,
+        "ci_high": 1.0,
+        "n": 8,
+        "n_pos": 4,
+        "n_neg": 4,
+        "method": "stratified_bootstrap_95"
+      },
+      "boltz_minus_protein_blind": {
+        "metric": "ROC-AUC",
+        "score_a_name": "Boltz-2",
+        "score_b_name": "Frozen_4Target_ProteinBlind",
+        "estimate_a": 1.0,
+        "estimate_b": 1.0,
+        "delta_a_minus_b": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "p_value_two_sided": 1.0,
+        "n": 8
+      }
+    },
+    {
+      "subset": "PIN1_SwapArm_medchem_11v11_in_PIN1",
+      "n": 22,
+      "n_pos": 11,
+      "n_neg": 11,
+      "boltz_roc_auc": {
+        "estimate": 0.5372,
+        "ci_low": 0.2893,
+        "ci_high": 0.7686,
+        "n": 22,
+        "n_pos": 11,
+        "n_neg": 11,
+        "method": "stratified_bootstrap_95"
+      },
+      "frozen_protein_blind_roc_auc": {
+        "estimate": 0.4793,
+        "ci_low": 0.2149,
+        "ci_high": 0.7273,
+        "n": 22,
+        "n_pos": 11,
+        "n_neg": 11,
+        "method": "stratified_bootstrap_95"
+      },
+      "boltz_minus_protein_blind": {
+        "metric": "ROC-AUC",
+        "score_a_name": "Boltz-2",
+        "score_b_name": "Frozen_4Target_ProteinBlind",
+        "estimate_a": 0.5372,
+        "estimate_b": 0.4793,
+        "delta_a_minus_b": 0.0579,
+        "ci_low": -0.2479,
+        "ci_high": 0.3471,
+        "p_value_two_sided": 0.7056,
+        "n": 22
+      }
+    },
+    {
+      "subset": "PIN1_SwapArm_clean_13v15_in_PIN1",
+      "n": 28,
+      "n_pos": 13,
+      "n_neg": 15,
+      "boltz_roc_auc": {
+        "estimate": 0.6462,
+        "ci_low": 0.4256,
+        "ci_high": 0.8462,
+        "n": 28,
+        "n_pos": 13,
+        "n_neg": 15,
+        "method": "stratified_bootstrap_95"
+      },
+      "frozen_protein_blind_roc_auc": {
+        "estimate": 0.6359,
+        "ci_low": 0.4154,
+        "ci_high": 0.8309,
+        "n": 28,
+        "n_pos": 13,
+        "n_neg": 15,
+        "method": "stratified_bootstrap_95"
+      },
+      "boltz_minus_protein_blind": {
+        "metric": "ROC-AUC",
+        "score_a_name": "Boltz-2",
+        "score_b_name": "Frozen_4Target_ProteinBlind",
+        "estimate_a": 0.6462,
+        "estimate_b": 0.6359,
+        "delta_a_minus_b": 0.0103,
+        "ci_low": -0.2308,
+        "ci_high": 0.2359,
+        "p_value_two_sided": 0.9435,
+        "n": 28
+      }
+    },
+    {
+      "subset": "PGDH_RegimeA_full_30v59",
+      "n": 89,
+      "n_pos": 30,
+      "n_neg": 59,
+      "boltz_roc_auc": {
+        "estimate": 0.8565,
+        "ci_low": 0.7537,
+        "ci_high": 0.9435,
+        "n": 89,
+        "n_pos": 30,
+        "n_neg": 59,
+        "method": "stratified_bootstrap_95"
+      },
+      "frozen_protein_blind_roc_auc": {
+        "estimate": 0.5712,
+        "ci_low": 0.4429,
+        "ci_high": 0.6949,
+        "n": 89,
+        "n_pos": 30,
+        "n_neg": 59,
+        "method": "stratified_bootstrap_95"
+      },
+      "boltz_minus_protein_blind": {
+        "metric": "ROC-AUC",
+        "score_a_name": "Boltz-2",
+        "score_b_name": "Frozen_4Target_ProteinBlind",
+        "estimate_a": 0.8565,
+        "estimate_b": 0.5712,
+        "delta_a_minus_b": 0.2853,
+        "ci_low": 0.1226,
+        "ci_high": 0.4492,
+        "p_value_two_sided": 0.001,
+        "n": 89
+      }
+    },
+    {
+      "subset": "PGDH_SwapArm_15v15_in_PGDH",
+      "n": 30,
+      "n_pos": 15,
+      "n_neg": 15,
+      "boltz_roc_auc": {
+        "estimate": 0.9556,
+        "ci_low": 0.8533,
+        "ci_high": 1.0,
+        "n": 30,
+        "n_pos": 15,
+        "n_neg": 15,
+        "method": "stratified_bootstrap_95"
+      },
+      "frozen_protein_blind_roc_auc": {
+        "estimate": 0.72,
+        "ci_low": 0.5111,
+        "ci_high": 0.8933,
+        "n": 30,
+        "n_pos": 15,
+        "n_neg": 15,
+        "method": "stratified_bootstrap_95"
+      },
+      "boltz_minus_protein_blind": {
+        "metric": "ROC-AUC",
+        "score_a_name": "Boltz-2",
+        "score_b_name": "Frozen_4Target_ProteinBlind",
+        "estimate_a": 0.9556,
+        "estimate_b": 0.72,
+        "delta_a_minus_b": 0.2356,
+        "ci_low": 0.0222,
+        "ci_high": 0.4578,
+        "p_value_two_sided": 0.033,
+        "n": 30
+      }
+    },
+    {
+      "subset": "PGDH_SwapArm_15v15_in_PIN1",
+      "n": 30,
+      "n_pos": 15,
+      "n_neg": 15,
+      "boltz_roc_auc": {
+        "estimate": 0.4667,
+        "ci_low": 0.2489,
+        "ci_high": 0.68,
+        "n": 30,
+        "n_pos": 15,
+        "n_neg": 15,
+        "method": "stratified_bootstrap_95"
+      },
+      "frozen_protein_blind_roc_auc": {
+        "estimate": 0.72,
+        "ci_low": 0.5111,
+        "ci_high": 0.8933,
+        "n": 30,
+        "n_pos": 15,
+        "n_neg": 15,
+        "method": "stratified_bootstrap_95"
+      },
+      "boltz_minus_protein_blind": {
+        "metric": "ROC-AUC",
+        "score_a_name": "Boltz-2",
+        "score_b_name": "Frozen_4Target_ProteinBlind",
+        "estimate_a": 0.4667,
+        "estimate_b": 0.72,
+        "delta_a_minus_b": -0.2533,
+        "ci_low": -0.5244,
+        "ci_high": 0.0311,
+        "p_value_two_sided": 0.092,
+        "n": 30
+      }
+    },
+    {
+      "subset": "PGDH_SwapActives_Complete_1to2_Trios_45_in_PGDH",
+      "n": 45,
+      "n_pos": 15,
+      "n_neg": 30,
+      "boltz_roc_auc": {
+        "estimate": 0.9333,
+        "ci_low": 0.8311,
+        "ci_high": 0.9956,
+        "n": 45,
+        "n_pos": 15,
+        "n_neg": 30,
+        "method": "stratified_bootstrap_95"
+      },
+      "frozen_protein_blind_roc_auc": {
+        "estimate": 0.6733,
+        "ci_low": 0.5022,
+        "ci_high": 0.8267,
+        "n": 45,
+        "n_pos": 15,
+        "n_neg": 30,
+        "method": "stratified_bootstrap_95"
+      },
+      "boltz_minus_protein_blind": {
+        "metric": "ROC-AUC",
+        "score_a_name": "Boltz-2",
+        "score_b_name": "Frozen_4Target_ProteinBlind",
+        "estimate_a": 0.9333,
+        "estimate_b": 0.6733,
+        "delta_a_minus_b": 0.26,
+        "ci_low": 0.0689,
+        "ci_high": 0.4556,
+        "p_value_two_sided": 0.009,
+        "n": 45
+      }
+    }
+  ],
+  "pocket_swap_paired_recomputed": {
+    "pgdh_ligands_correct_vs_wrong": {
+      "metric": "ROC-AUC",
+      "score_a_name": "Correct_Holo_15PGDH",
+      "score_b_name": "Wrong_Apo_PIN1",
+      "estimate_a": 0.9556,
+      "estimate_b": 0.4667,
+      "delta_a_minus_b": 0.4889,
+      "ci_low": 0.2267,
+      "ci_high": 0.7334,
+      "p_value_two_sided": 0.001,
+      "n": 30
+    },
+    "pin1_ligands_correct_vs_wrong": {
+      "metric": "ROC-AUC",
+      "score_a_name": "Correct_Apo_PIN1",
+      "score_b_name": "Wrong_Holo_15PGDH",
+      "estimate_a": 0.6844,
+      "estimate_b": 0.6311,
+      "delta_a_minus_b": 0.0533,
+      "ci_low": -0.2,
+      "ci_high": 0.3068,
+      "p_value_two_sided": 0.6927,
+      "n": 30
+    }
+  },
+  "active_only_attribution_artifact_audit": {
+    "n_actives": 30,
+    "delta_prob_pin1_minus_pgdh_auc": {
+      "estimate": 0.92,
+      "ci_low": 0.8044,
+      "ci_high": 0.9867,
+      "n": 30,
+      "n_pos": 15,
+      "n_neg": 15,
+      "method": "stratified_bootstrap_95"
+    },
+    "single_protein_neg_prob_pgdh_auc": {
+      "estimate": 0.9422,
+      "ci_low": 0.84,
+      "ci_high": 1.0,
+      "n": 30,
+      "n_pos": 15,
+      "n_neg": 15,
+      "method": "stratified_bootstrap_95"
+    },
+    "single_protein_pos_prob_pin1_auc": {
+      "estimate": 0.6533,
+      "ci_low": 0.44,
+      "ci_high": 0.8446,
+      "n": 30,
+      "n_pos": 15,
+      "n_neg": 15,
+      "method": "stratified_bootstrap_95"
+    },
+    "frozen_protein_blind_auc": {
+      "estimate": 0.7022,
+      "ci_low": 0.4978,
+      "ci_high": 0.8756,
+      "n": 30,
+      "n_pos": 15,
+      "n_neg": 15,
+      "method": "stratified_bootstrap_95"
+    },
+    "interpretation": "RETRACTED as a standalone claim of target attribution: `-prob(15-PGDH)` alone achieves 0.942 ROC-AUC vs 0.920 for `prob(PIN1) - prob(15-PGDH)` because 15-PGDH rejects PIN1's chemical series while recognizing 15-PGDH actives, whereas `prob(PIN1)` alone is near-random (~0.50). True pocket-specific attribution requires paired Difference-in-Differences on same-assay similarity pairs (`regime_b_did_swap_Q13526_vs_P15428.json`) and cofactor-matched controls (`Exp 4A`/`Exp 4B`)."
+  }
+}
