@@ -3,122 +3,143 @@
 [![CI](https://github.com/jpetrich/litmus-bio/actions/workflows/ci.yml/badge.svg)](https://github.com/jpetrich/litmus-bio/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-An open-source experimental provenance, contextual assay-interference, and 3-regime model-discrimination platform for AI-driven small-molecule drug discovery.
+**An adversarial verification, experimental provenance, and benchmark-linting toolkit for small-molecule drug discovery.**
 
-Instead of trusting curated bioactivity subsets or uncalibrated structure-prediction scores, `litmus-bio` audits raw PubChem BioAssay (including Curve-Class-4 `Inactive` and `Inconclusive` records), ChEMBL, and RCSB PDB provenance with strict chemical identity tiers, multi-API mixture quarantine, explicit `CoverageManifest` reporting, and property-matched / activity-cliff model benchmarks with mandatory 95% confidence intervals.
+3D co-folding and docking models (`Boltz-2`, `Chai-1`, `Vina`, generative chemistry) make it cheap to generate hundreds of candidate binders on a single machine. Knowing **which predictions to trust before paying for wet-lab synthesis and assays**—and knowing whether a benchmark actually tests 3D protein recognition rather than 2D dataset shortcuts—is where pipelines break down.
 
----
+`litmus-bio` sits between candidate generation and wet-lab spend. It provides:
 
-## Core Guarantees
-
-1. **Explicit `CoverageManifest` (Never Claims Full Recall):** Every query lists exact sources searched, PubChem AIDs checked, ChEMBL targets checked, PDB entries checked, quarantined multi-API mixture CIDs, and any failed/timed-out API calls (`INCOMPLETE_COVERAGE` instead of false `UNTESTED`).
-2. **Strict Chemical Identity & Nuclide Hygiene:** Distinguishes `EXACT_STEREO`, `SINGLE_API_SALT_OR_SOLVATE`, `STEREOISOMER_OR_RACEMATE`, and `TESTED_ANALOG_NEIGHBOR` (`Morgan r=2 Tanimoto >= 0.70`), strictly quarantines multi-API mixtures (e.g., `Acrisorcin CID 24144` = `4-hexylresorcinol` + `9-aminoacridine`), allows stable scientific isotopes (`[2H]`, `[13C]`, `[15N]`, `[17O]`, `[18O]`), and blocks radioactive nuclides (`[18F]`, `[131I]`, `[223Ra]`) and surfactants (`SLS`).
-3. **Contextual Interference Profiling (Never Auto-Deletes Hits):** Profiles verified NIH/NCGC counter-screens (`AID 587–594` optical autofluorescence, AmpC/cruzain detergent-shift aggregation, firefly luciferase, redox H2O2) while explicitly separating `DIRECT_COUNTER_SCREEN` plates from `SUSPECTED_FUNCTIONAL_CROSS_HIT` enzyme assays (`AID 1030` `ALDH1A1`).
-4. **3-Regime Discrimination Benchmarks With Mandatory 95% CIs:** Evaluates Boltz-2 against zero-leakage 5-fold Bemis-Murcko scaffold-split `ECFP4` baselines, pre-cutoff PDB ligand similarity stratification (`< 2023-06-01`), univariate `MW`/`cLogP` property null checks (`[0.47, 0.55]`), experimental activity-cliff MMPs (`Tanimoto >= 0.50`), and Holo vs Apo cofactor ablations.
+1. **Zero-GPU Hit Triage & Experimental Provenance (`litmus triage`, `litmus audit`, `litmus-mcp`):** Audits candidate molecules against raw PubChem BioAssay (recovering hundreds of thousands of `Inactive` and `Inconclusive` screening rows omitted by curated subsets), ChEMBL, residue-level RCSB PDB contacts, and 19 library-wide NIH/NCGC artifact counter-screens—returning an explicit, fail-closed `CoverageManifest` on every query.
+2. **Dataset Shortcut Linting & Deconfounded 3D Evals (`litmus check-shortcut`, `litmus benchmark`):** Catches 2D library-origin shortcuts (where a model with zero protein input scores `0.78+` ROC-AUC on property-matched benchmarks) and evaluates 3D models using paired protein-swap and cofactor-matched controls.
 
 ---
 
-## Quickstart (`litmus` CLI & `litmus-mcp` Server)
+## Installation
 
-### Data privacy
-
-Audits and batch triage use public web services. PubChem can receive a full parent InChIKey and ChEMBL
-can receive its connectivity prefix, even for SMILES input. Names, compound identifiers and target
-accessions may also be sent to the relevant providers. Only submit queries cleared for external lookup.
-
-File labels and sample IDs stay local by default. To cross-check a column of public chemical names,
-use `litmus triage --name-col COLUMN` (use `--name-col name` for .smi titles). These values can go to
-PubChem and ChEMBL. In Python batch dictionaries, use `id` for local labels. The `name` and
-`supplied_name` fields request external checks. Reports and exports can include original input fields.
-
-The MIT license covers the code. See [third-party data terms](THIRD_PARTY_DATA.md) for the bundled data.
-
-Supports **Python 3.11, 3.12, and 3.13** (`requires-python = ">=3.11,<3.14"`). No API keys or GPU required.
+Supports **Python 3.11, 3.12, and 3.13** on macOS and Linux. No GPU or PyTorch installation is required for provenance auditing, batch hit triage, shortcut linting, or the MCP server.
 
 ```bash
-# Install directly from GitHub
+# With uv (recommended)
 uv pip install "git+https://github.com/jpetrich/litmus-bio.git"
 
-# Or develop from a local clone
-git clone https://github.com/jpetrich/litmus-bio.git && cd litmus-bio
+# Or clone for local development
+git clone https://github.com/jpetrich/litmus-bio.git
+cd litmus-bio
 uv sync --dev
-uv run pytest -v
-uv run ruff check src scripts tests
-
-# 1. Single-compound audit across raw PubChem BioAssay + ChEMBL + RCSB PDB + NIH counter-screens
-uv run litmus audit --uniprot P15428 --compound tacrine
-uv run litmus audit --uniprot P15428 --compound pirfenidone --json
-
-# 2. Batch-triage a Boltz-2 / docking hit list (.csv, .tsv, or .smi), prefetching target tables once
-uv run litmus triage --uniprot P15428 --input hits.csv --output audited_hits.csv
-uv run litmus triage --uniprot P15428 --input hits.smi --json
-
-# 3. Lint any active/inactive benchmark CSV for property imbalances & protein-blind ECFP4 shortcuts (zero GPU)
-uv run litmus check-shortcut --input my_benchmark.csv
-uv run litmus check-shortcut --input multi_target.csv --target-col target --group-col sub_arm --json
-
-# 4. Profile contextual assay interference without auto-deleting hits
-uv run litmus interference --compound pirfenidone
-
-# 5. Launch stdio MCP server (audit_compound_target, triage_compound_batch, profile_assay_interference, find_tested_analogs, get_target_benchmark)
-uv run litmus-mcp
 ```
 
 ---
 
-## Multi-Target Discrimination Scoreboard (3 Target(s) Benchmarked)
+## 60-Second Quickstart
 
-All metrics below are generated programmatically from `data/benchmarks/litmus_benchmarks/*.json` (full tables and per-target breakdowns in [`docs/discrimination_benchmark.md`](docs/discrimination_benchmark.md); interactive 3D complexes in [`viewer/litmus_explorer.html`](viewer/litmus_explorer.html)):
+### 1. Batch-Triage a Virtual Screening Hit List (`.csv`, `.tsv`, or `.smi`)
 
-| Target (`UniProt`) | Family (`State`) | Regime A (`Act:Inact`) | `MW` / `cLogP` Null AUC | Boltz-2 `prob` ROC-AUC [95% CI] | `ECFP4-LR` Scaffold-CV AUC [95% CI] | Regime B MMP Acc [95% CI] |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **15-PGDH (HPGD)** (`P15428`) | Short-chain dehydrogenase/reductase (SDR) (Holo (+NAD+)) | `30:59` | `0.500` / `0.503` | `0.857` [0.754, 0.944] | `0.764` [0.642, 0.872] | `18/20` (90.0%, [68.3%, 98.8%]) |
-| **HSD17B4 (17b-HSD4 SDR)** (`P51659`) | Short-chain dehydrogenase/reductase (SDR) (Holo (+NAD+)) | `25:50` | `0.497` / `0.506` | `0.818` [0.690, 0.922] | `0.726` [0.598, 0.843] | `8/15` (53.3%, [26.6%, 78.7%]) |
-| **PIN1 (Source-Deconfounded v0.3)** (`Q13526`) | Peptidyl-prolyl isomerase (PPIase / WW + catalytic domain) (Apo (no nucleotide cofactor)) | `15:30` | `0.504` / `0.489` | `0.676` [0.487, 0.847] | `0.491` [0.313, 0.662] | `14/16` (87.5%, [61.7%, 98.5%]) |
+Point `litmus triage` at a list of top hits from Boltz-2, DiffDock, or Vina before ordering compounds. Target-level assay tables and PDB co-crystals are prefetched once and cached locally (`~/.cache/litmus-bio`).
 
-### Within-Family Cross-Target Selectivity
+```bash
+litmus triage --uniprot P15428 --input top50_hits.csv --output audited_hits.csv
+```
 
-- **Within-Family SDR Selectivity: 15-PGDH (`P15428`) vs HSD17B4 (`P51659`):** `Delta prob` ROC-AUC = `0.880` [0.680, 1.000], uncalibrated `sign(Delta prob)` direction accuracy = `10/20` (50.0%, [27.2%, 72.8%]); **inactive-calibrated `sign(Delta Z_prob)` direction accuracy = `15/20` (75.0%, [50.9%, 91.3%])** (`Delta Z_prob` ROC-AUC = `0.830` [0.610, 1.000])
+> **Data privacy for proprietary hit lists:** Audits and batch triage query public web services—PubChem can receive a full parent `InChIKey` and ChEMBL can receive its connectivity prefix (even for SMILES input), alongside target accessions and any compound identifiers you submit. Only submit queries approved for external lookup. File labels and sample IDs (such as internal project codes like `PROJ-0042`) stay local by default: pass `--name-col COLUMN` (`--name-col name` for `.smi` titles) only when cross-checking public chemical names, and in Python batch dicts use `id` for local labels (`name` / `supplied_name` opt into external synonym checks).
 
-### `Litmus-Swap-v1`: Pocket-Swap, Cofactor-Matched & Same-Assay Controls
+### 2. Audit a Single `(Target, Compound)` Pair
 
-- **Regime-B Paired Difference-in-Differences (`PIN1 <-> Holo 15-PGDH`, 28 same-assay similarity pairs; ligand-only `DiD == 0` identically):** `15-PGDH` `11/12` (`mean ΔΔprob = +0.321`, `perm p = 0.00098`), `PIN1` `12/16` (`mean ΔΔprob = +0.167`, `perm p = 0.00183`; driven by `Liu 2024` `9/10`, non-Liu `3/6`), **Pooled `23/28` (`mean ΔΔprob = +0.233`, `perm p = 0.0001`)**.
-- **Exp 4A Cofactor-Matched 3-Pocket Control (`NAD+` Refutation):** On the 30 `15-PGDH` swap ligands, `Holo 15-PGDH + NAD+` = `0.956` [0.853, 1.000] vs **`Holo LDHA + NAD+`** = `0.458` [0.244, 0.676] vs `Apo PIN1` = `0.467` [0.249, 0.680] (`ΔAUC = +0.498`, `p = 0.001`; confirmed `AID 1347041` `LDHA`-inactive 28: `0.949` vs `0.451`).
-- **Exp 4B 100% Same-Assay Non-SDR Swap (`KDM4A_TUDOR` `O75164` `AID 504339` vs `Holo 15-PGDH`):** Regime A Intended = `0.849` [0.684, 0.964] vs Control = `0.356` [0.160, 0.560] (Frozen PB = `0.547` [0.338, 0.764]); Regime B DiD = `4/10` (`mean ΔΔprob = +0.032`, `perm p = 0.62891`).
-- **Exp 4B 100% Same-Assay Non-SDR Swap (`EHMT2` `Q96KQ7` `AID 504332` vs `Holo 15-PGDH`):** Regime A Intended = `0.884` [0.733, 1.000] vs Control = `0.573` [0.360, 0.787] (Frozen PB = `0.484` [0.271, 0.707]); Regime B DiD = `4/10` (`mean ΔΔprob = -0.045`, `perm p = 0.37695`).
+```bash
+# Human-readable Rich terminal report
+litmus audit --uniprot P15428 --compound tacrine
+
+# Strict Pydantic JSON schema for pipelines
+litmus audit --uniprot P15428 --compound pirfenidone --json
+
+# Check empirical NIH/NCGC counter-screens (autofluorescence, aggregation, luciferase, redox)
+litmus interference --compound pirfenidone
+```
+
+### 3. Lint Any Active/Inactive Dataset for 2D Shortcuts (`litmus check-shortcut`)
+
+Test whether your benchmark can be solved by physicochemical imbalances (`MW`, `cLogP`, `TPSA`, `HBD`, `HBA`) or a **protein-blind 2D `ECFP4` classifier** that never sees the protein—across both the full dataset and individual sub-arms:
+
+```bash
+litmus check-shortcut --input my_benchmark.csv --smiles-col smiles --label-col label
+litmus check-shortcut --input multi_target.csv --target-col target --group-col sub_arm --json
+```
+
+### 4. Python SDK
+
+```python
+from litmus_bio import (
+    audit_compound_target,
+    triage_compound_batch,
+    profile_assay_interference,
+    check_benchmark_shortcuts,
+)
+
+result = audit_compound_target("P15428", "Cc1ccc(=O)n(-c2ccccc2)c1")
+print(result.verdict, result.coverage.complete)
+```
+
+### 5. Plug Into Claude Code, Cursor, or AI Scientist Agents (`litmus-mcp`)
+
+`litmus-bio` ships a read-only stdio Model Context Protocol (`MCP`) server exposing five tools (`audit_compound_target`, `triage_compound_batch`, `profile_assay_interference`, `find_tested_analogs`, and `get_target_benchmark`) so LLM agents verify experimental precedent with fail-closed coverage tracking instead of guessing novelty from summaries:
+
+```json
+{
+  "mcpServers": {
+    "litmus-bio": {
+      "command": "uv",
+      "args": ["run", "litmus-mcp"]
+    }
+  }
+}
+```
 
 ---
 
-## Key Deliverables & Documentation
+## Why `litmus-bio` Exists (What Standard Wrappers Miss)
 
-- [`docs/litmus_gold_validation.md`](docs/litmus_gold_validation.md) — `Litmus-Gold` contract regression suite (`224` offline tests covering `102` curated contract cases, `154/154` real ChEMBL `HPGD` `"Not Active"` replay, and external `v0.2.1`–`v0.3.2a1` audit regressions, plus `16` unmocked `@pytest.mark.live` network canaries).
-- [`docs/case_study_15pgdh.md`](docs/case_study_15pgdh.md) — Programmatic re-audit of archived `15-PGDH` (`P15428`) clinical repurposing candidates (`Tacrine`, `Bupropion`, `4-Hexylresorcinol` / `Acrisorcin CID 24144` mixture quarantine, `Pirfenidone` with tested-clean UV `AID 589/590`, `Toloxatone`, `(R)-(+)-SW033291`).
-- [`docs/cro_rfq_pirfenidone_15pgdh.md`](docs/cro_rfq_pirfenidone_15pgdh.md) — 1-page orthogonal LC-MS/MS `15-keto-PGE2` wet-lab RFQ for resolving `Pirfenidone` (`CHEMBL1256391`) and `Toloxatone` (`CHEMBL18116`).
-- [`docs/discrimination_benchmark.md`](docs/discrimination_benchmark.md) — Complete 3-regime discrimination report with 95% CIs, mandatory protein-blind LOTO shortcut audit, source-deconfounded `PIN1` pilot, Pocket-Swap mismatched-protein control, scaffold-split `ECFP4` baselines, and full PDB pre-cutoff overlap stratification.
-- [`viewer/litmus_explorer.html`](viewer/litmus_explorer.html) — Standalone 3Dmol.js WebGL explorer embedding key true actives, hard Curve-Class-4 false positives, and experimental activity cliffs.
+Naive database queries and standard benchmark splits fail in subtle ways that waste wet-lab budget:
 
-## Scope & v0.4 Roadmap
+* **Residue-Level 3D PDB Contact Attribution:** Entry-level and chain-level PDB lookups routinely misattribute binding in multi-protein complexes and engineered fusion proteins. For example, `(S)`-thalidomide sits `3.08 Å` from Cereblon (`CRBN`) in cryo-EM complex `9UUQ`, yet `47.19 Å` away from `CUL4A`; in crystal structure `5JGD`, `TAK1` and `TAB1` are fused into a single polypeptide chain where the inhibitor touches `TAK1` (`2.92 Å`) while sitting `16.71 Å` from `TAB1`. `litmus-bio` parses mmCIF `_struct_ref_seq` residue mappings across biological assemblies (`<= 5.0 Å` heavy-atom cutoff) and separates structural contact (`STRUCTURAL_DIRECT_CONTACT_ONLY`) from functional bioactivity.
+* **Stereo-Strict, Salt-Aware Identity & Mixture Quarantine:** Links single-API pharmaceutical salts (`Bupropion` ↔ `Bupropion HCl`) and flags same-assay parent-vs-salt discordance (`CONFLICTING_EXPERIMENTAL_EVIDENCE`), while strictly separating opposite `(R)`/`(S)` enantiomers and CXSMILES racemic groups so an active `(R)`-isomer never confirms an untested `(S)`-isomer. Multi-drug mixtures (such as `Acrisorcin`, a 2-API salt combining `4-hexylresorcinol` with fluorescent `9-aminoacridine`) are automatically quarantined.
+* **Assay-Role & Target-Conflict Gating:** Separates functional enzyme/receptor modulation from biophysical `Kd` binding and cell-viability counter-screens (catching cases like `ERβ`, where 69% of naive screen "actives" came solely from cytotoxic cell-death plates), and detects deposited accession mismatches (such as `PubChem AID 893`, titled `HSD17B4` while its deposited structure `2O23_B` resolves to `HSD17B10`).
+* **Empirical NIH Counter-Screens Over 2D PAINS Guesses:** Cross-references 19 library-wide NIH/NCGC reference campaigns (each testing hundreds of thousands of compounds) across UV/vis autofluorescence (`AID 587–594`), detergent-shift colloidal aggregation (`AmpC` and `Cruzain`), firefly luciferase quenching, and $\text{H}_2\text{O}_2$ redox cycling—reporting both flagged mechanisms and tested-clean channels without auto-deleting hits.
+* **Fail-Closed `CoverageManifest`s:** Every response records exact assays checked, deduplicated ChEMBL/PubChem mirrors, pagination totals, and any HTTP/GraphQL errors. Upstream outages or truncated pages degrade strictly to `INCOMPLETE_COVERAGE` and are never cached as clean absences.
 
-**Current `v0.3.2a2` Scope:**
-- Public experimental provenance across **PubChem BioAssay** (raw Active, Curve-Class-4 Inactive, and Inconclusive records), **ChEMBL** (verified human `SINGLE PROTEIN` targets with full pagination and salt/stereo hierarchy), and **RCSB PDB** (residue-restricted `_struct_ref_seq` assembly-aware heavy-atom contacts).
-- Contextual counter-screen profiling across 19 programmatically verified NIH/NCGC optical autofluorescence, detergent-shift aggregation (AmpC/cruzain), firefly luciferase, and redox H2O2 plates, plus batch CSV/TSV/SMI hit-list triage (`litmus triage`) and zero-GPU benchmark shortcut linting (`litmus check-shortcut`).
+---
 
-**Planned for `v0.4`:**
-- **AlphaScreen TruHits / bead-interference counter-screens** (singlet-oxygen quenchers, biotin mimetics, and His-tag chelators directly flagging AlphaScreen-specific artifacts like the `KDM4A`/`BAZ2B` cross-hits identified in `Litmus-Swap-v1`).
-- **BindingDB & SureChEMBL / patent bioactivity integration** to narrow the gap between public HTS/literature records and patent-stage medicinal chemistry prior art.
+## Reference Findings: Protein-Swap & Calibration Benchmarks on Boltz-2
 
-## Repository Layout
+Using `litmus-bio`, we evaluated Boltz-2 (`--use_potentials`) across paired protein-swap and cofactor-matched human target panels (`< 0.40` Tanimoto to pre-cutoff PDB ligands). On the two strictly same-assay epigenetic panels (`EHMT2` and `KDM4A Tudor`), every active and matched inactive came from the **exact same screening campaign** and gave near-random scores (`0.484` and `0.547` ROC-AUC) to a frozen protein-blind 2D classifier:
 
-```text
-├── src/litmus_bio/
-│   ├── chem/          # Chemical identity graph, nuclide/surfactant hygiene, multi-API mixture quarantine
-│   ├── audit/         # Raw PubChem BioAssay + ChEMBL + RCSB PDB provenance & verified NIH counter-screens
-│   ├── benchmark/     # 3-regime dataset builder, 95% CI stats, angle-typed H-bonds, scaffold-CV ECFP4, MPS runner
-│   ├── cli.py         # `litmus` Typer/Rich CLI
-│   └── mcp_server.py  # `litmus-mcp` stdio MCP 2.x server
-├── scripts/           # Reproducible M1-M5 benchmark runners, discovery, and red-team self-audit scripts
-├── data/benchmarks/   # Locked benchmark designs and completed target JSON artifacts
-├── docs/              # Case studies, discrimination benchmark report, and CRO RFQ
-├── viewer/            # Standalone 3Dmol.js WebGL explorer (`litmus_explorer.html`)
-└── tests/             # Unit, hygiene, provenance, CLI/MCP round-trip, and benchmark invariant tests
-```
+| Swap Panel (`15` Pos : `15` Neg) | Intended Protein `ROC-AUC` [95% CI] | Swapped Control Protein `ROC-AUC` | Paired `ΔAUC` [95% CI] | Screen Positives Passing `prob >= 0.65` |
+| :--- | :---: | :---: | :---: | :---: |
+| **`15-PGDH`** (`P15428`, `AID 2429/894`) | **`0.956`** [0.853, 1.000] | `Holo LDHA + NAD+`: **`0.458`** | **`+0.498`** [0.236, 0.742] | `13 / 15` |
+| **`EHMT2 / G9a`** (`Q96KQ7`, `AID 504332`) | **`0.884`** [0.733, 1.000] | `Holo 15-PGDH + NAD+`: **`0.573`** | **`+0.311`** [0.098, 0.529] | **`0 / 15`** *(max `0.500`)* |
+| **`KDM4A Tudor`** (`O75164`, `AID 504339`) | **`0.849`** [0.684, 0.964] | `Holo 15-PGDH + NAD+`: **`0.356`** | **`+0.493`** [0.262, 0.720] | **`0 / 15`** *(max `0.638`)* |
+
+Three practical takeaways stand out (full data, study-clustered close-analog Difference-in-Differences pairs, and AlphaScreen readout cross-checks in [`docs/discrimination_benchmark.md`](docs/discrimination_benchmark.md)):
+
+1. **Mixed-source benchmarks leak 2D library origin:** Pairing ChEMBL medicinal-chemistry actives against PubChem HTS inactives allowed a 2D `ECFP4` logistic regression model **with zero protein input** to score **`0.784` mean ROC-AUC** across five targets (`0.750–0.846`). Always run `litmus check-shortcut` on every subset before folding.
+2. **Rankings respond strongly to the protein—raw probabilities are uncalibrated across targets:** Swapping the protein collapsed discrimination (even when `LDHA` carried the exact same `NAD+` cofactor as `15-PGDH`), yet a fixed `prob >= 0.65` cutoff would have **discarded 30 of 30 true positives** across `EHMT2` and `KDM4A Tudor`. Treat co-folding probabilities as relative within-target rankings, not universal cutoffs.
+3. **Coarse scaffold triage beats 1-step SAR cliffs:** Close-similarity analog pairs (`Tanimoto >= 0.50`) showed strong protein-dependent separation on `15-PGDH` (`11/12` positive Difference-in-Differences, `+0.321`), study-specific signal on `PIN1` (`9/10` in Liu et al. 2024 vs. `3/6` outside), and inconclusive `4/10` splits on `EHMT2` and `KDM4A Tudor`.
+
+---
+
+## Documentation & Artifacts
+
+* [`docs/discrimination_benchmark.md`](docs/discrimination_benchmark.md) — Full 3-regime benchmark ledger, protein-blind shortcut audits, paired protein-swap matrices, and 95% confidence intervals.
+* [`docs/litmus_gold_validation.md`](docs/litmus_gold_validation.md) — Contract regression suite (`224` offline tests across Python 3.11–3.13 + `16` unmocked `@pytest.mark.live` API canaries).
+* [`docs/case_study_15pgdh.md`](docs/case_study_15pgdh.md) & [`docs/cro_rfq_pirfenidone_15pgdh.md`](docs/cro_rfq_pirfenidone_15pgdh.md) — End-to-end provenance re-audit of `15-PGDH` candidates and 1-page orthogonal LC-MS/MS wet-lab protocol.
+* [`viewer/litmus_explorer.html`](viewer/litmus_explorer.html) — Standalone `3Dmol.js` WebGL pose explorer.
+* [`THIRD_PARTY_DATA.md`](THIRD_PARTY_DATA.md) — Upstream attribution and licensing terms for PubChem, ChEMBL (CC BY-SA 3.0), UniProt, and RCSB PDB records.
+
+## Scope & `v0.4` Roadmap
+
+* **Current (`v0.3.2a2`):** PubChem BioAssay (Active, Inactive, Inconclusive), ChEMBL human `SINGLE PROTEIN` targets, residue-level RCSB PDB contacts, 19 NIH/NCGC optical/aggregation/luciferase/redox counter-screens, batch CSV/SMI triage, and zero-GPU shortcut linting.
+* **Planned (`v0.4`):** AlphaScreen TruHits / bead-interference counter-screens (singlet-oxygen quenchers and biotin mimetics), BindingDB integration, and automated multi-target pocket-swap runner CLI.
+
+## Contributing & License
+
+Code is released under the [MIT License](LICENSE) (see [`THIRD_PARTY_DATA.md`](THIRD_PARTY_DATA.md) for bundled public bioactivity data terms).
+
+Forks, pull requests, and adversarial issue reports—especially subtle public bioactivity database edge cases, chimeric PDB structures, or benchmark shortcuts—are very welcome. Run `uv run pytest` and `uv run ruff check src scripts tests` before opening a PR.
