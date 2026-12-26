@@ -9,8 +9,8 @@
 
 `litmus-bio` sits between candidate generation and wet-lab spend. It provides:
 
-1. **Zero-GPU Hit Triage & Experimental Provenance (`litmus triage`, `litmus audit`, `litmus-mcp`):** Audits candidate molecules against raw PubChem BioAssay (recovering hundreds of thousands of `Inactive` and `Inconclusive` screening rows omitted by curated subsets), ChEMBL, residue-level RCSB PDB contacts, and 19 library-wide NIH/NCGC artifact counter-screens—returning an explicit, fail-closed `CoverageManifest` on every query.
-2. **Dataset Shortcut Linting & Deconfounded 3D Evals (`litmus check-shortcut`, `litmus benchmark`):** Catches 2D library-origin shortcuts (where a model with zero protein input scores `0.78+` ROC-AUC on property-matched benchmarks) and evaluates 3D models using paired protein-swap and cofactor-matched controls.
+1. **Zero-GPU Hit Triage & Experimental Provenance (`litmus triage`, `litmus audit`, `litmus-mcp`):** Audits candidate molecules (`.csv`, `.tsv`, `.smi`, `.sdf`, `.sdf.gz`, `.parquet`) against raw PubChem BioAssay (recovering hundreds of thousands of `Inactive` and `Inconclusive` screening rows omitted by curated subsets), ChEMBL, target-centric **BindingDB / US Patent SAR**, residue-level RCSB PDB contacts, **27 library-wide NIH/NCGC/Broad/Scripps artifact counter-screens** (including **AlphaScreen TruHits / biotin / `b-His6` tag-capture**), and contextual **covalent warhead & electrophile reactivity profiling**—emitting an explicit fail-closed `CoverageManifest` and optional zero-CDN interactive **HTML 2D SVG triage reports (`--html`)**.
+2. **Dataset Shortcut Linting & Model-Agnostic 3D Swap Evals (`litmus check-shortcut`, `litmus swap-plan`, `litmus score-swap`):** Catches 2D library-origin shortcuts (where a model with zero protein input scores `0.78+` ROC-AUC on property-matched benchmarks) and evaluates ANY 3D model (`Boltz-2`, `Chai-1`, `GNINA`, `AutoDock Vina`, `AlphaFold3`) using SHA-256 signed paired protein-swap manifests, `--lower-is-better` energy support, and fixed vs. inactive-calibrated Z-score tables.
 
 ---
 
@@ -32,15 +32,15 @@ uv sync --dev
 
 ## 60-Second Quickstart
 
-### 1. Batch-Triage a Virtual Screening Hit List (`.csv`, `.tsv`, or `.smi`)
+### 1. Batch-Triage a Virtual Screening Hit List (`.csv`, `.tsv`, `.smi`, `.sdf`, `.sdf.gz`, or `.parquet`)
 
-Point `litmus triage` at a list of top hits from Boltz-2, DiffDock, or Vina before ordering compounds. Target-level assay tables and PDB co-crystals are prefetched once and cached locally (`~/.cache/litmus-bio`).
+Point `litmus triage` at a list of top hits or 3D docked poses from Boltz-2, GNINA, Glide, or Vina before ordering compounds. Target-level PubChem, BindingDB, and PDB inventories are prefetched once and cached locally (`~/.cache/litmus-bio`).
 
 ```bash
-litmus triage --uniprot P15428 --input top50_hits.csv --output audited_hits.csv
+litmus triage --uniprot P15428 --input top50_poses.sdf --output audited_hits.csv --html triage_report.html
 ```
 
-> **Data privacy for proprietary hit lists:** Audits and batch triage query public web services—PubChem can receive a full parent `InChIKey` and ChEMBL can receive its connectivity prefix (even for SMILES input), alongside target accessions and any compound identifiers you submit. Only submit queries approved for external lookup. File labels and sample IDs (such as internal project codes like `PROJ-0042`) stay local by default: pass `--name-col COLUMN` (`--name-col name` for `.smi` titles) only when cross-checking public chemical names, and in Python batch dicts use `id` for local labels (`name` / `supplied_name` opt into external synonym checks).
+> **Data privacy for proprietary hit lists:** Audits and batch triage query public web services—PubChem can receive a full parent `InChIKey` and ChEMBL can receive its connectivity prefix (even for SMILES/SDF input), alongside target accessions. **BindingDB is queried strictly by UniProt target ID and matched 100% locally via RDKit** (zero candidate SMILES or labels ever sent). File labels, sample IDs, and SDF `_Name` tags (such as `PROJ-0042`) stay strictly local by default: pass `--name-col COLUMN` (`--name-col name` for `.smi` titles) only when cross-checking public chemical names, and in Python batch dicts use `id` for local labels (`name` / `supplied_name` opt into external synonym checks).
 
 ### 2. Audit a Single `(Target, Compound)` Pair
 
@@ -55,13 +55,19 @@ litmus audit --uniprot P15428 --compound pirfenidone --json
 litmus interference --compound pirfenidone
 ```
 
-### 3. Lint Any Active/Inactive Dataset for 2D Shortcuts (`litmus check-shortcut`)
+### 3. Lint Datasets & Run Model-Agnostic Protein-Swap Evals (`check-shortcut`, `swap-plan`, `score-swap`)
 
-Test whether your benchmark can be solved by physicochemical imbalances (`MW`, `cLogP`, `TPSA`, `HBD`, `HBA`) or a **protein-blind 2D `ECFP4` classifier** that never sees the protein—across both the full dataset and individual sub-arms:
+Test whether your benchmark can be solved by physicochemical imbalances (`MW`, `cLogP`, `TPSA`, `HBD`, `HBA`) or a **protein-blind 2D `ECFP4` classifier** that never sees the protein, then lock a signed swap manifest and score ANY 3D model (`--higher-is-better` probabilities or `--lower-is-better` Vina `kcal/mol` energies):
 
 ```bash
 litmus check-shortcut --input my_benchmark.csv --smiles-col smiles --label-col label
 litmus check-shortcut --input multi_target.csv --target-col target --group-col sub_arm --json
+
+# Lock & hash a deconfounded paired protein-swap manifest
+litmus swap-plan --input candidates.csv --intended-uniprot Q96KQ7 --control-uniprot P15428 -o swap_manifest.json
+
+# Score paired intended-vs-control predictions (Boltz-2, Chai-1, GNINA, Vina, AF3)
+litmus score-swap --manifest swap_manifest.json --predictions vina_scores.csv --lower-is-better
 ```
 
 ### 4. Python SDK
@@ -71,16 +77,20 @@ from litmus_bio import (
     audit_compound_target,
     triage_compound_batch,
     profile_assay_interference,
+    profile_chemical_reactivity,
     check_benchmark_shortcuts,
+    build_swap_manifest,
+    evaluate_paired_swap,
+    render_triage_html_report,
 )
 
 result = audit_compound_target("P15428", "Cc1ccc(=O)n(-c2ccccc2)c1")
-print(result.verdict, result.coverage.complete)
+print(result.verdict, result.coverage.complete, result.reactivity.tier)
 ```
 
 ### 5. Plug Into Claude Code, Cursor, or AI Scientist Agents (`litmus-mcp`)
 
-`litmus-bio` ships a read-only stdio Model Context Protocol (`MCP`) server exposing five tools (`audit_compound_target`, `triage_compound_batch`, `profile_assay_interference`, `find_tested_analogs`, and `get_target_benchmark`) so LLM agents verify experimental precedent with fail-closed coverage tracking instead of guessing novelty from summaries:
+`litmus-bio` ships a read-only stdio Model Context Protocol (`MCP`) server exposing six tools (`audit_compound_target`, `triage_compound_batch`, `profile_assay_interference`, `profile_chemical_reactivity`, `find_tested_analogs`, and `get_target_benchmark`) so LLM agents verify experimental precedent with fail-closed coverage tracking instead of guessing novelty from summaries:
 
 ```json
 {
@@ -128,15 +138,15 @@ Three practical takeaways stand out (full data, study-clustered close-analog Dif
 ## Documentation & Artifacts
 
 * [`docs/discrimination_benchmark.md`](docs/discrimination_benchmark.md) — Full 3-regime benchmark ledger, protein-blind shortcut audits, paired protein-swap matrices, and 95% confidence intervals.
-* [`docs/litmus_gold_validation.md`](docs/litmus_gold_validation.md) — Contract regression suite (`224` offline tests across Python 3.11–3.13 + `16` unmocked `@pytest.mark.live` API canaries).
+* [`docs/litmus_gold_validation.md`](docs/litmus_gold_validation.md) — Contract regression suite (`280` offline tests across Python 3.11–3.13 + `18` unmocked `@pytest.mark.live` API canaries).
 * [`docs/case_study_15pgdh.md`](docs/case_study_15pgdh.md) & [`docs/cro_rfq_pirfenidone_15pgdh.md`](docs/cro_rfq_pirfenidone_15pgdh.md) — End-to-end provenance re-audit of `15-PGDH` candidates and 1-page orthogonal LC-MS/MS wet-lab protocol.
 * [`viewer/litmus_explorer.html`](viewer/litmus_explorer.html) — Standalone `3Dmol.js` WebGL pose explorer.
 * [`THIRD_PARTY_DATA.md`](THIRD_PARTY_DATA.md) — Upstream attribution and licensing terms for PubChem, ChEMBL (CC BY-SA 3.0), UniProt, and RCSB PDB records.
 
-## Scope & `v0.4` Roadmap
+## Scope & Roadmap
 
-* **Current (`v0.3.2a2`):** PubChem BioAssay (Active, Inactive, Inconclusive), ChEMBL human `SINGLE PROTEIN` targets, residue-level RCSB PDB contacts, 19 NIH/NCGC optical/aggregation/luciferase/redox counter-screens, batch CSV/SMI triage, and zero-GPU shortcut linting.
-* **Planned (`v0.4`):** AlphaScreen TruHits / bead-interference counter-screens (singlet-oxygen quenchers and biotin mimetics), BindingDB integration, and automated multi-target pocket-swap runner CLI.
+* **Current (`v0.4.0a1`):** PubChem BioAssay (Active, Inactive, Inconclusive), ChEMBL human `SINGLE PROTEIN` targets, target-centric **BindingDB & US Patent SAR**, residue-level RCSB PDB contacts, **27 live-verified NIH/NCGC/Broad/Scripps counter-screens** (optical, detergent-shift aggregation, luciferase, redox, plus **AlphaScreen TruHits, biotin-mimetic & `b-His6` tag-capture** with readout-aware advisories), contextual **covalent warhead & electrophile reactivity profiling**, `.csv`/`.tsv`/`.smi`/`.sdf`/`.sdf.gz`/`.parquet` batch triage with zero-CDN 2D SVG HTML reports (`--html`), model-agnostic `swap-plan`/`score-swap` CLI, and 6-tool `litmus-mcp`.
+* **Planned (`v0.5`):** SureChEMBL full patent-corpus resolution, multi-conformer covalent docking geometry checks, and automated multi-target swap report dashboards.
 
 ## Contributing & License
 

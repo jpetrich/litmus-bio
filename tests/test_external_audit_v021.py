@@ -99,6 +99,7 @@ def test_ext01_viability_counterscreen_ineligible_cannot_confirm_active(tmp_path
         {"name": "Tox21 ER-beta cell viability counterscreen", "target": []},
     )
     cache.set_json("rcsb_cocrystals_v4", "Q92731:all", {"ligands": [], "entries_checked": 0})
+    cache.set_json("bindingdb_uniprot_v1", "bdb:Q92731:10000000", {"rows": []})
 
     def _mock_aid(aid: int, **kw: Any):
         if aid == 1259380:
@@ -157,6 +158,7 @@ def test_ext02_high_conflict_assay_quarantined_to_ambiguous_attribution(tmp_path
         {"name": "qHTS Assay for Inhibitors of ALDH1A2", "target": [{"mol_id": {"protein_accession": "O94788"}}]},
     )
     cache.set_json("rcsb_cocrystals_v4", "P00352:all", {"ligands": [], "entries_checked": 0})
+    cache.set_json("bindingdb_uniprot_v1", "bdb:P00352:10000000", {"rows": []})
     high_c = TargetAnnotationConflict(
         assay_id="AID:2061314",
         requested_uniprot="P00352",

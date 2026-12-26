@@ -427,6 +427,7 @@ def test_litmus_gold_class8_outages_and_cache_immunity(case: dict[str, Any], tmp
         if case["scenario"] == "no_pubchem_aids":
             cache.set_json("target_meta_v5", "P99999:homo sapiens", {"target_name": "Fake", "gene_symbol": "FAKE", "chembl_targets": ["CHEMBL9999"], "dynamic_pubchem_aids": [], "omitted_aids_count": 0, "pagination_caps": []})
             cache.set_json("rcsb_cocrystals_v4", "P99999:all", {"ligands": [], "entries_checked": 0})
+            cache.set_json("bindingdb_uniprot_v1", "bdb:P99999:10000000", {"rows": []})
             ok_empty = HttpResult(ok=True, status_code=200, data={"activities": []}, error=None, url="https://chembl")
             with patch("litmus_bio.audit.provenance.http_get_json_resilient", return_value=ok_empty):
                 res = audit_compound_target("P99999", ident, include_interference=False, include_analogs=False, cache=cache)
@@ -639,6 +640,7 @@ def test_litmus_gold_class10_mirror_deduplication(case: dict[str, Any], tmp_path
         with (
             patch("litmus_bio.audit.provenance.load_pubchem_aid_by_cid", side_effect=_mock_aid_load),
             patch("litmus_bio.audit.provenance.http_get_json_resilient", return_value=chembl_ok),
+            patch("litmus_bio.audit.provenance.fetch_bindingdb_ligands_for_uniprot", return_value=([], None)),
         ):
             res = audit_compound_target(uid, ident, include_interference=False, include_analogs=False, cache=cache)
         ch_rows = [r for r in res.evidence_records if r.source == "chembl"]

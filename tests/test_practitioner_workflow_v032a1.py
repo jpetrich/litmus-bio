@@ -26,7 +26,7 @@ runner = CliRunner()
 
 
 def test_top_level_exports_and_version() -> None:
-    assert litmus_bio.__version__ == "0.3.2a2"
+    assert litmus_bio.__version__ == "0.4.0a1"
     for name in (
         "audit_compound_target",
         "triage_compound_batch",
@@ -79,11 +79,13 @@ def test_triage_compound_batch_prefetches_target_once_and_handles_invalid_rows(t
             hygiene=evaluate_chemical_hygiene(q),
         )
 
+    bdb_mock = MagicMock(return_value=([], None))
     with (
         patch.object(prov, "_resolve_target_metadata", meta_mock),
         patch.object(prov, "detect_target_annotation_conflicts", conf_mock),
         patch.object(prov, "load_pubchem_aid_by_cid", aid_mock),
         patch.object(prov, "fetch_pdb_cocrystals_for_uniprot", pdb_mock),
+        patch.object(prov, "fetch_bindingdb_ligands_for_uniprot", bdb_mock),
         patch.object(prov, "resolve_chemical_identity", side_effect=_fake_identity),
         patch.object(
             prov,
@@ -102,6 +104,7 @@ def test_triage_compound_batch_prefetches_target_once_and_handles_invalid_rows(t
     # Target-level fetches must execute ONCE across the entire 3-compound batch!
     assert meta_mock.call_count == 1
     assert pdb_mock.call_count == 1
+    assert bdb_mock.call_count == 1
     assert aid_mock.call_count == 3  # 3 curated AIDs (894, 2427, 2429) fetched ONCE each, NOT 3x2=6!
     assert conf_mock.call_count == 3
 

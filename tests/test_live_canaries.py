@@ -275,3 +275,38 @@ def test_live_canary_14_dnl788_vs_dnl758_distinct_live_identities(
     assert id_788.pubchem_cid == 135382587
     assert id_758.pubchem_cid == 130298939
     assert id_788.inchikey_connectivity != id_758.inchikey_connectivity
+
+
+# 15. Live target-centric BindingDB + US Patent SAR retrieval (zero candidate SMILES sent)
+def test_live_canary_15_bindingdb_target_centric_and_patent_sar(
+    live_client: httpx.Client, live_cache: LitmusCache
+) -> None:
+    from litmus_bio.audit.bindingdb import fetch_bindingdb_ligands_for_uniprot
+
+    rows_pgdh, err_pgdh = fetch_bindingdb_ligands_for_uniprot("P15428", client=live_client, cache=live_cache)
+    assert err_pgdh is None
+    assert len(rows_pgdh) >= 100
+
+    rows_nlrp3, err_nlrp3 = fetch_bindingdb_ligands_for_uniprot("Q96P20", client=live_client, cache=live_cache)
+    assert err_nlrp3 is None
+    assert len(rows_nlrp3) >= 100
+    assert any(r.get("patent_id") for r in rows_nlrp3)
+
+    rows_empty, err_empty = fetch_bindingdb_ligands_for_uniprot("ZZZZZZ", client=live_client, cache=live_cache)
+    assert err_empty is None and rows_empty == []
+
+
+# 16. Live AlphaScreen TruHits & b-His6 tag-capture counter-screen protocol verification
+def test_live_canary_16_alphascreen_truhits_and_bhis6_protocol_verification(
+    live_client: httpx.Client, live_cache: LitmusCache
+) -> None:
+    from litmus_bio.audit.interference import verify_counter_screen_metadata
+
+    for aid, expected_mech in (
+        (1159604, "alphascreen_truhits_singlet_oxygen_or_color_quench"),
+        (1259339, "alphascreen_truhits_singlet_oxygen_or_color_quench"),
+        (602224, "alphascreen_tag_capture_gst_or_his"),
+    ):
+        meta, err = verify_counter_screen_metadata(aid, client=live_client, cache=live_cache)
+        assert err is None, (aid, err)
+        assert meta is not None and meta["mechanism"] == expected_mech
