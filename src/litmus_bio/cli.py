@@ -23,6 +23,7 @@ from litmus_bio.audit.provenance import (
     triage_compound_batch,
 )
 from litmus_bio.benchmark.baselines import check_benchmark_shortcuts
+from litmus_bio.benchmark.swap_workflow import build_swap_manifest, evaluate_paired_swap
 from litmus_bio.config import resolve_benchmarks_dir
 
 app = typer.Typer(
@@ -649,6 +650,181 @@ def benchmark_cmd(
         typer.echo(json.dumps(data, indent=2))
         return
     console.print_json(data=data)
+
+
+@app.command("swap-plan")
+def swap_plan_cmd(
+    input_file: Annotated[Path, typer.Option("--input", "-i", help="Candidate actives/inactives table (.csv, .tsv, .sdf, .parquet).")],
+    intended_uniprot: Annotated[str, typer.Option("--intended-uniprot", help="Intended human target UniProt accession (e.g., Q96KQ7).")],
+    control_uniprot: Annotated[str, typer.Option("--control-uniprot", help="Reciprocal control target UniProt accession (e.g., P15428).")],
+    output_file: Annotated[Path | None, typer.Option("--output", "-o", help="Optional path to write signed swap_manifest.json.")] = None,
+    intended_cofactor: Annotated[list[str] | None, typer.Option("--intended-cofactor", help="Optional cofactor CCD code(s) for intended target (repeatable).")] = None,
+    control_cofactor: Annotated[list[str] | None, typer.Option("--control-cofactor", help="Optional cofactor CCD code(s) for control target (repeatable).")] = None,
+    smiles_col: Annotated[str | None, typer.Option("--smiles-col", help="SMILES column name (auto-detected if omitted).")] = None,
+    label_col: Annotated[str | None, typer.Option("--label-col", help="Binary label column name (auto-detected if omitted).")] = None,
+    id_col: Annotated[str | None, typer.Option("--id-col", help="Optional compound ID column name.")] = None,
+    group_col: Annotated[str | None, typer.Option("--group-col", help="Optional cluster/sub-arm column name.")] = None,
+    no_bindingdb: Annotated[bool, typer.Option("--no-bindingdb", help="Skip BindingDB in reciprocal control-target inactivity check.")] = False,
+    skip_pdb_check: Annotated[bool, typer.Option("--skip-pdb-check", help="Skip RCSB PDB pre-cutoff leakage check (not recommended for final evals).")] = False,
+    skip_reciprocal_check: Annotated[bool, typer.Option("--skip-reciprocal-check", help="Skip control-target provenance inactivity check.")] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit strict JSON swap manifest to stdout.")] = False,
+) -> None:
+    """Audit and lock a model-agnostic paired protein-swap manifest (`swap_manifest.json`)."""
+    delim = "\t" if input_file.suffix.lower() == ".tsv" else ","
+    with input_file.open("r", encoding="utf-8-sig", newline="") as fh:
+        reader = csv.DictReader(fh, delimiter=delim)
+        headers = list(reader.fieldnames or [])
+        if not headers:
+            raise typer.BadParameter(f"Input file {input_file} has no header row.")
+        s_col = _match_column(headers, smiles_col, ("smiles", "canonical_smiles", "isomeric_smiles"))
+        l_col = _match_column(headers, label_col, _LABEL_COL_ALIASES)
+        if s_col is None:
+            raise typer.BadParameter(f"Could not find SMILES column in {headers}; pass --smiles-col.")
+        if l_col is None:
+            raise typer.BadParameter(f"Could not find label column in {headers}; pass --label-col.")
+        i_col = _match_column(headers, id_col, ("id", "compound_id", "mol_id", "name", "cid"))
+        g_col = _match_column(headers, group_col, ("group", "sub_arm", "cluster", "source")) if group_col else None
+        if group_col is not None and g_col is None:
+            raise typer.BadParameter(f"Specified --group-col {group_col!r} not found in {headers}.")
+        rows: list[dict[str, Any]] = []
+        for idx, raw_row in enumerate(reader, 1):
+            try:
+                lbl = _parse_binary_label(raw_row.get(l_col))
+            except ValueError as exc:
+                raise typer.BadParameter(str(exc)) from exc
+            rec: dict[str, Any] = {
+                "smiles": str(raw_row.get(s_col) or "").strip(),
+                "label": lbl,
+                "id": str(raw_row.get(i_col) or f"row_{idx}").strip() if i_col else f"row_{idx}",
+            }
+            if g_col and str(raw_row.get(g_col) or "").strip():
+                rec["group"] = str(raw_row.get(g_col)).strip()
+            rows.append(rec)
+
+    with _interactive_spinner(
+        f"Running swap-plan preflight checks ({intended_uniprot.upper()} vs {control_uniprot.upper()})...",
+        as_json=as_json,
+    ):
+        manifest = build_swap_manifest(
+            rows,
+            intended_uniprot=intended_uniprot,
+            control_uniprot=control_uniprot,
+            intended_cofactors=intended_cofactor,
+            control_cofactors=control_cofactor,
+            check_pdb_leakage=not skip_pdb_check,
+            check_reciprocal_provenance=not skip_reciprocal_check,
+            include_bindingdb=not no_bindingdb,
+        )
+
+    if output_file is not None:
+        output_file.parent.mkdir(parents=True, exist_ok=True)
+        output_file.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+    if as_json:
+        typer.echo(json.dumps(manifest, indent=2))
+        return
+
+    status = manifest["status"]
+    color = "green" if status == "APPROVED_FOR_FOLDING" else "bold red"
+    c = manifest["counts"]
+    console.print(
+        Panel(
+            f"[bold]Status:[/bold] [{color}]{status}[/{color}]\n"
+            f"[bold]Intended:[/bold] {intended_uniprot.upper()} | [bold]Control:[/bold] {control_uniprot.upper()}\n"
+            f"[bold]Candidates:[/bold] {c['n_clean']} clean ({c['n_pos']} pos / {c['n_neg']} neg) | "
+            f"[bold]Close-Analog Pairs:[/bold] {c['n_close_analog_pairs']}\n"
+            f"[bold]PDB Leakage Flagged:[/bold] {c['n_pdb_leakage_flagged']} | "
+            f"[bold]Dual-Actives:[/bold] {c['n_dual_actives']} | "
+            f"[bold]SHA-256:[/bold] {str(manifest.get('manifest_sha256') or '')[:16]}"
+            + (f"\n[dim]Wrote manifest: {output_file}[/dim]" if output_file else ""),
+            title="litmus-bio Swap Plan Preflight",
+        )
+    )
+    for reason in manifest.get("hold_reasons") or []:
+        console.print(f"[red]HOLD:[/red] {reason}", markup=True)
+
+
+@app.command("score-swap")
+def score_swap_cmd(
+    manifest_file: Annotated[Path, typer.Option("--manifest", "-m", help="Signed swap_manifest.json from `litmus swap-plan`.")],
+    predictions_file: Annotated[Path, typer.Option("--predictions", "-p", help="Predictions table (.csv, .tsv, .sdf, .parquet) with score_intended and score_control.")],
+    score_intended_col: Annotated[str, typer.Option("--score-intended-col", help="Intended target score column name.")] = "score_intended",
+    score_control_col: Annotated[str, typer.Option("--score-control-col", help="Control target score column name.")] = "score_control",
+    higher_is_better: Annotated[bool, typer.Option("--higher-is-better/--lower-is-better", help="Score direction (use --lower-is-better for Vina kcal/mol energies).")] = True,
+    output_file: Annotated[Path | None, typer.Option("--output", "-o", help="Optional JSON path to save swap evaluation report.")] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit strict JSON evaluation report to stdout.")] = False,
+) -> None:
+    """Evaluate paired intended-vs-control 3D model predictions (Boltz-2, Chai-1, GNINA, Vina, AF3)."""
+    delim = "\t" if predictions_file.suffix.lower() == ".tsv" else ","
+    with predictions_file.open("r", encoding="utf-8-sig", newline="") as fh:
+        reader = csv.DictReader(fh, delimiter=delim)
+        headers = list(reader.fieldnames or [])
+        if score_intended_col not in headers or score_control_col not in headers:
+            raise typer.BadParameter(
+                f"Predictions file must contain {score_intended_col!r} and {score_control_col!r} (found: {headers})."
+            )
+        preds: list[dict[str, Any]] = []
+        for raw_row in reader:
+            preds.append(
+                {
+                    "id": raw_row.get("id") or raw_row.get("name"),
+                    "inchikey": raw_row.get("inchikey") or raw_row.get("parent_inchikey"),
+                    "smiles": raw_row.get("smiles") or raw_row.get("canonical_smiles"),
+                    "score_intended": raw_row.get(score_intended_col),
+                    "score_control": raw_row.get(score_control_col),
+                }
+            )
+
+    try:
+        report = evaluate_paired_swap(
+            manifest_file,
+            preds,
+            higher_is_better=higher_is_better,
+        )
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+
+    if output_file is not None:
+        output_file.parent.mkdir(parents=True, exist_ok=True)
+        output_file.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+    if as_json:
+        typer.echo(json.dumps(report, indent=2))
+        return
+
+    ia = report["intended_roc_auc"]
+    ca = report["control_roc_auc"]
+    da = report["paired_delta_auc"]
+    console.print(
+        Panel(
+            f"[bold]Intended ({report['intended_uniprot']}) ROC-AUC:[/bold] {ia['estimate']} [{ia['ci_low']}, {ia['ci_high']}]\n"
+            f"[bold]Control ({report['control_uniprot']}) ROC-AUC:[/bold] {ca['estimate']} [{ca['ci_low']}, {ca['ci_high']}]\n"
+            f"[bold]Paired ΔAUC:[/bold] {da['delta_a_minus_b']} [{da['ci_low']}, {da['ci_high']}] "
+            f"(boot p={da['p_value_two_sided']}, perm p={report['paired_permutation_p_value']})\n"
+            f"[bold]Direction:[/bold] {report['score_direction']} | [bold]Matched:[/bold] {report['counts']['n_matched']}",
+            title="litmus-bio Model-Agnostic Swap Score",
+        )
+    )
+    cal_tbl = Table(title="Target Score Calibration Table (Fixed vs Inactive-Calibrated Z)")
+    cal_tbl.add_column("Type")
+    cal_tbl.add_column("Rule")
+    cal_tbl.add_column("Raw Cutoff", justify="right")
+    cal_tbl.add_column("TP / Pos", justify="right")
+    cal_tbl.add_column("TPR [95% CI]", justify="right")
+    cal_tbl.add_column("FP / Neg", justify="right")
+    cal = report["calibration_table"]
+    for row in cal["fixed_thresholds"] + cal["z_calibrated_thresholds"]:
+        cutoff = row.get("raw_cutoff") if row["threshold_type"] == "fixed" else row.get("implied_raw_cutoff")
+        tpr = row["tpr"]
+        cal_tbl.add_row(
+            row["threshold_type"],
+            row["rule"],
+            str(cutoff),
+            f"{row['tp_surviving']}/{row['n_pos']}",
+            f"{tpr['rate']:.3f} [{tpr['ci_low']:.3f}, {tpr['ci_high']:.3f}]",
+            f"{row['fp_passing']}/{row['n_neg']}",
+        )
+    console.print(cal_tbl)
 
 
 if __name__ == "__main__":

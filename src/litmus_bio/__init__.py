@@ -14,6 +14,10 @@ from litmus_bio.benchmark.baselines import (
     evaluate_protein_blind_shortcut,
     evaluate_scaffold_split_ecfp4_baselines,
 )
+from litmus_bio.benchmark.swap_workflow import (
+    build_swap_manifest,
+    evaluate_paired_swap,
+)
 from litmus_bio.chem.hygiene import evaluate_chemical_hygiene
 from litmus_bio.chem.identity import resolve_chemical_identity
 from litmus_bio.chem.reactivity import profile_chemical_reactivity
@@ -23,8 +27,10 @@ __version__ = "0.3.2a2"
 __all__ = [
     "__version__",
     "audit_compound_target",
+    "build_swap_manifest",
     "check_benchmark_shortcuts",
     "evaluate_chemical_hygiene",
+    "evaluate_paired_swap",
     "evaluate_property_null_checks",
     "evaluate_protein_blind_shortcut",
     "evaluate_scaffold_split_ecfp4_baselines",

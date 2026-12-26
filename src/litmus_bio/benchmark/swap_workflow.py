@@ -1,0 +1,785 @@
+"""Model-agnostic paired protein-swap & score calibration workflow (`litmus swap-plan` / `litmus score-swap`).
+
+Works with ANY 3D docking or co-folding model (Boltz-2, Chai-1, GNINA, AutoDock Vina, AlphaFold3):
+- `build_swap_manifest`: validates hygiene, parent-vs-salt consistency, pre-cutoff RCSB PDB leakage
+  on BOTH intended and control targets (fail-closed on RCSB errors), reciprocal control-target
+  inactivity across PubChem + ChEMBL + BindingDB (blocks dual-actives), and protein-blind/property
+  shortcuts (`check_benchmark_shortcuts`), emitting a SHA-256 signed `swap_manifest.json`.
+- `evaluate_paired_swap`: evaluates paired `(score_intended, score_control)` tables (supporting both
+  `higher_is_better=True` probabilities and `higher_is_better=False` Vina kcal/mol energies),
+  computing Intended/Control ROC-AUC [95% CI], group-aware paired bootstrap ΔAUC + permutation p-value,
+  close-analog Difference-in-Differences (ΔΔscore) with leave-one-cluster-out sensitivity, and a
+  Target Score Calibration Table comparing fixed cutoffs vs. inactive-decoy-calibrated Z-scores.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+import numpy as np
+from rdkit import Chem
+from sklearn.metrics import roc_auc_score
+
+from litmus_bio.audit.provenance import (
+    fetch_pdb_cocrystals_for_uniprot,
+    triage_compound_batch,
+)
+from litmus_bio.benchmark.baselines import check_benchmark_shortcuts
+from litmus_bio.benchmark.runner import compute_target_hash
+from litmus_bio.benchmark.stats import (
+    bootstrap_roc_auc_ci,
+    clopper_pearson_ci,
+    evaluate_did_pairs,
+    paired_bootstrap_delta_auc,
+)
+from litmus_bio.cache import LitmusCache
+from litmus_bio.chem.hygiene import classify_mixture_fragments, evaluate_chemical_hygiene
+from litmus_bio.chem.identity import compute_morgan_tanimoto
+from litmus_bio.chem.reactivity import profile_chemical_reactivity
+from litmus_bio.config import (
+    BOLTZ2_PDB_CUTOFF_DATE,
+    UNIPROT_BASE,
+    USER_AGENT,
+    http_get_json_resilient,
+    resolve_target_specs_path,
+)
+
+_ACTIVE_CONTROL_VERDICTS = {
+    "CONFIRMED_ACTIVE",
+    "PRIMARY_SCREEN_ACTIVE_UNCONFIRMED",
+    "STRUCTURAL_DIRECT_CONTACT_ONLY",
+}
+
+
+def compute_manifest_sha256(manifest: dict[str, Any]) -> str:
+    """Compute canonical SHA-256 digest over a swap manifest (excluding `manifest_sha256` itself)."""
+    body = {k: v for k, v in manifest.items() if k != "manifest_sha256"}
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def verify_manifest_signature(manifest: dict[str, Any]) -> bool:
+    expected = manifest.get("manifest_sha256")
+    if not expected:
+        return True
+    return str(expected) == compute_manifest_sha256(manifest)
+
+
+def resolve_target_for_swap(
+    uniprot_id: str,
+    *,
+    cofactors: list[str] | None = None,
+    client: httpx.Client | None = None,
+    cache: LitmusCache | None = None,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Resolve target sequence, name, and target_hash from bundled target_specs.json or live UniProt."""
+    uid = uniprot_id.strip().upper()
+    requested_cofactors = [c.strip().upper() for c in (cofactors or []) if str(c).strip()]
+
+    specs_path = resolve_target_specs_path()
+    if specs_path is not None and specs_path.is_file():
+        try:
+            specs = json.loads(specs_path.read_text(encoding="utf-8"))
+            # Prefer a bundled spec matching both uniprot_id and cofactors (or holo spec if cofactors omitted)
+            candidates: list[tuple[str, dict[str, Any]]] = [
+                (slug, spec)
+                for slug, spec in specs.items()
+                if str(spec.get("uniprot_id") or "").upper() == uid
+            ]
+            if candidates:
+                chosen_slug, chosen = candidates[0]
+                for slug, spec in candidates:
+                    spec_cofs = [str(x).upper() for x in (spec.get("cofactors") or [])]
+                    if requested_cofactors and spec_cofs == requested_cofactors:
+                        chosen_slug, chosen = slug, spec
+                        break
+                    if not requested_cofactors and "holo" in slug:
+                        chosen_slug, chosen = slug, spec
+                        break
+                eff_cofs = requested_cofactors if cofactors is not None else list(chosen.get("cofactors") or [])
+                seq = str(chosen["sequence"])
+                thash = compute_target_hash(target_slug=chosen_slug, sequence=seq, cofactors=eff_cofs)
+                return {
+                    "uniprot_id": uid,
+                    "target_slug": chosen_slug,
+                    "target_name": chosen.get("target_name") or chosen.get("gene") or uid,
+                    "sequence_length": len(seq),
+                    "cofactors": eff_cofs,
+                    "target_hash": thash,
+                    "source": "bundled_target_specs",
+                }, None
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+
+    # Fallback: live UniProt REST JSON
+    local_cache = cache or LitmusCache()
+    ckey = f"uniprot_seq_v1:{uid}"
+    cached = local_cache.get_json("uniprot_swap_target_v1", ckey)
+    if isinstance(cached, dict) and cached.get("sequence"):
+        seq = str(cached["sequence"])
+        slug = f"{uid.lower()}-uniprot"
+        thash = compute_target_hash(target_slug=slug, sequence=seq, cofactors=requested_cofactors)
+        return {
+            "uniprot_id": uid,
+            "target_slug": slug,
+            "target_name": cached.get("target_name") or uid,
+            "sequence_length": len(seq),
+            "cofactors": requested_cofactors,
+            "target_hash": thash,
+            "source": "uniprot_rest_cached",
+        }, None
+
+    own_client = client is None
+    sess = client or httpx.Client(headers={"User-Agent": USER_AGENT}, follow_redirects=True)
+    try:
+        res = http_get_json_resilient(sess, f"{UNIPROT_BASE}/{uid}.json", retries=2, timeout=20.0)
+        if not res.ok or not isinstance(res.data, dict):
+            return None, f"uniprot_lookup_failed:{uid}:{res.error or res.status_code}"
+        seq = str((res.data.get("sequence") or {}).get("value") or "").strip()
+        if not seq:
+            return None, f"uniprot_missing_sequence:{uid}"
+        desc = res.data.get("proteinDescription") or {}
+        rec_name = ((desc.get("recommendedName") or {}).get("fullName") or {}).get("value")
+        tname = str(rec_name or uid)
+        local_cache.set_json("uniprot_swap_target_v1", ckey, {"sequence": seq, "target_name": tname})
+        slug = f"{uid.lower()}-uniprot"
+        thash = compute_target_hash(target_slug=slug, sequence=seq, cofactors=requested_cofactors)
+        return {
+            "uniprot_id": uid,
+            "target_slug": slug,
+            "target_name": tname,
+            "sequence_length": len(seq),
+            "cofactors": requested_cofactors,
+            "target_hash": thash,
+            "source": "uniprot_rest_live",
+        }, None
+    finally:
+        if own_client:
+            sess.close()
+
+
+def _max_pre_cutoff_pdb_tanimoto(
+    smiles: str,
+    pdb_ligs: list[dict[str, Any]],
+    cutoff_date: str,
+) -> tuple[float, str | None]:
+    max_t = 0.0
+    max_pdb: str | None = None
+    for lig in pdb_ligs:
+        rel_date = str(lig.get("release_date") or "")
+        if rel_date and rel_date >= cutoff_date:
+            continue
+        lsmi = str(lig.get("smiles") or "").strip()
+        if not lsmi:
+            continue
+        t = compute_morgan_tanimoto(smiles, lsmi)
+        if t > max_t:
+            max_t = t
+            max_pdb = str(lig.get("pdb_id") or "")
+    return round(max_t, 4), max_pdb
+
+
+def build_swap_manifest(
+    candidates: Sequence[dict[str, Any]],
+    *,
+    intended_uniprot: str,
+    control_uniprot: str,
+    intended_cofactors: list[str] | None = None,
+    control_cofactors: list[str] | None = None,
+    pdb_cutoff_date: str = BOLTZ2_PDB_CUTOFF_DATE,
+    max_pdb_tanimoto: float = 0.40,
+    max_protein_blind_auc: float = 0.62,
+    prop_null_tol: float = 0.05,
+    close_analog_min_tanimoto: float = 0.50,
+    check_pdb_leakage: bool = True,
+    check_reciprocal_provenance: bool = True,
+    include_bindingdb: bool = True,
+    n_boot: int = 400,
+    client: httpx.Client | None = None,
+    cache: LitmusCache | None = None,
+) -> dict[str, Any]:
+    """Audit and lock a model-agnostic paired protein-swap evaluation manifest (`swap_manifest.json`)."""
+    int_uid = intended_uniprot.strip().upper()
+    ctrl_uid = control_uniprot.strip().upper()
+    local_cache = cache or LitmusCache()
+    own_client = client is None
+    sess = client or httpx.Client(headers={"User-Agent": USER_AGENT}, follow_redirects=True)
+
+    hold_reasons: list[str] = []
+    warnings: list[str] = []
+    try:
+        if int_uid == ctrl_uid:
+            hold_reasons.append(f"Intended and control UniProt IDs must differ (both {int_uid}).")
+
+        intended_spec, int_err = resolve_target_for_swap(
+            int_uid, cofactors=intended_cofactors, client=sess, cache=local_cache
+        )
+        control_spec, ctrl_err = resolve_target_for_swap(
+            ctrl_uid, cofactors=control_cofactors, client=sess, cache=local_cache
+        )
+        if int_err or intended_spec is None:
+            hold_reasons.append(f"Failed to resolve intended target {int_uid}: {int_err}")
+        if ctrl_err or control_spec is None:
+            hold_reasons.append(f"Failed to resolve control target {ctrl_uid}: {ctrl_err}")
+
+        # 1. Chemical hygiene, parent standardization, parent-vs-salt label conflict, and reactivity
+        cleaned: list[dict[str, Any]] = []
+        seen_parent_labels: dict[str, set[int]] = {}
+        seen_parent_ik: set[str] = set()
+        hygiene_failures: list[dict[str, Any]] = []
+        duplicate_parents: list[str] = []
+
+        for idx, raw in enumerate(candidates):
+            smi = str(raw.get("smiles") or "").strip()
+            cid_label = str(raw.get("id") or raw.get("name") or f"row_{idx + 1}").strip()
+            lbl_raw = raw.get("label")
+            if lbl_raw is None:
+                hold_reasons.append(f"Row {idx + 1} ({cid_label}) is missing binary `label`.")
+                continue
+            lbl = int(lbl_raw)
+            if lbl not in (0, 1):
+                hold_reasons.append(f"Row {idx + 1} ({cid_label}) has non-binary label {lbl!r}.")
+                continue
+
+            mol = Chem.MolFromSmiles(smi)
+            if mol is None:
+                hygiene_failures.append({"id": cid_label, "smiles": smi, "reasons": ["invalid_smiles"]})
+                continue
+            hyg = evaluate_chemical_hygiene(smi)
+            part = classify_mixture_fragments(smi)
+            if not hyg.passed or part.kind == "MULTI_API_MIXTURE":
+                hygiene_failures.append(
+                    {"id": cid_label, "smiles": smi, "reasons": list(hyg.reasons) or [part.kind]}
+                )
+                continue
+
+            p_ik = part.parent_inchikey
+            p_smi = part.parent_canonical_smiles
+            seen_parent_labels.setdefault(p_ik, set()).add(lbl)
+            if p_ik in seen_parent_ik:
+                duplicate_parents.append(p_ik)
+                continue
+            seen_parent_ik.add(p_ik)
+
+            react = profile_chemical_reactivity(p_smi)
+            group_val = str(raw.get("group") or raw.get("cluster") or "").strip() or None
+            cleaned.append(
+                {
+                    "id": cid_label,
+                    "smiles": p_smi,
+                    "raw_smiles": smi,
+                    "inchikey": p_ik,
+                    "connectivity": p_ik[:14],
+                    "label": lbl,
+                    "group": group_val,
+                    "reactivity_tier": react.tier,
+                    "warheads": list(react.warhead_names) + list(react.indiscriminate_alert_names),
+                    "max_pdb_tanimoto_intended": None,
+                    "max_pdb_tanimoto_control": None,
+                    "control_target_verdict": None,
+                }
+            )
+
+        if hygiene_failures:
+            hold_reasons.append(f"{len(hygiene_failures)} candidate(s) failed RDKit hygiene or mixture quarantine.")
+        salt_conflicts = [ik for ik, labs in seen_parent_labels.items() if len(labs) > 1]
+        if salt_conflicts:
+            hold_reasons.append(
+                f"Parent-vs-salt label discordance detected for {len(salt_conflicts)} parent InChIKey(s): {salt_conflicts[:5]}."
+            )
+        if duplicate_parents:
+            warnings.append(f"Deduplicated {len(duplicate_parents)} duplicate parent/salt row(s) with agreeing labels.")
+
+        n_pos = sum(1 for r in cleaned if r["label"] == 1)
+        n_neg = sum(1 for r in cleaned if r["label"] == 0)
+        if n_pos < 2 or n_neg < 2:
+            hold_reasons.append(f"Insufficient class counts after hygiene (n_pos={n_pos}, n_neg={n_neg}; need >=2 each).")
+
+        # 2. Pre-cutoff RCSB PDB leakage checks on BOTH intended and control targets (fail-closed!)
+        pdb_leakage_hits: list[dict[str, Any]] = []
+        pdb_check_summary: dict[str, Any] = {"checked": check_pdb_leakage, "cutoff_date": pdb_cutoff_date}
+        if check_pdb_leakage and cleaned:
+            int_ligs, int_cnt, int_fail = fetch_pdb_cocrystals_for_uniprot(int_uid, client=sess, cache=local_cache)
+            ctrl_ligs, ctrl_cnt, ctrl_fail = fetch_pdb_cocrystals_for_uniprot(ctrl_uid, client=sess, cache=local_cache)
+            pdb_check_summary.update(
+                {
+                    "intended_pdb_entries": int_cnt,
+                    "control_pdb_entries": ctrl_cnt,
+                    "intended_errors": [f.model_dump() for f in int_fail],
+                    "control_errors": [f.model_dump() for f in ctrl_fail],
+                }
+            )
+            if int_fail or ctrl_fail:
+                hold_reasons.append(
+                    f"RCSB PDB pre-cutoff leakage check failed closed (intended_errors={len(int_fail)}, control_errors={len(ctrl_fail)})."
+                )
+            else:
+                for row in cleaned:
+                    t_int, pdb_int = _max_pre_cutoff_pdb_tanimoto(row["smiles"], int_ligs, pdb_cutoff_date)
+                    t_ctrl, pdb_ctrl = _max_pre_cutoff_pdb_tanimoto(row["smiles"], ctrl_ligs, pdb_cutoff_date)
+                    row["max_pdb_tanimoto_intended"] = t_int
+                    row["max_pdb_tanimoto_control"] = t_ctrl
+                    if t_int >= max_pdb_tanimoto or t_ctrl >= max_pdb_tanimoto:
+                        pdb_leakage_hits.append(
+                            {
+                                "id": row["id"],
+                                "inchikey": row["inchikey"],
+                                "max_pdb_tanimoto_intended": t_int,
+                                "pdb_intended": pdb_int,
+                                "max_pdb_tanimoto_control": t_ctrl,
+                                "pdb_control": pdb_ctrl,
+                            }
+                        )
+                if pdb_leakage_hits:
+                    hold_reasons.append(
+                        f"{len(pdb_leakage_hits)} candidate(s) exceed pre-cutoff PDB Tanimoto cap ({max_pdb_tanimoto:.2f})."
+                    )
+
+        # 3. Reciprocal control-target inactivity check across PubChem + ChEMBL + BindingDB (blocks dual-actives!)
+        dual_actives: list[dict[str, Any]] = []
+        control_incomplete: list[str] = []
+        if check_reciprocal_provenance and cleaned:
+            batch_entries = [{"compound": f"smiles:{r['smiles']}", "id": r["id"]} for r in cleaned]
+            ctrl_triage = triage_compound_batch(
+                ctrl_uid,
+                batch_entries,
+                include_interference=False,
+                include_analogs=False,
+                include_bindingdb=include_bindingdb,
+                include_full_audit=False,
+                client=sess,
+                cache=local_cache,
+            )
+            for row, item in zip(cleaned, ctrl_triage.items, strict=False):
+                row["control_target_verdict"] = item.verdict
+                if not item.direct_evidence_complete:
+                    control_incomplete.append(row["id"])
+                if row["label"] == 1 and item.verdict in _ACTIVE_CONTROL_VERDICTS:
+                    dual_actives.append(
+                        {
+                            "id": row["id"],
+                            "inchikey": row["inchikey"],
+                            "control_uniprot": ctrl_uid,
+                            "control_verdict": item.verdict,
+                        }
+                    )
+            if control_incomplete:
+                hold_reasons.append(
+                    f"Reciprocal control-target provenance check incomplete for {len(control_incomplete)} compound(s)."
+                )
+            if dual_actives:
+                hold_reasons.append(
+                    f"{len(dual_actives)} intended active(s) are also active on control target {ctrl_uid} (dual-actives)."
+                )
+
+        # 4. Property-null & protein-blind shortcut lint (pooled + per-group)
+        shortcut_report: dict[str, Any] | None = None
+        if n_pos >= 2 and n_neg >= 2:
+            sc_rows = [
+                {
+                    "smiles": r["smiles"],
+                    "label": r["label"],
+                    **({"group": r["group"]} if r.get("group") else {}),
+                }
+                for r in cleaned
+            ]
+            shortcut_report = check_benchmark_shortcuts(
+                sc_rows,
+                shortcut_auc_threshold=max_protein_blind_auc,
+                prop_null_tol=prop_null_tol,
+                n_boot=n_boot,
+            )
+            if not shortcut_report.get("evaluable"):
+                hold_reasons.append("Benchmark shortcut check was NOT EVALUABLE (insufficient non-overlapping compounds).")
+            elif shortcut_report.get("shortcut_warning"):
+                hold_reasons.append(
+                    "Shortcut linter failed: " + "; ".join(shortcut_report.get("warnings") or ["shortcut_warning"])
+                )
+
+        # 5. Identify close-analog pairs (active vs closest inactive with Morgan r=2 Tanimoto >= close_analog_min_tanimoto)
+        actives = [r for r in cleaned if r["label"] == 1]
+        inactives = [r for r in cleaned if r["label"] == 0]
+        close_pairs: list[dict[str, Any]] = []
+        for act in actives:
+            best_inact: dict[str, Any] | None = None
+            best_t = 0.0
+            for inact in inactives:
+                t = compute_morgan_tanimoto(act["smiles"], inact["smiles"])
+                if t > best_t:
+                    best_t = t
+                    best_inact = inact
+            if best_inact is not None and best_t >= close_analog_min_tanimoto:
+                close_pairs.append(
+                    {
+                        "pair_id": f"{act['id']}__vs__{best_inact['id']}",
+                        "active_id": act["id"],
+                        "active_inchikey": act["inchikey"],
+                        "inactive_id": best_inact["id"],
+                        "inactive_inchikey": best_inact["inchikey"],
+                        "tanimoto": round(best_t, 4),
+                        "cluster": act.get("group") or best_inact.get("group") or "default",
+                    }
+                )
+
+        status = "APPROVED_FOR_FOLDING" if len(hold_reasons) == 0 else "ON_HOLD_FAILED_PREFLIGHT"
+        manifest: dict[str, Any] = {
+            "schema_version": "litmus_swap_manifest_v1",
+            "created_at_utc": datetime.now(UTC).isoformat(),
+            "status": status,
+            "hold_reasons": hold_reasons,
+            "warnings": warnings,
+            "intended_target": intended_spec or {"uniprot_id": int_uid},
+            "control_target": control_spec or {"uniprot_id": ctrl_uid},
+            "thresholds": {
+                "pdb_cutoff_date": pdb_cutoff_date,
+                "max_pdb_tanimoto": max_pdb_tanimoto,
+                "max_protein_blind_auc": max_protein_blind_auc,
+                "prop_null_tol": prop_null_tol,
+                "close_analog_min_tanimoto": close_analog_min_tanimoto,
+            },
+            "counts": {
+                "n_input": len(candidates),
+                "n_clean": len(cleaned),
+                "n_pos": n_pos,
+                "n_neg": n_neg,
+                "n_hygiene_failed": len(hygiene_failures),
+                "n_pdb_leakage_flagged": len(pdb_leakage_hits),
+                "n_dual_actives": len(dual_actives),
+                "n_close_analog_pairs": len(close_pairs),
+            },
+            "pdb_leakage_check": pdb_check_summary,
+            "pdb_leakage_flagged": pdb_leakage_hits,
+            "dual_actives": dual_actives,
+            "hygiene_failures": hygiene_failures,
+            "shortcut_lint": shortcut_report,
+            "candidates": cleaned,
+            "close_analog_pairs": close_pairs,
+        }
+        manifest["manifest_sha256"] = compute_manifest_sha256(manifest)
+        return manifest
+    finally:
+        if own_client:
+            sess.close()
+
+
+def _paired_swap_permutation_p(
+    y: np.ndarray,
+    s_int: np.ndarray,
+    s_ctrl: np.ndarray,
+    *,
+    groups: Sequence[str] | None = None,
+    n_perm: int = 5000,
+    seed: int = 42,
+) -> float | None:
+    """Two-sided paired permutation p-value for ΔAUC = AUC(intended) - AUC(control).
+
+    Randomly flips intended vs control labels per compound (or per cluster when groups has >=4 clusters).
+    Uses exact finite-sample `(k + 1) / (n_perm + 1)` floor so p=0.0000 is never emitted.
+    """
+    if len(np.unique(y)) < 2 or len(y) < 4:
+        return None
+    obs = abs(float(roc_auc_score(y, s_int)) - float(roc_auc_score(y, s_ctrl)))
+    rng = np.random.default_rng(seed)
+
+    uniq_groups = sorted(set(groups)) if groups is not None else []
+    use_group_flip = groups is not None and len(uniq_groups) >= 4
+    group_arr = np.asarray(list(groups)) if use_group_flip and groups is not None else None
+
+    ge_cnt = 0
+    for _ in range(n_perm):
+        if use_group_flip and group_arr is not None:
+            flip_g = {g for g, b in zip(uniq_groups, rng.integers(0, 2, size=len(uniq_groups)), strict=False) if b == 1}
+            flips = np.array([g in flip_g for g in group_arr], dtype=bool)
+        else:
+            flips = rng.integers(0, 2, size=len(y)).astype(bool)
+        pa = np.where(flips, s_ctrl, s_int)
+        pb = np.where(flips, s_int, s_ctrl)
+        d = abs(float(roc_auc_score(y, pa)) - float(roc_auc_score(y, pb)))
+        if d >= obs - 1e-12:
+            ge_cnt += 1
+    return round((ge_cnt + 1) / (n_perm + 1), 5)
+
+
+def evaluate_paired_swap(
+    manifest_or_path: dict[str, Any] | Path | str,
+    predictions: Sequence[dict[str, Any]],
+    *,
+    higher_is_better: bool = True,
+    fixed_thresholds: Sequence[float] | None = None,
+    z_thresholds: Sequence[float] = (1.5, 2.0),
+    n_boot: int = 2000,
+    n_perm: int = 5000,
+    seed: int = 42,
+    require_approved_manifest: bool = False,
+) -> dict[str, Any]:
+    """Score paired `(score_intended, score_control)` predictions from ANY 3D model against a swap manifest."""
+    if isinstance(manifest_or_path, (str, Path)):
+        manifest = json.loads(Path(manifest_or_path).read_text(encoding="utf-8"))
+    else:
+        manifest = dict(manifest_or_path)
+
+    if not verify_manifest_signature(manifest):
+        raise ValueError("Swap manifest SHA-256 integrity check failed (manifest was tampered with after creation).")
+    if require_approved_manifest and manifest.get("status") != "APPROVED_FOR_FOLDING":
+        raise ValueError(
+            f"Swap manifest status is {manifest.get('status')!r}; hold reasons: {manifest.get('hold_reasons')}"
+        )
+
+    # Index predictions by inchikey, id, and canonical parent smiles
+    pred_by_ik: dict[str, dict[str, Any]] = {}
+    pred_by_id: dict[str, dict[str, Any]] = {}
+    pred_by_smi: dict[str, dict[str, Any]] = {}
+    for row in predictions:
+        s_i = row.get("score_intended")
+        s_c = row.get("score_control")
+        if s_i is None or s_c is None:
+            continue
+        try:
+            fi, fc = float(s_i), float(s_c)
+        except (TypeError, ValueError):
+            continue
+        if not (math.isfinite(fi) and math.isfinite(fc)):
+            continue
+        rec = {"score_intended": fi, "score_control": fc}
+        ik = str(row.get("inchikey") or "").strip().upper()
+        rid = str(row.get("id") or row.get("name") or "").strip()
+        smi = str(row.get("smiles") or "").strip()
+        if ik:
+            pred_by_ik[ik] = rec
+        if rid:
+            pred_by_id[rid] = rec
+        if smi:
+            mol = Chem.MolFromSmiles(smi)
+            if mol is not None:
+                pred_by_smi[Chem.MolToSmiles(mol, canonical=True, isomericSmiles=True)] = rec
+                try:
+                    p_ik = classify_mixture_fragments(smi).parent_inchikey.upper()
+                    pred_by_ik.setdefault(p_ik, rec)
+                except ValueError:
+                    pass
+
+    matched: list[dict[str, Any]] = []
+    missing_ids: list[str] = []
+    sign = 1.0 if higher_is_better else -1.0
+
+    for cand in manifest.get("candidates") or []:
+        ik = str(cand.get("inchikey") or "").upper()
+        cid = str(cand.get("id") or "")
+        smi = str(cand.get("smiles") or "")
+        p = pred_by_ik.get(ik) or pred_by_id.get(cid) or pred_by_smi.get(smi)
+        if p is None:
+            missing_ids.append(cid or ik)
+            continue
+        matched.append(
+            {
+                "id": cid,
+                "inchikey": ik,
+                "label": int(cand["label"]),
+                "group": cand.get("group"),
+                "raw_score_intended": p["score_intended"],
+                "raw_score_control": p["score_control"],
+                "rank_score_intended": sign * p["score_intended"],
+                "rank_score_control": sign * p["score_control"],
+            }
+        )
+
+    if len(matched) < 4:
+        raise ValueError(f"Too few matched predictions ({len(matched)}); missing {len(missing_ids)} manifest candidate(s).")
+
+    y = np.asarray([m["label"] for m in matched], dtype=int)
+    s_int = np.asarray([m["rank_score_intended"] for m in matched], dtype=float)
+    s_ctrl = np.asarray([m["rank_score_control"] for m in matched], dtype=float)
+    raw_int = np.asarray([m["raw_score_intended"] for m in matched], dtype=float)
+    groups_all = [str(m["group"]) for m in matched if m.get("group")]
+    has_groups = len(groups_all) == len(matched) and len(set(groups_all)) >= 2
+
+    int_auc = bootstrap_roc_auc_ci(y, s_int, n_boot=n_boot, seed=seed)
+    ctrl_auc = bootstrap_roc_auc_ci(y, s_ctrl, n_boot=n_boot, seed=seed)
+    paired_delta = paired_bootstrap_delta_auc(
+        y,
+        s_int,
+        s_ctrl,
+        score_a_name=str((manifest.get("intended_target") or {}).get("uniprot_id") or "intended"),
+        score_b_name=str((manifest.get("control_target") or {}).get("uniprot_id") or "control"),
+        n_boot=n_boot,
+        seed=seed,
+    )
+    perm_p = _paired_swap_permutation_p(
+        y, s_int, s_ctrl, groups=groups_all if has_groups else None, n_perm=n_perm, seed=seed
+    )
+
+    # Group breakdown (when group metadata exists)
+    group_breakdown: dict[str, Any] = {}
+    if has_groups:
+        for grp in sorted(set(groups_all)):
+            g_rows = [m for m in matched if str(m.get("group")) == grp]
+            gy = [m["label"] for m in g_rows]
+            if len(set(gy)) < 2:
+                continue
+            gi = [m["rank_score_intended"] for m in g_rows]
+            gc = [m["rank_score_control"] for m in g_rows]
+            group_breakdown[grp] = {
+                "n": len(g_rows),
+                "intended_roc_auc": bootstrap_roc_auc_ci(gy, gi, n_boot=min(n_boot, 1000), seed=seed).model_dump(),
+                "control_roc_auc": bootstrap_roc_auc_ci(gy, gc, n_boot=min(n_boot, 1000), seed=seed).model_dump(),
+                "paired_delta_auc": paired_bootstrap_delta_auc(gy, gi, gc, n_boot=min(n_boot, 1000), seed=seed).model_dump(),
+            }
+
+    # Close-analog Difference-in-Differences (ΔΔscore) + leave-one-cluster-out sensitivity
+    matched_by_ik = {m["inchikey"]: m for m in matched}
+    matched_by_id = {m["id"]: m for m in matched}
+    pair_evals: list[dict[str, Any]] = []
+    for pair in manifest.get("close_analog_pairs") or []:
+        ma = matched_by_ik.get(str(pair.get("active_inchikey") or "").upper()) or matched_by_id.get(
+            str(pair.get("active_id") or "")
+        )
+        mi = matched_by_ik.get(str(pair.get("inactive_inchikey") or "").upper()) or matched_by_id.get(
+            str(pair.get("inactive_id") or "")
+        )
+        if ma is None or mi is None:
+            continue
+        pair_evals.append(
+            {
+                "pair_id": pair.get("pair_id"),
+                "cluster": str(pair.get("cluster") or ma.get("group") or "default"),
+                "ia": ma["rank_score_intended"],
+                "ii": mi["rank_score_intended"],
+                "ca": ma["rank_score_control"],
+                "ci": mi["rank_score_control"],
+            }
+        )
+
+    did_summary: dict[str, Any] = {
+        "n_pairs": len(pair_evals),
+        "pooled": evaluate_did_pairs(
+            [p["ia"] for p in pair_evals],
+            [p["ii"] for p in pair_evals],
+            [p["ca"] for p in pair_evals],
+            [p["ci"] for p in pair_evals],
+            n_perm=n_perm,
+            n_boot=n_boot,
+            seed=seed,
+        )
+        if pair_evals
+        else None,
+        "leave_one_cluster_out": {},
+    }
+    clusters = sorted({p["cluster"] for p in pair_evals})
+    if len(clusters) >= 2:
+        for cl in clusters:
+            sub = [p for p in pair_evals if p["cluster"] != cl]
+            if not sub:
+                continue
+            did_summary["leave_one_cluster_out"][f"without_{cl}"] = evaluate_did_pairs(
+                [p["ia"] for p in sub],
+                [p["ii"] for p in sub],
+                [p["ca"] for p in sub],
+                [p["ci"] for p in sub],
+                n_perm=min(n_perm, 2000),
+                n_boot=min(n_boot, 1000),
+                seed=seed,
+            )
+
+    # Target Score Calibration Table: Fixed cutoffs vs Inactive-Decoy-Calibrated Z-score cutoffs!
+    pos_mask = y == 1
+    neg_mask = y == 0
+    n_pos = int(np.sum(pos_mask))
+    n_neg = int(np.sum(neg_mask))
+    pos_raw = raw_int[pos_mask]
+    neg_raw = raw_int[neg_mask]
+    pos_rank = s_int[pos_mask]
+    neg_rank = s_int[neg_mask]
+
+    thresholds = (
+        list(fixed_thresholds)
+        if fixed_thresholds is not None
+        else ([0.50, 0.65, 0.80] if higher_is_better else [-7.0, -8.0, -9.0])
+    )
+    fixed_rows: list[dict[str, Any]] = []
+    for thr in thresholds:
+        if higher_is_better:
+            tp = int(np.sum(pos_raw >= thr))
+            fp = int(np.sum(neg_raw >= thr))
+            rule_str = f"score >= {thr:.2f}"
+        else:
+            tp = int(np.sum(pos_raw <= thr))
+            fp = int(np.sum(neg_raw <= thr))
+            rule_str = f"score <= {thr:.2f}"
+        fixed_rows.append(
+            {
+                "threshold_type": "fixed",
+                "rule": rule_str,
+                "raw_cutoff": float(thr),
+                "tp_surviving": tp,
+                "n_pos": n_pos,
+                "tpr": clopper_pearson_ci(tp, n_pos).model_dump(),
+                "fp_passing": fp,
+                "n_neg": n_neg,
+                "fpr": clopper_pearson_ci(fp, n_neg).model_dump(),
+            }
+        )
+
+    neg_mean = float(np.mean(neg_rank))
+    neg_sd = float(np.std(neg_rank, ddof=1)) if n_neg > 1 else 0.0
+    z_rows: list[dict[str, Any]] = []
+    for z_thr in z_thresholds:
+        if neg_sd > 1e-12:
+            rank_cut = neg_mean + float(z_thr) * neg_sd
+            raw_cut = round(sign * rank_cut, 4)
+            tp = int(np.sum(pos_rank >= rank_cut))
+            fp = int(np.sum(neg_rank >= rank_cut))
+        else:
+            raw_cut = None
+            tp = 0
+            fp = 0
+        z_rows.append(
+            {
+                "threshold_type": "inactive_calibrated_z",
+                "rule": f"Z >= {z_thr:.1f}",
+                "z_cutoff": float(z_thr),
+                "implied_raw_cutoff": raw_cut,
+                "tp_surviving": tp,
+                "n_pos": n_pos,
+                "tpr": clopper_pearson_ci(tp, n_pos).model_dump(),
+                "fp_passing": fp,
+                "n_neg": n_neg,
+                "fpr": clopper_pearson_ci(fp, n_neg).model_dump(),
+            }
+        )
+
+    return {
+        "schema_version": "litmus_swap_score_v1",
+        "evaluated_at_utc": datetime.now(UTC).isoformat(),
+        "manifest_status": manifest.get("status"),
+        "manifest_sha256": manifest.get("manifest_sha256"),
+        "intended_uniprot": (manifest.get("intended_target") or {}).get("uniprot_id"),
+        "control_uniprot": (manifest.get("control_target") or {}).get("uniprot_id"),
+        "score_direction": "higher_is_better" if higher_is_better else "lower_is_better",
+        "counts": {
+            "n_matched": len(matched),
+            "n_missing": len(missing_ids),
+            "n_pos": n_pos,
+            "n_neg": n_neg,
+            "missing_ids": missing_ids[:20],
+        },
+        "intended_roc_auc": int_auc.model_dump(),
+        "control_roc_auc": ctrl_auc.model_dump(),
+        "paired_delta_auc": paired_delta.model_dump(),
+        "paired_permutation_p_value": perm_p,
+        "group_breakdown": group_breakdown,
+        "close_analog_did": did_summary,
+        "calibration_table": {
+            "inactive_mean_raw": round(float(np.mean(neg_raw)), 4),
+            "inactive_sd_raw": round(float(np.std(neg_raw, ddof=1)) if n_neg > 1 else 0.0, 4),
+            "positive_max_best_raw": round(float(np.max(pos_raw) if higher_is_better else np.min(pos_raw)), 4),
+            "fixed_thresholds": fixed_rows,
+            "z_calibrated_thresholds": z_rows,
+        },
+    }
