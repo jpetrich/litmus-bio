@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from litmus_bio.chem.identity import ChemicalIdentity, RelationshipTier, SynonymMismatchWarning
+from litmus_bio.chem.reactivity import ReactivityProfile, ReactivityTier
 
 ProvenanceVerdict = Literal[
     "CONFIRMED_ACTIVE",
@@ -243,6 +244,7 @@ class ProvenanceAuditResult(BaseModel):
     target_annotation_conflicts: list[TargetAnnotationConflict] = Field(default_factory=list)
     interference: InterferenceProfile | None = None
     readout_interference_advisory: ReadoutInterferenceAdvisory | None = None
+    reactivity: ReactivityProfile | None = None
     counts: dict[str, int] = Field(default_factory=dict)
     coverage: CoverageManifest
 
@@ -269,6 +271,8 @@ class TriageItemResult(BaseModel):
     direct_counter_screen_hits: int = 0
     suspected_functional_cross_hits: int = 0
     alphascreen_risk: AlphaScreenAdvisoryStatus = "NONE"
+    reactivity_tier: ReactivityTier = "NON_COVALENT_CLEAN"
+    warheads: list[str] = Field(default_factory=list)
     coverage_complete: bool = False
     direct_evidence_complete: bool = False
     verdict_rationale: str = ""

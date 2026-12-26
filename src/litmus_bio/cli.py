@@ -380,6 +380,8 @@ def triage_cmd(
             "litmus_inconclusive_records",
             "litmus_direct_interference_hits",
             "litmus_alphascreen_risk",
+            "litmus_reactivity_tier",
+            "litmus_warheads",
             "litmus_coverage_complete",
             "litmus_rationale",
         ]
@@ -404,6 +406,8 @@ def triage_cmd(
                         "litmus_inconclusive_records": item.inconclusive_records,
                         "litmus_direct_interference_hits": item.direct_counter_screen_hits,
                         "litmus_alphascreen_risk": item.alphascreen_risk,
+                        "litmus_reactivity_tier": item.reactivity_tier,
+                        "litmus_warheads": "; ".join(item.warheads),
                         "litmus_coverage_complete": item.coverage_complete,
                         "litmus_rationale": item.verdict_rationale,
                     }

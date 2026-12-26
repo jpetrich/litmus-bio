@@ -16,6 +16,7 @@ from litmus_bio.benchmark.baselines import (
 )
 from litmus_bio.chem.hygiene import evaluate_chemical_hygiene
 from litmus_bio.chem.identity import resolve_chemical_identity
+from litmus_bio.chem.reactivity import profile_chemical_reactivity
 
 __version__ = "0.3.2a2"
 
@@ -29,6 +30,7 @@ __all__ = [
     "evaluate_scaffold_split_ecfp4_baselines",
     "find_tested_analogs",
     "profile_assay_interference",
+    "profile_chemical_reactivity",
     "resolve_chemical_identity",
     "triage_compound_batch",
 ]

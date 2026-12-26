@@ -19,6 +19,7 @@ from litmus_bio.chem.hygiene import (
     evaluate_chemical_hygiene,
     standardize_single_api_parent,
 )
+from litmus_bio.chem.reactivity import ReactivityProfile, profile_chemical_reactivity
 from litmus_bio.config import CHEMBL_BASE, PUBCHEM_BASE, USER_AGENT, http_get_json_resilient
 
 RelationshipTier = Literal[
@@ -78,6 +79,7 @@ class ChemicalIdentity(BaseModel):
     related_chembl_ids: list[str] = Field(default_factory=list)
     synonyms: list[str] = Field(default_factory=list)
     hygiene: HygieneReport
+    reactivity: ReactivityProfile | None = None
     synonym_warnings: list[SynonymMismatchWarning] = Field(default_factory=list)
     related_substances: list[RelatedSubstance] = Field(default_factory=list)
     quarantined_mixtures: list[RelatedSubstance] = Field(default_factory=list)
@@ -731,6 +733,7 @@ def resolve_chemical_identity(
             related_chembl_ids=related_chembl_ids,
             synonyms=sorted(set(synonyms))[:30],
             hygiene=hygiene,
+            reactivity=profile_chemical_reactivity(parent_smiles),
             synonym_warnings=syn_warnings,
             related_substances=related,
             quarantined_mixtures=quarantined,

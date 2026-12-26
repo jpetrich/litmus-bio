@@ -59,6 +59,7 @@ from litmus_bio.chem.identity import (
     compute_morgan_tanimoto,
     resolve_chemical_identity,
 )
+from litmus_bio.chem.reactivity import profile_chemical_reactivity
 from litmus_bio.config import (
     CHEMBL_BASE,
     PUBCHEM_BASE,
@@ -2817,6 +2818,12 @@ def audit_compound_target(
         }
 
         readout_advisory = build_readout_interference_advisory(exact_evidence, interference)
+        reactivity_prof = identity.reactivity
+        if reactivity_prof is None and identity.parent_canonical_smiles:
+            try:
+                reactivity_prof = profile_chemical_reactivity(identity.parent_canonical_smiles)
+            except ValueError:
+                reactivity_prof = None
 
         return ProvenanceAuditResult(
             uniprot_id=uid,
@@ -2839,6 +2846,7 @@ def audit_compound_target(
             target_annotation_conflicts=target_conflicts,
             interference=interference,
             readout_interference_advisory=readout_advisory,
+            reactivity=reactivity_prof,
             counts=counts,
             coverage=coverage,
         )
@@ -2888,6 +2896,8 @@ def triage_compound_batch(
         "incomplete_coverage": 0,
         "interference_flagged": 0,
         "alphascreen_flagged": 0,
+        "covalent_warhead_flagged": 0,
+        "indiscriminate_reactive_flagged": 0,
     }
 
     try:
@@ -3043,6 +3053,17 @@ def triage_compound_batch(
             )
             if as_risk != "NONE":
                 rollup["alphascreen_flagged"] += 1
+            react_prof = res.reactivity
+            react_tier = react_prof.tier if react_prof is not None else "NON_COVALENT_CLEAN"
+            warhead_list = (
+                list(react_prof.warhead_names) + list(react_prof.indiscriminate_alert_names)
+                if react_prof is not None
+                else []
+            )
+            if react_prof is not None and react_prof.covalent_modeling_caveat:
+                rollup["covalent_warhead_flagged"] += 1
+            if react_prof is not None and react_prof.indiscriminate_reactivity_warning:
+                rollup["indiscriminate_reactive_flagged"] += 1
 
             items.append(
                 TriageItemResult(
@@ -3065,6 +3086,8 @@ def triage_compound_batch(
                     direct_counter_screen_hits=dir_hits,
                     suspected_functional_cross_hits=func_cross,
                     alphascreen_risk=as_risk,
+                    reactivity_tier=react_tier,
+                    warheads=warhead_list,
                     coverage_complete=res.coverage.complete,
                     direct_evidence_complete=res.coverage.direct_evidence_complete,
                     verdict_rationale=res.verdict_rationale,
