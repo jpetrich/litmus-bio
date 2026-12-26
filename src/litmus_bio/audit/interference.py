@@ -35,6 +35,7 @@ from litmus_bio.config import (
     PUBCHEM_BASE,
     USER_AGENT,
     http_get_json_resilient,
+    resolve_alphascreen_aids_path,
 )
 
 # Verified verbatim against PubChem PUG-REST /assay/aid/{aid}/description/JSON protocols
@@ -65,6 +66,55 @@ COUNTER_SCREEN_SPECS: list[dict[str, Any]] = [
     {"aid": 1030, "classification": "SUSPECTED_FUNCTIONAL_CROSS_HIT", "mechanism": "functional_nadh_dehydrogenase", "wavelength_nm": "Ex 360 / Em 450 nm (ALDH1A1 NADH)", "detergent": "0.01% Tween-20", "expected_token": "aldh1a1"},
 ]
 
+ALPHASCREEN_MECHANISMS: frozenset[str] = frozenset(
+    {
+        "alphascreen_truhits_singlet_oxygen_or_color_quench",
+        "alphascreen_biotin_mimetic",
+        "alphascreen_tag_capture_gst_or_his",
+    }
+)
+
+
+def _load_verified_alphascreen_specs() -> list[dict[str, Any]]:
+    path = resolve_alphascreen_aids_path()
+    if path is not None and path.is_file():
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            specs = []
+            for row in payload.get("assays") or []:
+                specs.append(
+                    {
+                        "aid": int(row["aid"]),
+                        "classification": str(row.get("classification") or "DIRECT_COUNTER_SCREEN"),
+                        "mechanism": str(row["mechanism"]),
+                        "wavelength_nm": row.get("wavelength_nm"),
+                        "detergent": row.get("detergent"),
+                        "expected_token": str(row.get("expected_token") or "alphascreen"),
+                        "reagent_configuration": row.get("reagent_configuration"),
+                    }
+                )
+            if specs:
+                return specs
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return [
+        {"aid": 1159604, "classification": "DIRECT_COUNTER_SCREEN", "mechanism": "alphascreen_truhits_singlet_oxygen_or_color_quench", "wavelength_nm": "Ex 680 / Em 520-620 nm (AlphaScreen TruHits)", "detergent": "standard AlphaScreen buffer", "expected_token": "truhits"},
+        {"aid": 1259339, "classification": "DIRECT_COUNTER_SCREEN", "mechanism": "alphascreen_truhits_singlet_oxygen_or_color_quench", "wavelength_nm": "Ex 680 / Em 615 nm (AlphaLISA TruHits)", "detergent": "standard AlphaScreen buffer", "expected_token": "truhit"},
+        {"aid": 1259376, "classification": "DIRECT_COUNTER_SCREEN", "mechanism": "alphascreen_truhits_singlet_oxygen_or_color_quench", "wavelength_nm": "Ex 680 / Em 615 nm (AlphaScreen Optical Interference)", "detergent": "0.1% BSA", "expected_token": "alphascreen"},
+        {"aid": 1053174, "classification": "DIRECT_COUNTER_SCREEN", "mechanism": "alphascreen_biotin_mimetic", "wavelength_nm": "Ex 680 / Em 520-620 nm (AlphaScreen Biotin-Peptide)", "detergent": "0.01% Tween 20", "expected_token": "biotinylated"},
+        {"aid": 720494, "classification": "DIRECT_COUNTER_SCREEN", "mechanism": "alphascreen_biotin_mimetic", "wavelength_nm": "Ex 680 / Em 615 nm (AlphaScreen Biotin Capture)", "detergent": "0.1% BSA", "expected_token": "biotinylated"},
+        {"aid": 588346, "classification": "DIRECT_COUNTER_SCREEN", "mechanism": "alphascreen_biotin_mimetic", "wavelength_nm": "Ex 680 / Em 520-620 nm (AlphaScreen b-rIgG)", "detergent": "standard AlphaScreen buffer", "expected_token": "b-rigg"},
+        {"aid": 602224, "classification": "DIRECT_COUNTER_SCREEN", "mechanism": "alphascreen_tag_capture_gst_or_his", "wavelength_nm": "Ex 680 / Em 520-620 nm (AlphaScreen b-His6 / Ni-NTA)", "detergent": "standard AlphaScreen buffer", "expected_token": "hexahistidine"},
+        {"aid": 588859, "classification": "DIRECT_COUNTER_SCREEN", "mechanism": "alphascreen_tag_capture_gst_or_his", "wavelength_nm": "Ex 680 / Em 520-620 nm (AlphaScreen b-His6 / Ni-NTA)", "detergent": "standard AlphaScreen buffer", "expected_token": "hexahistidine"},
+    ]
+
+
+ALPHASCREEN_COUNTER_SCREEN_SPECS: list[dict[str, Any]] = _load_verified_alphascreen_specs()
+ALPHASCREEN_COUNTER_SCREEN_AIDS: frozenset[int] = frozenset(
+    int(s["aid"]) for s in ALPHASCREEN_COUNTER_SCREEN_SPECS
+)
+COUNTER_SCREEN_SPECS.extend(ALPHASCREEN_COUNTER_SCREEN_SPECS)
+
 _SPEC_BY_AID: dict[int, dict[str, Any]] = {int(s["aid"]): s for s in COUNTER_SCREEN_SPECS}
 _DETERGENT_PAIRS: list[tuple[int, int, str]] = [
     (585, 584, "AmpC"),
@@ -73,7 +123,7 @@ _DETERGENT_PAIRS: list[tuple[int, int, str]] = [
 ]
 
 _READOUT_SNIP_RE = re.compile(
-    r"[^\.\n]{0,90}(?:\b\d{3}\s*nm\b|nitrocefin|phenol red|luminesc\w*|excitation\s+and\s+emission)[^\.\n]{0,90}",
+    r"[^\.\n]{0,90}(?:\b\d{3}\s*nm\b|nitrocefin|phenol red|luminesc\w*|excitation\s+and\s+emission|truhits?|alphascreen|alphalisa|hexahistidine|b-rigg|biotinylated)[^\.\n]{0,90}",
     flags=re.IGNORECASE,
 )
 
@@ -135,11 +185,12 @@ def verify_counter_screen_metadata(
         desc_lines = list(descr.get("description") or [])
         proto_lines = list(descr.get("protocol") or [])
         desc_text = " ".join(str(x) for x in desc_lines)[:500]
+        full_verify_text = (name + " " + " ".join(str(x) for x in desc_lines + proto_lines)).lower()
         snippet = _extract_protocol_readout_snippet(proto_lines, desc_lines)
 
         if spec:
             tok = str(spec["expected_token"]).lower()
-            if tok not in name.lower() and tok not in desc_text.lower():
+            if tok not in full_verify_text:
                 return None, FailedQueryRecord(
                     source="pubchem_aid_description",
                     endpoint=f"AID:{aid}",
@@ -453,6 +504,18 @@ def profile_assay_interference(
         if direct_cnt > 0:
             notes.append(
                 f"{direct_cnt} direct counter-screen hit(s) preserved with live-verified spectral/detergent context."
+            )
+        alpha_hits = [h for h in hits if h.mechanism in ALPHASCREEN_MECHANISMS]
+        alpha_clean = [c for c in dedup_clean if c.mechanism in ALPHASCREEN_MECHANISMS]
+        if alpha_hits:
+            aids_txt = ", ".join(f"AID {a}" for a in sorted({h.assay_aid for h in alpha_hits}))
+            notes.append(
+                f"AlphaScreen/TruHits/tag-capture interference hit(s) in {aids_txt}; verify AlphaScreen actives with an orthogonal readout (e.g., TR-FRET, SPR, or LC-MS)."
+            )
+        elif alpha_clean:
+            aids_txt = ", ".join(f"AID {a}" for a in sorted({c.assay_aid for c in alpha_clean}))
+            notes.append(
+                f"Tested clean (Inactive) in AlphaScreen counter-screen(s): {aids_txt}."
             )
         if dedup_clean:
             clean_aids = ", ".join(f"AID {a}" for a in sorted({c.assay_aid for c in dedup_clean})[:6])

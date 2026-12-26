@@ -116,6 +116,23 @@ def resolve_benchmarks_dir() -> Path | None:
     return None
 
 
+def resolve_alphascreen_aids_path() -> Path | None:
+    """Resolve verified AlphaScreen counter-screen metadata JSON from repo or bundled wheel data."""
+    local_path = DATA_DIR / "counter_screens" / "alphascreen_verified_aids.json"
+    if local_path.is_file():
+        return local_path
+    try:
+        bundled = importlib.resources.files("litmus_bio").joinpath(
+            "_bundled_data", "counter_screens", "alphascreen_verified_aids.json"
+        )
+        bpath = Path(str(bundled))
+        if bpath.is_file():
+            return bpath
+    except (ModuleNotFoundError, TypeError, ValueError):
+        pass
+    return None
+
+
 @dataclass(frozen=True)
 class HttpResult:
     ok: bool

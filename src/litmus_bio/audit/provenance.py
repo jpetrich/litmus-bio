@@ -27,16 +27,20 @@ from typing import Any
 
 import httpx
 
-from litmus_bio.audit.interference import profile_assay_interference
+from litmus_bio.audit.interference import ALPHASCREEN_MECHANISMS, profile_assay_interference
 from litmus_bio.audit.models import (
+    AlphaScreenAdvisoryStatus,
     AssayEvidenceItem,
     AssayModality,
+    AssayReadoutTechnology,
     BatchTriageResult,
     CoverageManifest,
     FailedQueryRecord,
+    InterferenceProfile,
     PdbCoCrystalHit,
     ProvenanceAuditResult,
     ProvenanceVerdict,
+    ReadoutInterferenceAdvisory,
     TargetAnnotationConflict,
     TestedAnalogHit,
     TriageItemResult,
@@ -312,6 +316,147 @@ def classify_assay_modality_and_eligibility(
         modality = "direct_biochemical_inhibition"
 
     return (modality, mech, True, None)
+
+
+_ALPHASCREEN_READOUT_RE = re.compile(
+    r"(?i)\b(?:alphascreen|alphalisa|alpha\s*screen|alpha\s*lisa|alpha\s*assay|truhits?|omnibeads?|singlet\s+oxygen|donor\s+and\s+acceptor\s+beads?)\b"
+)
+_TR_FRET_READOUT_RE = re.compile(
+    r"(?i)\b(?:tr-?fret|htrf|lanthascreen|lance\s+ultra|time[- ]resolved\s+fluorescence|fret)\b"
+)
+_LUCIFERASE_READOUT_RE = re.compile(
+    r"(?i)\b(?:luciferase|kinase[- ]glo|celltiter[- ]glo|luminescen\w*|bioluminescen\w*|bret)\b"
+)
+_RADIOMETRIC_LCMS_READOUT_RE = re.compile(
+    r"(?i)\b(?:lc[- ]?ms(?:/ms)?|mass\s+spectrometr\w*|rapidfire|radiometric|scintillation|spa\b|\[3h\]|\[14c\]|\[33p\]|\[32p\]|hplc|nmr)\b"
+)
+_LABEL_FREE_READOUT_RE = re.compile(
+    r"(?i)\b(?:\bspr\b|surface\s+plasmon|\bitc\b|isothermal\s+titration|\bmst\b|microscale\s+thermophoresis|\bbli\b|biolayer|\bdsf\b|thermal\s+shift)\b"
+)
+_FLUOR_READOUT_RE = re.compile(
+    r"(?i)\b(?:fluorescen\w*|fluorometr\w*|fluorogenic|amc\b|rhodamine|coumarin|nadh|nadph|fp\b|fluorescence\s+polarization)\b"
+)
+_ABSORBANCE_READOUT_RE = re.compile(
+    r"(?i)\b(?:absorbance|colorimetric|spectrophotometr\w*|uv[- ]vis|optical\s+density|\bod\d{3}\b|nitrocefin|ellman)\b"
+)
+_CELLULAR_READOUT_RE = re.compile(
+    r"(?i)\b(?:cytotoxic\w*|viability|cell\s+proliferation|mtt\b|mts\b|alamar\s+blue|resazurin|reporter\s+gene)\b"
+)
+
+
+def detect_assay_readout_technology(
+    assay_title: str | None,
+    *,
+    assay_description: str | None = None,
+    standard_type: str | None = None,
+    comment: str | None = None,
+) -> AssayReadoutTechnology:
+    """Classify the experimental readout technology from assay title/description/protocol text."""
+    blob = " ".join(
+        str(x) for x in (assay_title or "", assay_description or "", comment or "") if x
+    ).strip()
+    if not blob:
+        stype = str(standard_type or "").strip().upper()
+        if stype == "KD":
+            return "LABEL_FREE_BIOPHYSICAL"
+        return "UNSPECIFIED"
+    if _ALPHASCREEN_READOUT_RE.search(blob):
+        return "ALPHASCREEN_ALPHALISA"
+    if _RADIOMETRIC_LCMS_READOUT_RE.search(blob):
+        return "RADIOMETRIC_OR_LCMS_ORTHOGONAL"
+    if _LABEL_FREE_READOUT_RE.search(blob):
+        return "LABEL_FREE_BIOPHYSICAL"
+    if _TR_FRET_READOUT_RE.search(blob):
+        return "TR_FRET_HTRF"
+    if _LUCIFERASE_READOUT_RE.search(blob):
+        return "LUCIFERASE_REPORTER"
+    if _FLUOR_READOUT_RE.search(blob):
+        return "FLUORESCENCE_UV_VIS"
+    if _ABSORBANCE_READOUT_RE.search(blob):
+        return "ABSORBANCE_COLORIMETRIC"
+    if _CELLULAR_READOUT_RE.search(blob):
+        return "CELLULAR_VIABILITY_OR_REPORTER"
+    return "UNSPECIFIED"
+
+
+def build_readout_interference_advisory(
+    evidence_records: Sequence[AssayEvidenceItem],
+    interference: InterferenceProfile | None,
+) -> ReadoutInterferenceAdvisory:
+    """Generate a contextual readout-interference advisory (never auto-deletes hits).
+
+    Flags compounds whose eligible positive target evidence relies exclusively on AlphaScreen /
+    AlphaLISA when either:
+    - an AlphaScreen/TruHits/tag-capture counter-screen hit is present (`ALPHASCREEN_COUNTER_SCREEN_HIT`), or
+    - zero tested-clean AlphaScreen counter-screens are available (`ALPHASCREEN_UNVERIFIED_READOUT`).
+    """
+    pos_eligible = [
+        r
+        for r in evidence_records
+        if not r.is_mirror_duplicate
+        and r.eligible_for_target_activity
+        and r.outcome.lower() == "active"
+    ]
+    readouts = sorted({r.readout_technology for r in pos_eligible if r.readout_technology != "UNSPECIFIED"})
+    if not readouts and pos_eligible:
+        readouts = ["UNSPECIFIED"]
+
+    flagged_aids: list[int] = []
+    clean_aids: list[int] = []
+    if interference is not None:
+        flagged_aids = sorted(
+            {
+                h.assay_aid
+                for h in interference.hits
+                if h.mechanism in ALPHASCREEN_MECHANISMS
+            }
+        )
+        clean_aids = sorted(
+            {
+                h.assay_aid
+                for h in interference.tested_clean_inactive
+                if h.mechanism in ALPHASCREEN_MECHANISMS
+            }
+        )
+
+    alphascreen_only = bool(pos_eligible) and all(
+        r.readout_technology == "ALPHASCREEN_ALPHALISA" for r in pos_eligible
+    )
+    status: AlphaScreenAdvisoryStatus = "NONE"
+    msg = ""
+    if alphascreen_only:
+        if flagged_aids:
+            status = "ALPHASCREEN_COUNTER_SCREEN_HIT"
+            msg = (
+                f"Positive evidence relies exclusively on AlphaScreen/AlphaLISA AND this compound triggered "
+                f"AlphaScreen counter-screen(s) AID {flagged_aids}; orthogonal confirmation (e.g., TR-FRET, SPR, "
+                f"or LC-MS) is required before trusting target activity. Hits preserved (not auto-deleted)."
+            )
+        elif not clean_aids:
+            status = "ALPHASCREEN_UNVERIFIED_READOUT"
+            msg = (
+                "Positive evidence relies exclusively on AlphaScreen/AlphaLISA with no tested-clean "
+                "TruHits/biotin/tag-capture counter-screen record in checked sources; verify orthogonally."
+            )
+        else:
+            msg = (
+                f"AlphaScreen-only positive evidence has tested-clean AlphaScreen counter-screen record(s) "
+                f"AID {clean_aids} (zero flagged AlphaScreen counter-screens)."
+            )
+    elif flagged_aids:
+        msg = (
+            f"Compound flagged in AlphaScreen counter-screen(s) AID {flagged_aids}; non-AlphaScreen or mixed "
+            f"target evidence also present."
+        )
+
+    return ReadoutInterferenceAdvisory(
+        status=status,
+        primary_readout_technologies=readouts,
+        alphascreen_only_positive_evidence=alphascreen_only,
+        flagged_counter_screen_aids=flagged_aids,
+        tested_clean_alphascreen_aids=clean_aids,
+        message=msg,
+    )
 
 
 def parse_chembl_activity_outcome(
@@ -2085,6 +2230,14 @@ def audit_compound_target(
 
             aid_descr = local_cache.get_json("pubchem_aid_descr_v2", f"aid_descr_v2:{aid}") or {}
             aid_title = str(aid_descr.get("name") or f"AID {aid}")
+            aid_full_desc = " ".join(
+                str(x)
+                for x in (
+                    list(aid_descr.get("description") or [])
+                    + list(aid_descr.get("protocol") or [])
+                )
+            )[:1500]
+            aid_readout = detect_assay_readout_technology(aid_title, assay_description=aid_full_desc)
             src_db = (aid_descr.get("aid_source") or {}).get("db") or {}
             if str(src_db.get("name") or "").strip().lower() == "chembl":
                 src_id = (src_db.get("source_id") or {}).get("str")
@@ -2125,6 +2278,7 @@ def audit_compound_target(
                             assay_name=aid_title[:160],
                             assay_role=role,  # type: ignore[arg-type]
                             assay_modality=modality,
+                            readout_technology=aid_readout,
                             mechanism_class=mech_cls,
                             eligible_for_target_activity=eligible,
                             ineligibility_reason=inelig_reason,
@@ -2351,6 +2505,11 @@ def audit_compound_target(
                                     assay_name=assay_desc[:160] or None,
                                     assay_role="primary_qhts" if is_qhts else "literature",
                                     assay_modality=modality,
+                                    readout_technology=detect_assay_readout_technology(
+                                        assay_desc,
+                                        standard_type=a.get("standard_type"),
+                                        comment=comment,
+                                    ),
                                     mechanism_class=mech_cls,
                                     eligible_for_target_activity=eligible,
                                     ineligibility_reason=inelig_reason,
@@ -2578,6 +2737,8 @@ def audit_compound_target(
             "tested_clean_counter_screens": interference.tested_clean_count if interference else 0,
         }
 
+        readout_advisory = build_readout_interference_advisory(exact_evidence, interference)
+
         return ProvenanceAuditResult(
             uniprot_id=uid,
             target_name=target_name,
@@ -2598,6 +2759,7 @@ def audit_compound_target(
             tested_analogs=analogs,
             target_annotation_conflicts=target_conflicts,
             interference=interference,
+            readout_interference_advisory=readout_advisory,
             counts=counts,
             coverage=coverage,
         )
@@ -2645,6 +2807,7 @@ def triage_compound_batch(
         "untested_in_checked_sources": 0,
         "incomplete_coverage": 0,
         "interference_flagged": 0,
+        "alphascreen_flagged": 0,
     }
 
     try:
@@ -2786,6 +2949,13 @@ def triage_compound_batch(
             func_cross = int(res.counts.get("suspected_functional_cross_hits", 0))
             if dir_hits > 0 or func_cross > 0:
                 rollup["interference_flagged"] += 1
+            as_risk: AlphaScreenAdvisoryStatus = (
+                res.readout_interference_advisory.status
+                if res.readout_interference_advisory is not None
+                else "NONE"
+            )
+            if as_risk != "NONE":
+                rollup["alphascreen_flagged"] += 1
 
             items.append(
                 TriageItemResult(
@@ -2807,6 +2977,7 @@ def triage_compound_batch(
                     inconclusive_records=int(res.counts.get("inconclusive_records", 0)),
                     direct_counter_screen_hits=dir_hits,
                     suspected_functional_cross_hits=func_cross,
+                    alphascreen_risk=as_risk,
                     coverage_complete=res.coverage.complete,
                     direct_evidence_complete=res.coverage.direct_evidence_complete,
                     verdict_rationale=res.verdict_rationale,

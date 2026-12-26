@@ -69,6 +69,7 @@ packages = ["src/litmus_bio"]
 "THIRD_PARTY_DATA.md" = "litmus_bio/_bundled_data/THIRD_PARTY_DATA.md"
 "data/benchmarks/litmus_benchmarks" = "litmus_bio/_bundled_data/litmus_benchmarks"
 "data/targets/target_specs.json" = "litmus_bio/_bundled_data/target_specs.json"
+"data/counter_screens/alphascreen_verified_aids.json" = "litmus_bio/_bundled_data/counter_screens/alphascreen_verified_aids.json"
 "benchmarks/litmus_gold_cases.json" = "litmus_bio/_bundled_data/litmus_gold_cases.json"
 
 [tool.pytest.ini_options]

@@ -38,6 +38,24 @@ AssayModality = Literal[
     "unspecified",
 ]
 
+AssayReadoutTechnology = Literal[
+    "ALPHASCREEN_ALPHALISA",
+    "TR_FRET_HTRF",
+    "FLUORESCENCE_UV_VIS",
+    "LUCIFERASE_REPORTER",
+    "RADIOMETRIC_OR_LCMS_ORTHOGONAL",
+    "LABEL_FREE_BIOPHYSICAL",
+    "ABSORBANCE_COLORIMETRIC",
+    "CELLULAR_VIABILITY_OR_REPORTER",
+    "UNSPECIFIED",
+]
+
+AlphaScreenAdvisoryStatus = Literal[
+    "NONE",
+    "ALPHASCREEN_COUNTER_SCREEN_HIT",
+    "ALPHASCREEN_UNVERIFIED_READOUT",
+]
+
 InterferenceClassification = Literal[
     "DIRECT_COUNTER_SCREEN",
     "SUSPECTED_FUNCTIONAL_CROSS_HIT",
@@ -100,6 +118,7 @@ class AssayEvidenceItem(BaseModel):
     assay_name: str | None = None
     assay_role: Literal["primary_qhts", "confirmatory", "biophysical_dsf", "literature", "other"] = "other"
     assay_modality: AssayModality = "unspecified"
+    readout_technology: AssayReadoutTechnology = "UNSPECIFIED"
     mechanism_class: str | None = None
     eligible_for_target_activity: bool = True
     ineligibility_reason: str | None = None
@@ -162,6 +181,9 @@ class InterferenceHit(BaseModel):
         "firefly_luciferase",
         "redox_h2o2_cycling",
         "functional_nadh_dehydrogenase",
+        "alphascreen_truhits_singlet_oxygen_or_color_quench",
+        "alphascreen_biotin_mimetic",
+        "alphascreen_tag_capture_gst_or_his",
     ]
     wavelength_nm: str | None = None
     detergent: str | None = None
@@ -190,6 +212,17 @@ class InterferenceProfile(BaseModel):
     coverage: CoverageManifest
 
 
+class ReadoutInterferenceAdvisory(BaseModel):
+    """Contextual readout-aware advisory (never auto-deletes hits)."""
+
+    status: AlphaScreenAdvisoryStatus = "NONE"
+    primary_readout_technologies: list[AssayReadoutTechnology] = Field(default_factory=list)
+    alphascreen_only_positive_evidence: bool = False
+    flagged_counter_screen_aids: list[int] = Field(default_factory=list)
+    tested_clean_alphascreen_aids: list[int] = Field(default_factory=list)
+    message: str = ""
+
+
 class ProvenanceAuditResult(BaseModel):
     uniprot_id: str
     target_name: str | None = None
@@ -206,6 +239,7 @@ class ProvenanceAuditResult(BaseModel):
     tested_analogs: list[TestedAnalogHit] = Field(default_factory=list)
     target_annotation_conflicts: list[TargetAnnotationConflict] = Field(default_factory=list)
     interference: InterferenceProfile | None = None
+    readout_interference_advisory: ReadoutInterferenceAdvisory | None = None
     counts: dict[str, int] = Field(default_factory=dict)
     coverage: CoverageManifest
 
@@ -231,6 +265,7 @@ class TriageItemResult(BaseModel):
     inconclusive_records: int = 0
     direct_counter_screen_hits: int = 0
     suspected_functional_cross_hits: int = 0
+    alphascreen_risk: AlphaScreenAdvisoryStatus = "NONE"
     coverage_complete: bool = False
     direct_evidence_complete: bool = False
     verdict_rationale: str = ""

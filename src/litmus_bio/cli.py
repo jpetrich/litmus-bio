@@ -375,6 +375,7 @@ def triage_cmd(
             "litmus_inactive_records",
             "litmus_inconclusive_records",
             "litmus_direct_interference_hits",
+            "litmus_alphascreen_risk",
             "litmus_coverage_complete",
             "litmus_rationale",
         ]
@@ -398,6 +399,7 @@ def triage_cmd(
                         "litmus_inactive_records": item.inactive_records,
                         "litmus_inconclusive_records": item.inconclusive_records,
                         "litmus_direct_interference_hits": item.direct_counter_screen_hits,
+                        "litmus_alphascreen_risk": item.alphascreen_risk,
                         "litmus_coverage_complete": item.coverage_complete,
                         "litmus_rationale": item.verdict_rationale,
                     }
@@ -434,6 +436,7 @@ def triage_cmd(
     tbl.add_column("Verdict", no_wrap=True)
     tbl.add_column("Act/Inact/Inc", justify="right")
     tbl.add_column("Interf", justify="right")
+    tbl.add_column("AlphaScreen")
     tbl.add_column("Complete")
     for item in report.items[:50]:
         for warning in item.synonym_warnings:
@@ -445,6 +448,7 @@ def triage_cmd(
             item.verdict,
             f"{item.active_records}/{item.inactive_records}/{item.inconclusive_records}",
             str(item.direct_counter_screen_hits),
+            item.alphascreen_risk,
             "yes" if item.coverage_complete else "no",
         )
     console.print(tbl)
