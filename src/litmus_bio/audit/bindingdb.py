@@ -19,6 +19,7 @@ Design guarantees:
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 from typing import Any
@@ -76,7 +77,7 @@ def parse_bindingdb_affinity(
         nm_val = float(m.group(2))
     except ValueError:
         return None, None, "Unspecified"
-    if nm_val < 0:
+    if not math.isfinite(nm_val) or nm_val <= 0.0:
         return rel, None, "Unspecified"
 
     um_val = nm_val / 1000.0
@@ -163,7 +164,7 @@ def fetch_bindingdb_ligands_for_uniprot(
     client: httpx.Client | None = None,
     cache: LitmusCache | None = None,
     retries: int = 3,
-    timeout: float = 35.0,
+    timeout: float = 90.0,
 ) -> tuple[list[dict[str, Any]], FailedQueryRecord | None]:
     """Fetch all BindingDB target-ligand measurements for a UniProt ID (zero candidate data leaves machine)."""
     uid = uniprot_id.strip().upper()

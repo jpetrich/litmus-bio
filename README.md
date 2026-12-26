@@ -138,14 +138,14 @@ Three practical takeaways stand out (full data, study-clustered close-analog Dif
 ## Documentation & Artifacts
 
 * [`docs/discrimination_benchmark.md`](docs/discrimination_benchmark.md) — Full 3-regime benchmark ledger, protein-blind shortcut audits, paired protein-swap matrices, and 95% confidence intervals.
-* [`docs/litmus_gold_validation.md`](docs/litmus_gold_validation.md) — Contract regression suite (`280` offline tests across Python 3.11–3.13 + `18` unmocked `@pytest.mark.live` API canaries).
+* [`docs/litmus_gold_validation.md`](docs/litmus_gold_validation.md) — Contract regression suite (`282` offline tests across Python 3.11–3.13 + `18` unmocked `@pytest.mark.live` API canaries).
 * [`docs/case_study_15pgdh.md`](docs/case_study_15pgdh.md) & [`docs/cro_rfq_pirfenidone_15pgdh.md`](docs/cro_rfq_pirfenidone_15pgdh.md) — End-to-end provenance re-audit of `15-PGDH` candidates and 1-page orthogonal LC-MS/MS wet-lab protocol.
 * [`viewer/litmus_explorer.html`](viewer/litmus_explorer.html) — Standalone `3Dmol.js` WebGL pose explorer.
-* [`THIRD_PARTY_DATA.md`](THIRD_PARTY_DATA.md) — Upstream attribution and licensing terms for PubChem, ChEMBL (CC BY-SA 3.0), UniProt, and RCSB PDB records.
+* [`THIRD_PARTY_DATA.md`](THIRD_PARTY_DATA.md) — Upstream attribution and licensing terms for PubChem, ChEMBL (CC BY-SA 3.0), BindingDB (CC BY 4.0 for BindingDB-curated rows), UniProt, and RCSB PDB records.
 
 ## Scope & Roadmap
 
-* **Current (`v0.4.0a1`):** PubChem BioAssay (Active, Inactive, Inconclusive), ChEMBL human `SINGLE PROTEIN` targets, target-centric **BindingDB & US Patent SAR**, residue-level RCSB PDB contacts, **27 live-verified NIH/NCGC/Broad/Scripps counter-screens** (optical, detergent-shift aggregation, luciferase, redox, plus **AlphaScreen TruHits, biotin-mimetic & `b-His6` tag-capture** with readout-aware advisories), contextual **covalent warhead & electrophile reactivity profiling**, `.csv`/`.tsv`/`.smi`/`.sdf`/`.sdf.gz`/`.parquet` batch triage with zero-CDN 2D SVG HTML reports (`--html`), model-agnostic `swap-plan`/`score-swap` CLI, and 6-tool `litmus-mcp`.
+* **Current (`v0.4.0a2`):** PubChem BioAssay (Active, Inactive, Inconclusive), ChEMBL human `SINGLE PROTEIN` targets, target-centric **BindingDB & US Patent SAR**, residue-level RCSB PDB contacts, **27 live-verified NIH/NCGC/Broad/Scripps counter-screens** (optical, detergent-shift aggregation, luciferase, redox, plus **AlphaScreen TruHits, biotin-mimetic & `b-His6` tag-capture** with readout-aware advisories), contextual **covalent warhead & electrophile reactivity profiling**, `.csv`/`.tsv`/`.smi`/`.sdf`/`.sdf.gz`/`.parquet` batch triage with V3000 enhanced-stereo preservation and zero-CDN 2D SVG HTML reports (`--html`), model-agnostic `swap-plan`/`score-swap` CLI, and 6-tool `litmus-mcp`.
 * **Planned (`v0.5`):** SureChEMBL full patent-corpus resolution, multi-conformer covalent docking geometry checks, and automated multi-target swap report dashboards.
 
 ## Contributing & License

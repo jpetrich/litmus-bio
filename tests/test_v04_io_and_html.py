@@ -11,6 +11,8 @@ from rdkit.Chem import AllChem
 
 from litmus_bio.audit.html_report import render_triage_html_report
 from litmus_bio.audit.models import BatchTriageResult, TriageItemResult
+from litmus_bio.chem.hygiene import classify_mixture_fragments
+from litmus_bio.chem.identity import classify_relationship
 from litmus_bio.chem.io import read_sdf_records
 from litmus_bio.cli import _read_triage_input_file
 
@@ -61,6 +63,57 @@ def test_sdf_and_sdf_gz_preserve_3d_chirality_sd_tags_and_local_privacy(tmp_path
         assert triage_rows[0]["_local_label"] == "PROJ-SECRET-01"
         assert "supplied_name" not in triage_rows[0]
         assert triage_rows[0]["compound"].startswith("smiles:")
+
+
+def test_v3000_sdf_preserves_enhanced_stereo_and_or_groups(tmp_path: Path) -> None:
+    """V3000 MDLV30/STERAC (AND) and MDLV30/STEREL (OR) groups MUST survive SDF I/O as CXSMILES.
+
+    Prevents a racemic/relative V3000 `.sdf` entry from collapsing into a false `EXACT_STEREO` single enantiomer.
+    """
+    pure_r = "C[C@H](O)c1ccccc1"
+    pure_r_ik = Chem.MolToInchiKey(Chem.MolFromSmiles(pure_r))
+
+    cases = [
+        ("STERAC_AND_2D", "C[C@H](O)c1ccccc1 |&1:1|", False, "MDLV30/STERAC", "&1:", "STEREO_AND"),
+        ("STERAC_AND_3D", "C[C@H](O)c1ccccc1 |&1:1|", True, "MDLV30/STERAC", "&1:", "STEREO_AND"),
+        ("STEREL_OR_2D", "C[C@H](O)c1ccccc1 |o1:1|", False, "MDLV30/STEREL", "o1:", "STEREO_OR"),
+        ("STEREL_OR_3D", "C[C@H](O)c1ccccc1 |o1:1|", True, "MDLV30/STEREL", "o1:", "STEREO_OR"),
+    ]
+    blocks: list[str] = []
+    for title, cxsmi, is_3d, expected_v3k_tag, _, _ in cases:
+        mol = Chem.MolFromSmiles(cxsmi)
+        assert mol is not None
+        if is_3d:
+            mol = Chem.AddHs(mol)
+            AllChem.EmbedMolecule(mol, randomSeed=42)
+        mol.SetProp("_Name", title)
+        mb = Chem.MolToV3KMolBlock(mol)
+        assert expected_v3k_tag in mb, f"Expected {expected_v3k_tag} in V3000 block for {title}"
+        blocks.append(mb + "\n$$$$\n")
+
+    raw_bytes = "".join(blocks).encode("utf-8")
+    sdf = tmp_path / "v3000_enhanced_stereo.sdf"
+    sdf_gz = tmp_path / "v3000_enhanced_stereo.sdf.gz"
+    sdf.write_bytes(raw_bytes)
+    sdf_gz.write_bytes(gzip.compress(raw_bytes))
+
+    for p in (sdf, sdf_gz):
+        rows, _ = read_sdf_records(p)
+        assert len(rows) == len(cases)
+        for row, (title, _, _, _, expected_cx_token, expected_group) in zip(rows, cases, strict=True):
+            assert row["_Name"] == title
+            smi_out = row["smiles"]
+            assert expected_cx_token in smi_out, f"Lost enhanced stereo token {expected_cx_token} in {smi_out!r}"
+            # Must NOT dump 2D/3D atomic coordinates into CXSMILES!
+            assert "(" not in smi_out.split("|")[1]
+
+            part = classify_mixture_fragments(smi_out)
+            assert expected_group in part.enhanced_stereo_groups
+            # Must NEVER match pure single enantiomer as EXACT_STEREO!
+            rel_r_vs_sdf, _, _ = classify_relationship(pure_r, pure_r_ik, smi_out)
+            assert rel_r_vs_sdf == "STEREOISOMER_OR_RACEMATE", (title, smi_out, rel_r_vs_sdf)
+            rel_sdf_vs_r, _, _ = classify_relationship(part.parent_canonical_smiles or smi_out, part.parent_inchikey or "", pure_r)
+            assert rel_sdf_vs_r == "STEREOISOMER_OR_RACEMATE", (title, smi_out, rel_sdf_vs_r)
 
 
 def test_html_report_zero_cdn_svg_highlights_and_xss_escaping(tmp_path: Path) -> None:

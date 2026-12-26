@@ -77,7 +77,11 @@ jobs:
               assert n1 == n2, set(n1) ^ set(n2)
               diffs = [n for n in n1 if z1.read(n) != z2.read(n)]
               assert not diffs, diffs
-              for req in ("litmus_bio/_bundled_data/LICENSE", "litmus_bio/_bundled_data/THIRD_PARTY_DATA.md"):
+              for req in (
+                  "litmus_bio/_bundled_data/LICENSE",
+                  "litmus_bio/_bundled_data/THIRD_PARTY_DATA.md",
+                  "litmus_bio/_bundled_data/counter_screens/alphascreen_verified_aids.json",
+              ):
                   assert req in n1, req
           print("sdist->wheel parity OK:", len(n1), "files")
           ' "$W/dist" "$W/dist_from_sdist"
@@ -98,7 +102,7 @@ jobs:
           assert len(list(resolve_benchmarks_dir().glob("*.json"))) >= 25
           print("Read-only wheel OK:", litmus_bio.__version__)
           '
-            for cmd in audit benchmark interference triage analogs check-shortcut; do
+            for cmd in audit benchmark interference triage analogs check-shortcut swap-plan score-swap; do
               "$W/venv/bin/litmus" "$cmd" --help >/dev/null
             done
           )

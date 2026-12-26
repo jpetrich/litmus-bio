@@ -23,7 +23,7 @@ from litmus_bio.chem.hygiene import evaluate_chemical_hygiene
 from litmus_bio.chem.identity import resolve_chemical_identity
 from litmus_bio.chem.reactivity import profile_chemical_reactivity
 
-__version__ = "0.4.0a1"
+__version__ = "0.4.0a2"
 
 __all__ = [
     "__version__",

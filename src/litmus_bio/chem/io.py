@@ -31,6 +31,12 @@ def _mol_to_isomeric_smiles_3d_aware(mol: Chem.Mol) -> str:
         if conf.Is3D():
             Chem.AssignStereochemistryFrom3D(work)
     no_h = Chem.RemoveHs(work)
+    if no_h.GetStereoGroups():
+        no_h.RemoveAllConformers()
+        params = Chem.SmilesWriteParams()
+        params.canonical = True
+        params.doIsomericSmiles = True
+        return Chem.MolToCXSmiles(no_h, params, int(Chem.CXSmilesFields.CX_ENHANCEDSTEREO))
     return Chem.MolToSmiles(no_h, canonical=True, isomericSmiles=True)
 
 

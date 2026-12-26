@@ -50,6 +50,70 @@ def test_parse_bindingdb_affinity_qualifiers_and_units() -> None:
     assert extract_patent_id(None, "10.7270/Q2M61R2N") == "US_PATENT_BDB:10.7270/Q2M61R2N"
 
 
+def test_parse_bindingdb_affinity_rejects_zero_negative_and_nonfinite_corruption(tmp_path: Path) -> None:
+    """Corrupted BindingDB `0`/`0.000`/`>0.000`/negative/NaN/Inf nM rows must NEVER confirm activity."""
+    import inspect
+
+    assert parse_bindingdb_affinity("0", "IC50") == ("=", None, "Unspecified")
+    assert parse_bindingdb_affinity("0.000", "Ki") == ("=", None, "Unspecified")
+    assert parse_bindingdb_affinity(">0.000", "IC50") == (">", None, "Unspecified")
+    assert parse_bindingdb_affinity("<0.0", "Kd") == ("<", None, "Unspecified")
+    assert parse_bindingdb_affinity("1e500", "IC50") == ("=", None, "Unspecified")
+    assert parse_bindingdb_affinity("-5.0", "IC50") == (None, None, "Unspecified")
+    assert parse_bindingdb_affinity("NaN", "IC50") == (None, None, "Unspecified")
+    assert parse_bindingdb_affinity("Inf", "IC50") == (None, None, "Unspecified")
+
+    # Verify default timeout bumped to >= 90s for large unpaginated BindingDB targets (e.g. EGFR)
+    sig = inspect.signature(fetch_bindingdb_ligands_for_uniprot)
+    assert float(sig.parameters["timeout"].default) >= 90.0
+
+    # End-to-end audit check: a corrupted 0.000 nM BindingDB row must NOT yield CONFIRMED_ACTIVE
+    bdb_payload = {
+        "getLindsByUniprotsResponse": {
+            "affinities": [
+                {
+                    "query": "15-hydroxyprostaglandin dehydrogenase",
+                    "monomerid": "888888",
+                    "smile": _ASPIRIN_SMI,
+                    "affinity_type": "IC50",
+                    "affinity": "0.000",
+                    "pmid": "12345678",
+                    "doi": "",
+                }
+            ]
+        }
+    }
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if "bindingdb.org" in str(req.url):
+            return httpx.Response(200, json=bdb_payload)
+        return httpx.Response(404, json={"error": "not_found"})
+
+    asp = _make_ident(_ASPIRIN_SMI, name="aspirin")
+    with (
+        httpx.Client(transport=httpx.MockTransport(handler)) as client,
+        patch.object(prov, "_resolve_target_metadata", return_value=("HPGD", "15-PGDH", [], [], 0, [], [])),
+        patch.object(prov, "fetch_pdb_cocrystals_for_uniprot", return_value=([], 0, [])),
+    ):
+        res = prov.audit_compound_target(
+            "P15428",
+            asp,
+            include_interference=False,
+            include_analogs=False,
+            include_bindingdb=True,
+            client=client,
+            cache=LitmusCache(tmp_path / "bdb_zero.db"),
+        )
+    assert res.verdict != "CONFIRMED_ACTIVE"
+    assert res.functional_activity_confirmed is False
+    assert res.biophysical_binding_confirmed is False
+    assert res.counts["active_records"] == 0
+    bdb_recs = [r for r in res.evidence_records if r.source == "bindingdb"]
+    assert len(bdb_recs) == 1
+    assert bdb_recs[0].outcome == "Unspecified"
+    assert bdb_recs[0].ac50_um is None
+
+
 def test_bindingdb_empty_200_is_valid_zero_match_and_cached(tmp_path: Path) -> None:
     calls = 0
 
