@@ -16,6 +16,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+from litmus_bio.audit.html_report import render_triage_html_report
 from litmus_bio.audit.interference import profile_assay_interference
 from litmus_bio.audit.provenance import (
     audit_compound_target,
@@ -24,6 +25,7 @@ from litmus_bio.audit.provenance import (
 )
 from litmus_bio.benchmark.baselines import check_benchmark_shortcuts
 from litmus_bio.benchmark.swap_workflow import build_swap_manifest, evaluate_paired_swap
+from litmus_bio.chem.io import is_parquet_path, is_sdf_path, read_tabular_records
 from litmus_bio.config import resolve_benchmarks_dir
 
 app = typer.Typer(
@@ -81,8 +83,8 @@ def _match_column(headers: list[str], explicit: str | None, aliases: tuple[str, 
         return None
     low_map = {h.strip().lower(): h for h in headers}
     for alias in aliases:
-        if alias in low_map:
-            return low_map[alias]
+        if alias.lower() in low_map:
+            return low_map[alias.lower()]
     return None
 
 
@@ -106,7 +108,7 @@ def _read_triage_input_file(
     smiles_col: str | None = None,
     name_col: str | None = None,
 ) -> tuple[list[dict[str, Any]], list[str]]:
-    """Parse a `.csv`, `.tsv`, or `.smi` hit list into normalized compound dicts + original column headers."""
+    """Parse a `.csv`, `.tsv`, `.smi`, `.sdf`, `.sdf.gz`, or `.parquet` hit list into normalized dicts + headers."""
     if not input_path.is_file():
         raise typer.BadParameter(f"Input file not found: {input_path}")
 
@@ -136,6 +138,53 @@ def _read_triage_input_file(
                 entry["supplied_name" if name_col else "_local_label"] = nm
             rows.append(entry)
         return rows, ["smiles", "name"]
+
+    if is_sdf_path(input_path) or is_parquet_path(input_path):
+        try:
+            raw_rows, headers = read_tabular_records(input_path)
+        except (FileNotFoundError, ValueError) as exc:
+            raise typer.BadParameter(str(exc)) from exc
+        if is_sdf_path(input_path):
+            n_col = _match_column(headers, name_col, ("_Name", *_NAME_COL_ALIASES))
+            if name_col is not None and n_col is None:
+                raise typer.BadParameter(f"Specified --name-col {name_col!r} not found in {headers}.")
+            rows = []
+            for raw_row in raw_rows:
+                q_val = str(raw_row.get("smiles") or "").strip()
+                nm_val = str(raw_row.get(n_col) or "").strip() if n_col else ""
+                entry = {
+                    "compound": _structure_query(q_val),
+                    "_source_fields": {k: str(v or "") for k, v in raw_row.items()},
+                }
+                if nm_val:
+                    # Privacy-by-default: SDF _Name stays strictly local unless --name-col explicitly opted in!
+                    entry["supplied_name" if name_col else "_local_label"] = nm_val
+                rows.append(entry)
+            return rows, headers
+
+        q_col = _match_column(headers, smiles_col, _QUERY_COL_ALIASES)
+        if q_col is None:
+            raise typer.BadParameter(
+                f"Could not locate compound/SMILES column in {input_path} (headers={headers}; pass --smiles-col)."
+            )
+        n_col = _match_column(headers, name_col, _NAME_COL_ALIASES)
+        if name_col is not None and n_col is None:
+            raise typer.BadParameter(f"Specified --name-col {name_col!r} not found in {headers}.")
+        structural = smiles_col is not None or q_col.strip().lower() in {
+            "smiles", "canonical_smiles", "isomeric_smiles"
+        }
+        rows = []
+        for raw_row in raw_rows:
+            q_val = str(raw_row.get(q_col) or "").strip()
+            nm_val = str(raw_row.get(n_col) or "").strip() if n_col else ""
+            entry = {
+                "compound": _structure_query(q_val) if structural else q_val,
+                "_source_fields": {k: str(v or "") for k, v in raw_row.items()},
+            }
+            if nm_val:
+                entry["supplied_name" if name_col else "_local_label"] = nm_val
+            rows.append(entry)
+        return rows, headers
 
     delimiter = "\t" if suffix == ".tsv" else ","
     with input_path.open("r", encoding="utf-8-sig", newline="") as fh:
@@ -334,8 +383,9 @@ def audit_cmd(
 @app.command("triage")
 def triage_cmd(
     uniprot: Annotated[str, typer.Option("--uniprot", "-u", help="Human UniProt accession (e.g., P15428).")],
-    input_file: Annotated[Path, typer.Option("--input", "-i", help="Input hit-list file (.csv, .tsv, or .smi).")],
+    input_file: Annotated[Path, typer.Option("--input", "-i", help="Input hit-list file (.csv, .tsv, .smi, .sdf, .sdf.gz, or .parquet).")],
     output_file: Annotated[Path | None, typer.Option("--output", "-o", help="Optional output CSV path for audited hit list.")] = None,
+    html_file: Annotated[Path | None, typer.Option("--html", help="Optional path to write a standalone zero-CDN interactive HTML triage report.")] = None,
     smiles_col: Annotated[str | None, typer.Option("--smiles-col", help="SMILES column. Omit for automatic detection of CID, ChEMBL ID or query columns.")] = None,
     name_col: Annotated[str | None, typer.Option("--name-col", help="Send this column to public services for chemical name checks. For .smi titles use --name-col name.")] = None,
     as_json: Annotated[bool, typer.Option("--json", help="Emit strict JSON triage report to stdout.")] = False,
@@ -415,6 +465,9 @@ def triage_cmd(
                 )
                 writer.writerow(out_row)
 
+    if html_file is not None:
+        render_triage_html_report(report, output_path=html_file)
+
     if as_json:
         typer.echo(report.model_dump_json(indent=2))
         return
@@ -476,38 +529,36 @@ def check_shortcut_cmd(
     if not input_file.is_file():
         raise typer.BadParameter(f"Input file not found: {input_file}")
 
-    delimiter = "\t" if input_file.suffix.lower() == ".tsv" else ","
-    with input_file.open("r", encoding="utf-8-sig", newline="") as fh:
-        reader = csv.DictReader(fh, delimiter=delimiter)
-        headers = list(reader.fieldnames or [])
-        if not headers:
-            raise typer.BadParameter(f"Input file {input_file} has no header row.")
-        s_col = _match_column(headers, smiles_col, ("smiles", "canonical_smiles", "isomeric_smiles"))
-        l_col = _match_column(headers, label_col, _LABEL_COL_ALIASES)
-        if s_col is None:
-            raise typer.BadParameter(f"Could not find SMILES column in {headers}; pass --smiles-col.")
-        if l_col is None:
-            raise typer.BadParameter(f"Could not find label column in {headers}; pass --label-col.")
-        t_col = _match_column(headers, target_col, ()) if target_col else None
-        g_col = _match_column(headers, group_col, ()) if group_col else None
-        if target_col and t_col is None:
-            raise typer.BadParameter(f"Specified --target-col {target_col!r} not found in {headers}.")
-        if group_col and g_col is None:
-            raise typer.BadParameter(f"Specified --group-col {group_col!r} not found in {headers}.")
+    try:
+        raw_rows, headers = read_tabular_records(input_file)
+    except (FileNotFoundError, ValueError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    s_col = _match_column(headers, smiles_col, ("smiles", "canonical_smiles", "isomeric_smiles"))
+    l_col = _match_column(headers, label_col, _LABEL_COL_ALIASES)
+    if s_col is None:
+        raise typer.BadParameter(f"Could not find SMILES column in {headers}; pass --smiles-col.")
+    if l_col is None:
+        raise typer.BadParameter(f"Could not find label column in {headers}; pass --label-col.")
+    t_col = _match_column(headers, target_col, ()) if target_col else None
+    g_col = _match_column(headers, group_col, ()) if group_col else None
+    if target_col and t_col is None:
+        raise typer.BadParameter(f"Specified --target-col {target_col!r} not found in {headers}.")
+    if group_col and g_col is None:
+        raise typer.BadParameter(f"Specified --group-col {group_col!r} not found in {headers}.")
 
-        rows: list[dict[str, Any]] = []
-        for raw_row in reader:
-            smi = str(raw_row.get(s_col) or "").strip()
-            try:
-                lbl = _parse_binary_label(raw_row.get(l_col))
-            except ValueError as exc:
-                raise typer.BadParameter(str(exc)) from exc
-            rec: dict[str, Any] = {"smiles": smi, "label": lbl}
-            if t_col:
-                rec["target"] = str(raw_row.get(t_col) or "").strip()
-            if g_col:
-                rec["group"] = str(raw_row.get(g_col) or "").strip()
-            rows.append(rec)
+    rows: list[dict[str, Any]] = []
+    for raw_row in raw_rows:
+        smi = str(raw_row.get(s_col) or "").strip()
+        try:
+            lbl = _parse_binary_label(raw_row.get(l_col))
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from exc
+        rec: dict[str, Any] = {"smiles": smi, "label": lbl}
+        if t_col:
+            rec["target"] = str(raw_row.get(t_col) or "").strip()
+        if g_col:
+            rec["group"] = str(raw_row.get(g_col) or "").strip()
+        rows.append(rec)
 
     with _interactive_spinner(
         f"Evaluating property nulls, scaffold-CV ECFP4, and protein-blind shortcuts on {len(rows)} compounds...",
@@ -670,36 +721,34 @@ def swap_plan_cmd(
     as_json: Annotated[bool, typer.Option("--json", help="Emit strict JSON swap manifest to stdout.")] = False,
 ) -> None:
     """Audit and lock a model-agnostic paired protein-swap manifest (`swap_manifest.json`)."""
-    delim = "\t" if input_file.suffix.lower() == ".tsv" else ","
-    with input_file.open("r", encoding="utf-8-sig", newline="") as fh:
-        reader = csv.DictReader(fh, delimiter=delim)
-        headers = list(reader.fieldnames or [])
-        if not headers:
-            raise typer.BadParameter(f"Input file {input_file} has no header row.")
-        s_col = _match_column(headers, smiles_col, ("smiles", "canonical_smiles", "isomeric_smiles"))
-        l_col = _match_column(headers, label_col, _LABEL_COL_ALIASES)
-        if s_col is None:
-            raise typer.BadParameter(f"Could not find SMILES column in {headers}; pass --smiles-col.")
-        if l_col is None:
-            raise typer.BadParameter(f"Could not find label column in {headers}; pass --label-col.")
-        i_col = _match_column(headers, id_col, ("id", "compound_id", "mol_id", "name", "cid"))
-        g_col = _match_column(headers, group_col, ("group", "sub_arm", "cluster", "source")) if group_col else None
-        if group_col is not None and g_col is None:
-            raise typer.BadParameter(f"Specified --group-col {group_col!r} not found in {headers}.")
-        rows: list[dict[str, Any]] = []
-        for idx, raw_row in enumerate(reader, 1):
-            try:
-                lbl = _parse_binary_label(raw_row.get(l_col))
-            except ValueError as exc:
-                raise typer.BadParameter(str(exc)) from exc
-            rec: dict[str, Any] = {
-                "smiles": str(raw_row.get(s_col) or "").strip(),
-                "label": lbl,
-                "id": str(raw_row.get(i_col) or f"row_{idx}").strip() if i_col else f"row_{idx}",
-            }
-            if g_col and str(raw_row.get(g_col) or "").strip():
-                rec["group"] = str(raw_row.get(g_col)).strip()
-            rows.append(rec)
+    try:
+        raw_rows, headers = read_tabular_records(input_file)
+    except (FileNotFoundError, ValueError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    s_col = _match_column(headers, smiles_col, ("smiles", "canonical_smiles", "isomeric_smiles"))
+    l_col = _match_column(headers, label_col, _LABEL_COL_ALIASES)
+    if s_col is None:
+        raise typer.BadParameter(f"Could not find SMILES column in {headers}; pass --smiles-col.")
+    if l_col is None:
+        raise typer.BadParameter(f"Could not find label column in {headers}; pass --label-col.")
+    i_col = _match_column(headers, id_col, ("id", "_Name", "compound_id", "mol_id", "name", "cid"))
+    g_col = _match_column(headers, group_col, ("group", "sub_arm", "cluster", "source")) if group_col else None
+    if group_col is not None and g_col is None:
+        raise typer.BadParameter(f"Specified --group-col {group_col!r} not found in {headers}.")
+    rows: list[dict[str, Any]] = []
+    for idx, raw_row in enumerate(raw_rows, 1):
+        try:
+            lbl = _parse_binary_label(raw_row.get(l_col))
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from exc
+        rec: dict[str, Any] = {
+            "smiles": str(raw_row.get(s_col) or "").strip(),
+            "label": lbl,
+            "id": str(raw_row.get(i_col) or f"row_{idx}").strip() if i_col else f"row_{idx}",
+        }
+        if g_col and str(raw_row.get(g_col) or "").strip():
+            rec["group"] = str(raw_row.get(g_col)).strip()
+        rows.append(rec)
 
     with _interactive_spinner(
         f"Running swap-plan preflight checks ({intended_uniprot.upper()} vs {control_uniprot.upper()})...",
@@ -755,25 +804,25 @@ def score_swap_cmd(
     as_json: Annotated[bool, typer.Option("--json", help="Emit strict JSON evaluation report to stdout.")] = False,
 ) -> None:
     """Evaluate paired intended-vs-control 3D model predictions (Boltz-2, Chai-1, GNINA, Vina, AF3)."""
-    delim = "\t" if predictions_file.suffix.lower() == ".tsv" else ","
-    with predictions_file.open("r", encoding="utf-8-sig", newline="") as fh:
-        reader = csv.DictReader(fh, delimiter=delim)
-        headers = list(reader.fieldnames or [])
-        if score_intended_col not in headers or score_control_col not in headers:
-            raise typer.BadParameter(
-                f"Predictions file must contain {score_intended_col!r} and {score_control_col!r} (found: {headers})."
-            )
-        preds: list[dict[str, Any]] = []
-        for raw_row in reader:
-            preds.append(
-                {
-                    "id": raw_row.get("id") or raw_row.get("name"),
-                    "inchikey": raw_row.get("inchikey") or raw_row.get("parent_inchikey"),
-                    "smiles": raw_row.get("smiles") or raw_row.get("canonical_smiles"),
-                    "score_intended": raw_row.get(score_intended_col),
-                    "score_control": raw_row.get(score_control_col),
-                }
-            )
+    try:
+        raw_preds, headers = read_tabular_records(predictions_file)
+    except (FileNotFoundError, ValueError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    if score_intended_col not in headers or score_control_col not in headers:
+        raise typer.BadParameter(
+            f"Predictions file must contain {score_intended_col!r} and {score_control_col!r} (found: {headers})."
+        )
+    preds: list[dict[str, Any]] = []
+    for raw_row in raw_preds:
+        preds.append(
+            {
+                "id": raw_row.get("id") or raw_row.get("_Name") or raw_row.get("name"),
+                "inchikey": raw_row.get("inchikey") or raw_row.get("parent_inchikey"),
+                "smiles": raw_row.get("smiles") or raw_row.get("canonical_smiles"),
+                "score_intended": raw_row.get(score_intended_col),
+                "score_control": raw_row.get(score_control_col),
+            }
+        )
 
     try:
         report = evaluate_paired_swap(

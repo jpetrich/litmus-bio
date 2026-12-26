@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from litmus_bio.audit.html_report import render_triage_html_report
 from litmus_bio.audit.interference import profile_assay_interference
 from litmus_bio.audit.provenance import (
     audit_compound_target,
@@ -37,6 +38,7 @@ __all__ = [
     "find_tested_analogs",
     "profile_assay_interference",
     "profile_chemical_reactivity",
+    "render_triage_html_report",
     "resolve_chemical_identity",
     "triage_compound_batch",
 ]
