@@ -217,10 +217,11 @@ def audit_cmd(
     as_json: Annotated[bool, typer.Option("--json", help="Emit strict Pydantic JSON schema to stdout.")] = False,
     no_interference: Annotated[bool, typer.Option("--no-interference", help="Skip NIH counter-screen profiling.")] = False,
     no_analogs: Annotated[bool, typer.Option("--no-analogs", help="Skip tested analog neighborhood search.")] = False,
+    no_bindingdb: Annotated[bool, typer.Option("--no-bindingdb", help="Skip target-centric BindingDB / US Patent SAR lookup.")] = False,
 ) -> None:
     """Audit experimental provenance and contextual interference for (UniProt_ID, compound)."""
     with _interactive_spinner(
-        f"Fetching & caching PubChem/ChEMBL/RCSB provenance for {uniprot.upper()}...",
+        f"Fetching & caching PubChem/ChEMBL/BindingDB/RCSB provenance for {uniprot.upper()}...",
         as_json=as_json,
     ):
         result = audit_compound_target(
@@ -229,6 +230,7 @@ def audit_cmd(
             supplied_name=supplied_name,
             include_interference=not no_interference,
             include_analogs=not no_analogs,
+            include_bindingdb=not no_bindingdb,
         )
     if as_json:
         typer.echo(result.model_dump_json(indent=2))
@@ -338,6 +340,7 @@ def triage_cmd(
     as_json: Annotated[bool, typer.Option("--json", help="Emit strict JSON triage report to stdout.")] = False,
     no_interference: Annotated[bool, typer.Option("--no-interference", help="Skip NIH counter-screen profiling.")] = False,
     no_analogs: Annotated[bool, typer.Option("--no-analogs", help="Skip tested analog neighborhood search.")] = True,
+    no_bindingdb: Annotated[bool, typer.Option("--no-bindingdb", help="Skip target-centric BindingDB / US Patent SAR lookup.")] = False,
 ) -> None:
     """Triage a CSV/TSV/SMI hit list using public services.
 
@@ -357,6 +360,7 @@ def triage_cmd(
             parsed_rows,
             include_interference=not no_interference,
             include_analogs=not no_analogs,
+            include_bindingdb=not no_bindingdb,
             include_full_audit=False,
         )
 

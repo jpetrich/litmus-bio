@@ -179,6 +179,7 @@ def _query_egfr_direct(
             return_value=("EGFR", "EGFR", ["CHEMBL203"], [], 0, [], []),
         ),
         patch.object(p, "fetch_pdb_cocrystals_for_uniprot", return_value=([], 0, [])),
+        patch.object(p, "fetch_bindingdb_ligands_for_uniprot", return_value=([], None)),
         patch.object(p, "find_tested_analogs", return_value=([], aux)),
     ):
         return p.audit_compound_target(
@@ -288,6 +289,7 @@ def triage_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         lambda *a, **k: ("APEX1", "APEX1", ["CHEMBL5619"], [], 0, [], []),
     )
     monkeypatch.setattr(p, "fetch_pdb_cocrystals_for_uniprot", lambda *a, **k: ([], 0, []))
+    monkeypatch.setattr(p, "fetch_bindingdb_ligands_for_uniprot", lambda *a, **k: ([], None))
 
     def response(_client: Any, url: str, **kw: Any) -> HttpResult:
         def ok(payload: Any) -> HttpResult:

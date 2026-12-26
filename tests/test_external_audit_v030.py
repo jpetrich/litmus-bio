@@ -310,6 +310,7 @@ def test_v030_04_aid893_outage_fails_closed_twice_and_recovers(tmp_path: Path) -
             patch.object(prov, "_resolve_target_metadata", return_value=("HSD17B4", "HSD17B4", [], [], 0, [], [])),
             patch.object(prov, "load_pubchem_aid_by_cid", return_value=({40632: [{"sid": "1", "outcome": "Active", "ac50_um": 1.0}]}, None)),
             patch.object(prov, "fetch_pdb_cocrystals_for_uniprot", return_value=([], 0, [])),
+            patch.object(prov, "fetch_bindingdb_ligands_for_uniprot", return_value=([], None)),
         ):
             res = prov.audit_compound_target(
                 "P51659", ident, include_interference=False, include_analogs=False, client=object(), cache=cache  # type: ignore[arg-type]
@@ -325,6 +326,7 @@ def test_v030_04_aid893_outage_fails_closed_twice_and_recovers(tmp_path: Path) -
         patch.object(prov, "_resolve_target_metadata", return_value=("HSD17B4", "HSD17B4", [], [], 0, [], [])),
         patch.object(prov, "load_pubchem_aid_by_cid", return_value=({40632: [{"sid": "1", "outcome": "Active", "ac50_um": 1.0}]}, None)),
         patch.object(prov, "fetch_pdb_cocrystals_for_uniprot", return_value=([], 0, [])),
+        patch.object(prov, "fetch_bindingdb_ligands_for_uniprot", return_value=([], None)),
     ):
         res_gql_err = prov.audit_compound_target(
             "P51659", ident, include_interference=False, include_analogs=False, client=object(), cache=cache  # type: ignore[arg-type]
@@ -353,6 +355,7 @@ def test_v030_04_aid893_outage_fails_closed_twice_and_recovers(tmp_path: Path) -
         patch.object(prov, "_resolve_target_metadata", return_value=("HSD17B4", "HSD17B4", [], [], 0, [], [])),
         patch.object(prov, "load_pubchem_aid_by_cid", return_value=({40632: [{"sid": "1", "outcome": "Active", "ac50_um": 1.0}]}, None)),
         patch.object(prov, "fetch_pdb_cocrystals_for_uniprot", return_value=([], 0, [])),
+        patch.object(prov, "fetch_bindingdb_ligands_for_uniprot", return_value=([], None)),
     ):
         res_rec = prov.audit_compound_target(
             "P51659", ident, include_interference=False, include_analogs=False, client=object(), cache=cache  # type: ignore[arg-type]
@@ -406,6 +409,7 @@ def test_v030_05_nonexistent_chain_1ivo_z_and_pagination_reconciliation(tmp_path
         patch.object(prov, "_resolve_target_metadata", return_value=("Target", "TGT", ["CHEMBL203"], [], 0, [], [])),
         patch.object(prov, "http_get_json_resilient", return_value=trunc_page),
         patch.object(prov, "fetch_pdb_cocrystals_for_uniprot", return_value=([], 0, [])),
+        patch.object(prov, "fetch_bindingdb_ligands_for_uniprot", return_value=([], None)),
     ):
         res_trunc = prov.audit_compound_target(
             "P00533", ident, include_interference=False, include_analogs=False, client=object(), cache=cache  # type: ignore[arg-type]

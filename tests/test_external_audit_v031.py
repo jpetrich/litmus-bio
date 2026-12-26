@@ -403,6 +403,7 @@ def test_v031_06_pagination_dedup_and_schema_validation(tmp_path: Path) -> None:
         patch.object(prov, "_resolve_target_metadata", return_value=("Test", "TEST", ["CHEMBL9999"], [], 0, [], [])),
         patch.object(prov, "http_get_json_resilient", side_effect=[p1, p2_dup]),
         patch.object(prov, "fetch_pdb_cocrystals_for_uniprot", return_value=([], 0, [])),
+        patch.object(prov, "fetch_bindingdb_ligands_for_uniprot", return_value=([], None)),
     ):
         r_dup = prov.audit_compound_target("P00533", ident, include_interference=False, include_analogs=False, client=object(), cache=cache)  # type: ignore[arg-type]
     assert r_dup.verdict == "INCOMPLETE_COVERAGE"
@@ -415,6 +416,7 @@ def test_v031_06_pagination_dedup_and_schema_validation(tmp_path: Path) -> None:
         patch.object(prov, "_resolve_target_metadata", return_value=("Test", "TEST", ["CHEMBL9999"], [], 0, [], [])),
         patch.object(prov, "http_get_json_resilient", side_effect=[ch_bad]),
         patch.object(prov, "fetch_pdb_cocrystals_for_uniprot", return_value=([], 0, [])),
+        patch.object(prov, "fetch_bindingdb_ligands_for_uniprot", return_value=([], None)),
     ):
         r_bad = prov.audit_compound_target("P00533", ident, include_interference=False, include_analogs=False, client=object(), cache=cache)  # type: ignore[arg-type]
     assert r_bad.verdict == "INCOMPLETE_COVERAGE"

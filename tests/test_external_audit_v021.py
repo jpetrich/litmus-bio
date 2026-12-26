@@ -327,6 +327,7 @@ def test_ext06_chembl_activity_full_pagination_463_rows(tmp_path: Path) -> None:
         httpx.Client(transport=httpx.MockTransport(_dispatch)) as client,
         patch.object(prov, "_resolve_target_metadata", return_value=("EGFR", "EGFR", ["CHEMBL203"], [], 0, [], [])),
         patch.object(prov, "fetch_pdb_cocrystals_for_uniprot", return_value=([], 0, [])),
+        patch.object(prov, "fetch_bindingdb_ligands_for_uniprot", return_value=([], None)),
     ):
         res = prov.audit_compound_target(
             "P00533",

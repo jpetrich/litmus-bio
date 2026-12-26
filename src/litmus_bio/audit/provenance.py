@@ -27,6 +27,11 @@ from typing import Any
 
 import httpx
 
+from litmus_bio.audit.bindingdb import (
+    fetch_bindingdb_ligands_for_uniprot,
+    index_bindingdb_rows_by_connectivity,
+    match_bindingdb_records_for_identity,
+)
 from litmus_bio.audit.interference import ALPHASCREEN_MECHANISMS, profile_assay_interference
 from litmus_bio.audit.models import (
     AlphaScreenAdvisoryStatus,
@@ -1609,6 +1614,54 @@ def _deduplicate_chembl_pubchem_mirrors(
                 break
 
 
+def _deduplicate_bindingdb_mirrors(
+    existing_records: list[AssayEvidenceItem],
+    bdb_items: list[AssayEvidenceItem],
+) -> None:
+    """Tag BindingDB records duplicating an existing ChEMBL/PubChem measurement (`is_mirror_duplicate=True`).
+
+    Matches on compatible relationship bucket + compatible modality/outcome + either:
+    - shared non-empty PMID or DOI, OR
+    - numeric potency within ±2% (`abs(a - b) <= 0.02 * max(a, b)`).
+    Genuine BindingDB-only literature and US Patent SAR records remain independent (`is_mirror_duplicate=False`).
+    """
+    existing = [r for r in existing_records if r.source in ("chembl", "pubchem_bioassay") and not r.is_mirror_duplicate]
+    if not existing or not bdb_items:
+        return
+    exact_tiers = {"EXACT_STEREO", "SINGLE_API_SALT_OR_SOLVATE"}
+    for bdb in bdb_items:
+        bdb_is_exact = bdb.relationship in exact_tiers
+        for ex in existing:
+            ex_is_exact = ex.relationship in exact_tiers
+            if bdb_is_exact != ex_is_exact:
+                continue
+            if bdb.outcome.lower() != ex.outcome.lower():
+                continue
+            # Compatible endpoint check: don't collapse a biophysical Kd with an unrelated cellular assay unless same PMID/DOI+potency
+            shared_pmid = bool(bdb.pmid and ex.pmid and bdb.pmid.strip() == ex.pmid.strip())
+            shared_doi = bool(bdb.doi and ex.doi and bdb.doi.strip().lower() == ex.doi.strip().lower())
+            same_potency = (
+                bdb.ac50_um is not None
+                and ex.ac50_um is not None
+                and abs(bdb.ac50_um - ex.ac50_um) <= max(1e-6, 0.02 * max(abs(bdb.ac50_um), abs(ex.ac50_um)))
+            )
+            if shared_pmid or shared_doi:
+                if same_potency or (bdb.ac50_um is None or ex.ac50_um is None):
+                    bdb.is_mirror_duplicate = True
+                    bdb.mirror_of_assay_id = ex.assay_id
+                    break
+            elif same_potency and (
+                bdb.assay_modality == ex.assay_modality
+                or (
+                    bdb.assay_modality in ("direct_biophysical_binding", "direct_biochemical_inhibition")
+                    and ex.assay_modality in ("direct_biophysical_binding", "direct_biochemical_inhibition")
+                )
+            ):
+                bdb.is_mirror_duplicate = True
+                bdb.mirror_of_assay_id = ex.assay_id
+                break
+
+
 def _classify_provenance_verdict(
     records: list[AssayEvidenceItem],
     pdb_hits: list[PdbCoCrystalHit],
@@ -2138,6 +2191,7 @@ def audit_compound_target(
     supplied_name: str | None = None,
     include_interference: bool = True,
     include_analogs: bool = True,
+    include_bindingdb: bool = True,
     client: httpx.Client | None = None,
     cache: LitmusCache | None = None,
     _batch_ctx: dict[str, Any] | None = None,
@@ -2520,6 +2574,8 @@ def audit_compound_target(
                                     outcome=outcome,
                                     standard_relation=str(a.get("standard_relation") or "") or None,
                                     ac50_um=round(ac50_um, 5) if ac50_um is not None else None,
+                                    pmid=str(a.get("pmid") or "").strip() or None,
+                                    doi=str(a.get("doi") or "").strip() or None,
                                     comment=display_comment,
                                     is_mirror_duplicate=is_mirror_dup,
                                     mirror_of_assay_id=f"AID:{mirror_aid}" if mirror_aid is not None else None,
@@ -2564,6 +2620,27 @@ def audit_compound_target(
 
         # Deduplicate PubChem ChEMBL-mirror records at measurement level (e.g. AID 1693191 vs CHEMBL4688201)
         _deduplicate_chembl_pubchem_mirrors(evidence, chembl_sourced_pubchem_aids)
+
+        # 2b. Privacy-preserving target-centric BindingDB + US Patent SAR provenance (100% local matching!)
+        bindingdb_searched = False
+        if include_bindingdb:
+            if _batch_ctx is not None and "bindingdb_bundle" in _batch_ctx:
+                bdb_by_conn, bdb_err = _batch_ctx["bindingdb_bundle"]
+            else:
+                bdb_rows, bdb_err = fetch_bindingdb_ligands_for_uniprot(
+                    uid, client=sess, cache=local_cache
+                )
+                bdb_by_conn = index_bindingdb_rows_by_connectivity(bdb_rows) if bdb_err is None else {}
+            if bdb_err is not None:
+                failed.append(bdb_err)
+            else:
+                bindingdb_searched = True
+                bdb_items = match_bindingdb_records_for_identity(uid, identity, bdb_by_conn)
+                _deduplicate_bindingdb_mirrors(evidence, bdb_items)
+                candidate_records += len(bdb_items)
+                attempted_records += len(bdb_items)
+                succeeded_records += len(bdb_items)
+                evidence.extend(bdb_items)
 
         # 3. Full RCSB PDB co-crystal check with assembly-aware chain-contact verification!
         if _batch_ctx is not None and "pdb_cocrystals" in _batch_ctx:
@@ -2662,6 +2739,8 @@ def audit_compound_target(
             sources_searched.append("pubchem_bioassay")
         if chembl_targets_queried:
             sources_searched.append("chembl")
+        if bindingdb_searched:
+            sources_searched.append("bindingdb")
         if pdb_entries_cnt > 0 or not pdb_fail:
             sources_searched.append("rcsb_pdb")
         if include_interference and interference and interference.coverage.pubchem_aids_checked:
@@ -2774,6 +2853,7 @@ def triage_compound_batch(
     *,
     include_interference: bool = True,
     include_analogs: bool = False,
+    include_bindingdb: bool = True,
     include_full_audit: bool = False,
     client: httpx.Client | None = None,
     cache: LitmusCache | None = None,
@@ -2842,6 +2922,12 @@ def triage_compound_batch(
             "aid_tables": aid_tables,
             "pdb_cocrystals": pdb_bundle,
         }
+        if include_bindingdb:
+            bdb_rows, bdb_err = fetch_bindingdb_ligands_for_uniprot(
+                uid, client=sess, cache=local_cache
+            )
+            bdb_by_conn = index_bindingdb_rows_by_connectivity(bdb_rows) if bdb_err is None else {}
+            batch_ctx["bindingdb_bundle"] = (bdb_by_conn, bdb_err)
 
         items: list[TriageItemResult] = []
         total_n = len(compounds)
@@ -2898,6 +2984,7 @@ def triage_compound_batch(
                     supplied_name=lookup_name,
                     include_interference=include_interference,
                     include_analogs=include_analogs,
+                    include_bindingdb=include_bindingdb,
                     client=sess,
                     cache=local_cache,
                     _batch_ctx=batch_ctx,

@@ -113,7 +113,7 @@ class CoverageManifest(BaseModel):
 
 
 class AssayEvidenceItem(BaseModel):
-    source: Literal["pubchem_bioassay", "chembl"]
+    source: Literal["pubchem_bioassay", "chembl", "bindingdb"]
     assay_id: str
     assay_name: str | None = None
     assay_role: Literal["primary_qhts", "confirmatory", "biophysical_dsf", "literature", "other"] = "other"
@@ -134,6 +134,9 @@ class AssayEvidenceItem(BaseModel):
     curve_class: str | None = None
     detergent: str | None = None
     wavelength_nm: str | None = None
+    pmid: str | None = None
+    doi: str | None = None
+    patent_id: str | None = None
     comment: str | None = None
     is_mirror_duplicate: bool = False
     mirror_of_assay_id: str | None = None

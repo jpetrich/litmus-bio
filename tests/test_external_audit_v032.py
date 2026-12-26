@@ -140,6 +140,7 @@ def test_v032_01_direct_evidence_faults_never_promote_partial_positive(tmp_path:
         patch("time.sleep"),
         patch.object(prov, "_resolve_target_metadata", return_value=("T", "T", ["CHEMBL9999"], [], 0, [], [])),
         patch.object(prov, "fetch_pdb_cocrystals_for_uniprot", return_value=([], 0, [])),
+        patch.object(prov, "fetch_bindingdb_ligands_for_uniprot", return_value=([], None)),
     ):
         res = prov.audit_compound_target(
             "P00533",
@@ -342,6 +343,7 @@ def test_v032_03_crystal_never_overrides_conflict_and_biophysical_kd_is_not_func
         httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(200, json=kd_payload))) as client,
         patch.object(prov, "_resolve_target_metadata", return_value=("EGFR", "EGFR", ["CHEMBL203"], [], 0, [], [])),
         patch.object(prov, "fetch_pdb_cocrystals_for_uniprot", return_value=([], 0, [])),
+        patch.object(prov, "fetch_bindingdb_ligands_for_uniprot", return_value=([], None)),
     ):
         res_kd = prov.audit_compound_target(
             "P00533",

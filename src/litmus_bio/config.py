@@ -79,6 +79,7 @@ UNIPROT_BASE = "https://rest.uniprot.org/uniprotkb"
 RCSB_SEARCH_URL = "https://search.rcsb.org/rcsbsearch/v2/query"
 RCSB_GRAPHQL_URL = "https://data.rcsb.org/graphql"
 RCSB_FILES_URL = "https://files.rcsb.org/download"
+BINDINGDB_BASE = "https://bindingdb.org/rest"
 
 USER_AGENT = "litmus-bio/0.3.2a2 (provenance-and-discrimination-auditor)"
 HTTP_HEADERS = {"User-Agent": USER_AGENT}

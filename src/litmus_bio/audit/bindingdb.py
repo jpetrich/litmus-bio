@@ -1,0 +1,364 @@
+"""Privacy-preserving target-centric BindingDB provenance & US Patent SAR client.
+
+Design guarantees:
+1. Target-centric retrieval ONLY (`GET .../getLigandsByUniprots?uniprot={UNIPROT}&cutoff=10000000&response=application/json`),
+   cached in `LitmusCache` under namespace `bindingdb_uniprot_v1`. Candidate SMILES, InChIKeys, and local
+   sample IDs are NEVER transmitted to bindingdb.org — all structure matching runs 100% locally via RDKit!
+2. Fail-closed wire handling:
+   - Empty HTTP-200 body `""` is BindingDB's valid zero-match response -> `([], None)` (cached).
+   - HTML/XML error pages, malformed JSON, unexpected schema, HTTP 4xx/5xx, or timeouts ->
+     `([], FailedQueryRecord(...))` and NEVER cached!
+3. Strict qualifier & endpoint semantics:
+   - Parses whitespace-padded and censored nM values (`" >10000"`, `"<0.5"`, `" 42.0"`) -> µM.
+   - Censored weak bounds (`> 10 µM` / `>= 50 µM`) are NEVER classified as `Active`.
+   - `Ki` and `Kd` map to `direct_biophysical_binding` (sets `biophysical_binding_confirmed`, NEVER
+     `functional_activity_confirmed`), while preserving mutant constructs from monomer/target names.
+   - Extracts explicit US/WO/EP patent numbers AND BindingDB DataCite patent DOIs (`10.7270/...`).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from typing import Any
+
+import httpx
+
+from litmus_bio.audit.models import AssayEvidenceItem, AssayModality, FailedQueryRecord
+from litmus_bio.cache import LitmusCache
+from litmus_bio.chem.hygiene import classify_mixture_fragments
+from litmus_bio.chem.identity import ChemicalIdentity, classify_relationship
+from litmus_bio.config import BINDINGDB_BASE, USER_AGENT
+
+_AFFINITY_RE = re.compile(r"^\s*(<=|>=|<|>|=)?\s*([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\s*$")
+_PATENT_RE = re.compile(r"\b((?:US|WO|EP)\s*[0-9]{4,12}(?:[/-]?[A-Z][0-9]?)?)\b", flags=re.IGNORECASE)
+_MUTANT_TOKEN_RE = re.compile(r"\b([A-Z]\d{2,4}[A-Z])\b")
+
+BINDINGDB_CACHE_NAMESPACE = "bindingdb_uniprot_v1"
+
+
+def extract_patent_id(*fields: str | None) -> str | None:
+    """Extract US/WO/EP patent identifier or BindingDB patent DataCite DOI (`10.7270/...`)."""
+    for f in fields:
+        if not f:
+            continue
+        s = str(f).strip()
+        m = _PATENT_RE.search(s)
+        if m:
+            return re.sub(r"\s+", "", m.group(1).upper())
+    for f in fields:
+        if not f:
+            continue
+        s = str(f).strip()
+        if s.lower().startswith("10.7270/"):
+            return f"US_PATENT_BDB:{s}"
+    return None
+
+
+def parse_bindingdb_affinity(
+    raw_value: Any,
+    affinity_type: str | None = None,
+) -> tuple[str | None, float | None, str]:
+    """Parse a BindingDB nanomolar affinity string into `(relation, value_um, outcome)`.
+
+    Never promotes censored weak bounds (`> 10 µM`, `>= 50 µM`) or uninformative ceilings (`< 100 µM`)
+    to `Active`.
+    """
+    text = str(raw_value or "").strip()
+    if not text:
+        return None, None, "Unspecified"
+    m = _AFFINITY_RE.match(text)
+    if not m:
+        return None, None, "Unspecified"
+    rel = (m.group(1) or "=").strip()
+    try:
+        nm_val = float(m.group(2))
+    except ValueError:
+        return None, None, "Unspecified"
+    if nm_val < 0:
+        return rel, None, "Unspecified"
+
+    um_val = nm_val / 1000.0
+    if rel in (">", ">="):
+        if um_val >= 10.0:
+            return rel, round(um_val, 6), "Inactive"
+        return rel, round(um_val, 6), "Inconclusive"
+    if rel in ("<", "<="):
+        if um_val <= 10.0:
+            return rel, round(um_val, 6), "Active"
+        return rel, round(um_val, 6), "Inconclusive"
+    # Exact "=" measurement
+    if um_val <= 10.0:
+        return "=", round(um_val, 6), "Active"
+    if um_val > 50.0:
+        return "=", round(um_val, 6), "Inactive"
+    return "=", round(um_val, 6), "Inconclusive"
+
+
+def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
+    """Extract and normalize affinity rows from either BindingDB REST JSON envelope."""
+    if not isinstance(data, dict):
+        return None
+    raw_affs: Any = None
+    for env_key in (
+        "getLindsByUniprotsResponse",
+        "getLigandsByUniprotsResponse",
+        "getLindsByUniprotResponse",
+        "getLigandsByUniprotResponse",
+    ):
+        if env_key in data and isinstance(data[env_key], dict):
+            inner = data[env_key]
+            if "affinities" in inner:
+                raw_affs = inner["affinities"]
+            elif "bdb.affinities" in inner:
+                raw_affs = inner["bdb.affinities"]
+            elif int(inner.get("bdb.hit") or 0) == 0 and "bdb.hit" in inner:
+                raw_affs = []
+            break
+    if raw_affs is None:
+        return None
+    if isinstance(raw_affs, dict):
+        # Single-item XML->JSON edge case where BindingDB emits a dict instead of 1-element list
+        raw_affs = [raw_affs]
+    if not isinstance(raw_affs, list):
+        return None
+
+    normalized: list[dict[str, Any]] = []
+    for row in raw_affs:
+        if not isinstance(row, dict):
+            continue
+        smi = str(row.get("smile") or row.get("smiles") or row.get("bdb.smile") or "").strip()
+        if not smi:
+            continue
+        monomer_id = str(row.get("monomerid") or row.get("bdb.monomerid") or "").strip()
+        aff_type = str(row.get("affinity_type") or row.get("bdb.affinity_type") or "").strip()
+        aff_raw = str(row.get("affinity") or row.get("bdb.affinity") or "").strip()
+        target_name = str(
+            row.get("query") or row.get("target_name") or row.get("bdb.target") or ""
+        ).strip()
+        pmid = str(row.get("pmid") or row.get("bdb.pmid") or "").strip() or None
+        doi = str(row.get("doi") or row.get("bdb.doi") or "").strip() or None
+        patent_raw = str(row.get("patent") or row.get("patent_id") or row.get("bdb.patent") or "").strip() or None
+        patent_id = extract_patent_id(patent_raw, pmid, doi, target_name)
+        normalized.append(
+            {
+                "monomer_id": monomer_id,
+                "smiles": smi,
+                "affinity_type": aff_type,
+                "affinity_raw": aff_raw,
+                "target_name": target_name,
+                "pmid": pmid,
+                "doi": doi,
+                "patent_id": patent_id,
+            }
+        )
+    return normalized
+
+
+def fetch_bindingdb_ligands_for_uniprot(
+    uniprot_id: str,
+    *,
+    cutoff_nm: int = 10_000_000,
+    client: httpx.Client | None = None,
+    cache: LitmusCache | None = None,
+    retries: int = 3,
+    timeout: float = 35.0,
+) -> tuple[list[dict[str, Any]], FailedQueryRecord | None]:
+    """Fetch all BindingDB target-ligand measurements for a UniProt ID (zero candidate data leaves machine)."""
+    uid = uniprot_id.strip().upper()
+    local_cache = cache or LitmusCache()
+    ckey = f"bdb:{uid}:{cutoff_nm}"
+    cached = local_cache.get_json(BINDINGDB_CACHE_NAMESPACE, ckey)
+    if isinstance(cached, dict) and isinstance(cached.get("rows"), list):
+        return list(cached["rows"]), None
+
+    url = f"{BINDINGDB_BASE}/getLigandsByUniprots"
+    params = {"uniprot": uid, "cutoff": str(cutoff_nm), "response": "application/json"}
+    own_client = client is None
+    sess = client or httpx.Client(headers={"User-Agent": USER_AGENT}, follow_redirects=True)
+    last_err: str | None = None
+    try:
+        for attempt in range(retries):
+            try:
+                resp = sess.get(url, params=params, timeout=timeout)
+                if resp.status_code == 200:
+                    body = resp.text
+                    if not body or not body.strip():
+                        # Valid zero-match response from BindingDB
+                        local_cache.set_json(BINDINGDB_CACHE_NAMESPACE, ckey, {"rows": []})
+                        return [], None
+                    stripped = body.lstrip()
+                    if stripped.startswith("<"):
+                        # HTML/XML error page returned with HTTP 200 -> fail closed, never cache
+                        return [], FailedQueryRecord(
+                            source="bindingdb",
+                            endpoint=f"{uid}:cutoff={cutoff_nm}",
+                            error="html_or_xml_error_body_with_http_200",
+                        )
+                    try:
+                        parsed = json.loads(body)
+                    except ValueError as exc:
+                        return [], FailedQueryRecord(
+                            source="bindingdb",
+                            endpoint=f"{uid}:cutoff={cutoff_nm}",
+                            error=f"malformed_json:{exc}",
+                        )
+                    rows = _normalize_bindingdb_payload(parsed)
+                    if rows is None:
+                        return [], FailedQueryRecord(
+                            source="bindingdb",
+                            endpoint=f"{uid}:cutoff={cutoff_nm}",
+                            error="unexpected_bindingdb_schema",
+                        )
+                    local_cache.set_json(BINDINGDB_CACHE_NAMESPACE, ckey, {"rows": rows})
+                    return rows, None
+                if resp.status_code in (429, 500, 502, 503, 504):
+                    last_err = f"HTTP {resp.status_code}"
+                    time.sleep(1.0 * (2**attempt))
+                    continue
+                return [], FailedQueryRecord(
+                    source="bindingdb",
+                    endpoint=f"{uid}:cutoff={cutoff_nm}",
+                    error=f"HTTP {resp.status_code}",
+                )
+            except (httpx.HTTPError, ValueError) as exc:
+                last_err = f"{type(exc).__name__}: {exc}"
+                time.sleep(1.0 * (2**attempt))
+        return [], FailedQueryRecord(
+            source="bindingdb",
+            endpoint=f"{uid}:cutoff={cutoff_nm}",
+            error=last_err or "bindingdb_request_failed",
+        )
+    finally:
+        if own_client:
+            sess.close()
+
+
+def index_bindingdb_rows_by_connectivity(
+    rows: list[dict[str, Any]],
+) -> dict[str, list[dict[str, Any]]]:
+    """Index BindingDB target rows locally by 14-char parent InChIKey connectivity for fast batch lookup."""
+    by_conn: dict[str, list[dict[str, Any]]] = {}
+    smi_conn_cache: dict[str, str | None] = {}
+    for row in rows:
+        smi = str(row.get("smiles") or "").strip()
+        if not smi:
+            continue
+        if smi not in smi_conn_cache:
+            try:
+                part = classify_mixture_fragments(smi)
+                if part.kind == "MULTI_API_MIXTURE":
+                    smi_conn_cache[smi] = None
+                else:
+                    smi_conn_cache[smi] = part.parent_inchikey[:14]
+            except ValueError:
+                smi_conn_cache[smi] = None
+        conn = smi_conn_cache[smi]
+        if conn:
+            by_conn.setdefault(conn, []).append(row)
+    return by_conn
+
+
+def _classify_bindingdb_modality_and_mechanism(
+    affinity_type: str,
+    target_name: str,
+) -> tuple[AssayModality, str]:
+    atype = affinity_type.strip().upper()
+    low_t = target_name.lower()
+    mut_m = _MUTANT_TOKEN_RE.search(target_name)
+    if mut_m and mut_m.group(1) not in {"H2O2", "IC50", "EC50", "AC50"}:
+        mech = f"mutant:{mut_m.group(1)}"
+    elif "mutant" in low_t:
+        mech = "mutant"
+    elif atype == "EC50":
+        mech = "agonist"
+    elif atype in ("KI", "KD"):
+        mech = "biophysical_binding"
+    else:
+        mech = "inhibition"
+
+    if atype in ("KI", "KD"):
+        return "direct_biophysical_binding", mech
+    if atype == "EC50":
+        return "functional_agonist_antagonist", mech
+    return "direct_biochemical_inhibition", mech
+
+
+def match_bindingdb_records_for_identity(
+    uniprot_id: str,
+    identity: ChemicalIdentity,
+    rows_by_conn: dict[str, list[dict[str, Any]]],
+) -> list[AssayEvidenceItem]:
+    """Match a resolved candidate locally against indexed BindingDB target records (zero network calls)."""
+    cand_rows = rows_by_conn.get(identity.inchikey_connectivity, [])
+    if not cand_rows:
+        return []
+
+    out: list[AssayEvidenceItem] = []
+    seen: set[tuple[str, str, str, str, str]] = set()
+    for row in cand_rows:
+        row_smi = str(row.get("smiles") or "").strip()
+        try:
+            rel, tan, _ = classify_relationship(
+                identity.parent_canonical_smiles, identity.parent_inchikey, row_smi
+            )
+        except ValueError:
+            continue
+        if rel not in ("EXACT_STEREO", "SINGLE_API_SALT_OR_SOLVATE", "STEREOISOMER_OR_RACEMATE"):
+            continue
+
+        atype = str(row.get("affinity_type") or "").strip()
+        aff_raw = str(row.get("affinity_raw") or "").strip()
+        std_rel, um_val, outcome = parse_bindingdb_affinity(aff_raw, atype)
+        target_name = str(row.get("target_name") or "").strip()
+        modality, mech = _classify_bindingdb_modality_and_mechanism(atype, target_name)
+        monomer_id = str(row.get("monomer_id") or "").strip()
+        pmid = row.get("pmid") or None
+        doi = row.get("doi") or None
+        patent_id = row.get("patent_id") or extract_patent_id(pmid, doi, target_name)
+
+        dedup_key = (monomer_id, atype.upper(), aff_raw, str(pmid or ""), str(doi or patent_id or ""))
+        if dedup_key in seen:
+            continue
+        seen.add(dedup_key)
+
+        ref_tag = patent_id or (f"PMID:{pmid}" if pmid else (f"DOI:{doi}" if doi else f"BDBM{monomer_id}"))
+        assay_id = f"BDB:{ref_tag}"
+        comment_bits = [f"{atype}{std_rel or '='}{aff_raw} nM"]
+        if patent_id:
+            comment_bits.append(f"Patent={patent_id}")
+        if pmid:
+            comment_bits.append(f"PMID={pmid}")
+        if doi:
+            comment_bits.append(f"DOI={doi}")
+
+        url = (
+            f"https://www.bindingdb.org/rwd/bind/chemsearch/marvin/MolStructure.jsp?monomerid={monomer_id}"
+            if monomer_id
+            else f"https://www.bindingdb.org/rwd/bind/ByUniprot.jsp?uniprot={uniprot_id.upper()}"
+        )
+        out.append(
+            AssayEvidenceItem(
+                source="bindingdb",
+                assay_id=assay_id,
+                assay_name=(f"BindingDB {target_name}" if target_name else f"BindingDB {uniprot_id.upper()}")[:160],
+                assay_role="literature",
+                assay_modality=modality,
+                readout_technology="LABEL_FREE_BIOPHYSICAL" if atype.upper() in ("KI", "KD") else "UNSPECIFIED",
+                mechanism_class=mech,
+                eligible_for_target_activity=True,
+                substance_or_activity_id=f"BDBM{monomer_id}" if monomer_id else None,
+                relationship=rel,
+                tanimoto=tan,
+                outcome=outcome,
+                standard_relation=std_rel,
+                ac50_um=um_val,
+                pmid=pmid,
+                doi=doi,
+                patent_id=patent_id,
+                comment="; ".join(comment_bits),
+                url=url,
+            )
+        )
+    return out
