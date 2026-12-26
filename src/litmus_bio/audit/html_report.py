@@ -116,6 +116,9 @@ def render_triage_html_report(
 ) -> str:
     """Render a standalone zero-CDN interactive HTML hit-review report for a `BatchTriageResult`."""
     score_cols = _detect_numeric_score_columns(report.items)
+    has_cns_mpo = any(it.cns_mpo is not None for it in report.items)
+    if has_cns_mpo and "litmus_cns_mpo" not in score_cols:
+        score_cols = [*score_cols, "litmus_cns_mpo"]
     rollup = report.rollup
     def esc(s: Any) -> str:
         return html.escape(str(s or ""), quote=True)
@@ -134,6 +137,9 @@ def render_triage_html_report(
         numeric_scores: dict[str, float | None] = {}
         score_badges: list[str] = []
         for col in score_cols:
+            if col == "litmus_cns_mpo":
+                numeric_scores[col] = item.cns_mpo
+                continue
             raw_v = item.extra_fields.get(col)
             try:
                 fv = float(raw_v) if raw_v not in (None, "") else None
@@ -144,6 +150,16 @@ def render_triage_html_report(
             numeric_scores[col] = fv
             if fv is not None:
                 score_badges.append(f'<span class="badge score-badge">{esc(col)}: {fv:.4g}</span>')
+
+        cns_mpo_badge = ""
+        if item.cns_mpo is not None:
+            mpo_cls = {
+                "FAVORABLE": "badge-ok",
+                "MODERATE": "badge-amber",
+                "LIABILITY": "badge-coral",
+            }.get(str(item.bbb_tier or ""), "badge-muted")
+            tier_txt = f" ({esc(item.bbb_tier)})" if item.bbb_tier else ""
+            cns_mpo_badge = f'<span class="badge {mpo_cls}">CNS MPO: {item.cns_mpo:.2f}{tier_txt}</span>'
 
         warhead_html = (
             f'<div class="warheads">Alerts: {esc(", ".join(item.warheads))}</div>'
@@ -207,6 +223,7 @@ def render_triage_html_report(
                   <span class="badge {'badge-coral' if interf_flag else 'badge-muted'}">Interf: {item.direct_counter_screen_hits}</span>
                   <span class="badge {'badge-amber' if alpha_flag else 'badge-muted'}">AlphaScreen: {esc(item.alphascreen_risk)}</span>
                   <span class="badge {'badge-ok' if item.coverage_complete else 'badge-danger'}">Complete: {'yes' if item.coverage_complete else 'NO'}</span>
+                  {cns_mpo_badge}
                   {''.join(score_badges)}
                 </div>
                 {warhead_html}

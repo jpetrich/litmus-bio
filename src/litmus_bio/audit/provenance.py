@@ -23,7 +23,7 @@ import re
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 
@@ -776,6 +776,112 @@ def _resolve_deposited_accession_to_uniprot(
     return uniprots, gene_label, None
 
 
+_GREEK_CHAR_TO_WORD: dict[str, str] = {
+    "α": "alpha",
+    "Α": "alpha",
+    "β": "beta",
+    "Β": "beta",
+    "γ": "gamma",
+    "Γ": "gamma",
+    "δ": "delta",
+    "Δ": "delta",
+    "ε": "epsilon",
+    "Ε": "epsilon",
+}
+_GREEK_WORD_TO_LETTER: dict[str, str] = {
+    "ALPHA": "A",
+    "BETA": "B",
+    "GAMMA": "G",
+    "DELTA": "D",
+    "EPSILON": "E",
+}
+_GREEK_STEM_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "OF", "IN", "ON", "TO", "BY", "OR", "AS", "AT", "IS", "AN",
+        "FOR", "THE", "AND", "WITH", "FROM", "HUMAN", "MOUSE", "RAT",
+        "ASSAY", "HTS", "QHTS", "ANTI", "NON", "SUB", "PRO", "PRE",
+    }
+)
+_DIGIT_GREEK_RE = re.compile(
+    r"\b([A-Za-z]{2,})[\s\-]?([0-9]+)\s*[-]?\s*(alpha|beta|gamma|delta|epsilon)\b(?!-[A-Za-z])",
+    re.IGNORECASE,
+)
+_UPPER_GREEK_RE = re.compile(
+    r"\b([A-Z]{2,5})\s*[-]?\s*(?i:(alpha|beta|gamma|delta|epsilon))\b(?!-[A-Za-z])"
+)
+_HYPHEN_ALNUM_GENE_RE = re.compile(r"\b([A-Z]{2,})-([0-9]+[A-Z0-9]*)\b")
+_GENE_ALIAS_GROUPS: tuple[frozenset[str], ...] = (
+    frozenset({"ESR1", "ERA"}),
+    frozenset({"ESR2", "ERB"}),
+    frozenset({"IKBKB", "IKKB", "IKK2"}),
+    frozenset({"CHUK", "IKKA", "IKK1"}),
+    frozenset({"MAPK14", "P38A"}),
+    frozenset({"MAPK11", "P38B"}),
+    frozenset({"PRKCA", "PKCA"}),
+    frozenset({"PRKCB", "PKCB"}),
+    frozenset({"PRKCD", "PKCD"}),
+    frozenset({"PRKCE", "PKCE"}),
+    frozenset({"PIK3CA", "PI3KA"}),
+    frozenset({"PIK3CB", "PI3KB"}),
+    frozenset({"PIK3CG", "PI3KG"}),
+    frozenset({"PIK3CD", "PI3KD"}),
+    frozenset({"NR1H3", "LXRA"}),
+    frozenset({"NR1H2", "LXRB"}),
+)
+_IGNORE_GENE_TOKENS: frozenset[str] = frozenset(
+    {"NAD", "NADH", "NADP", "ATP", "ADP", "DNA", "RNA", "H2O2", "IC50", "EC50", "CHAIN", "HTS", "QHTS"}
+)
+
+
+def _normalize_gene_text_and_greek_tokens(text: str) -> tuple[str, set[str], set[str]]:
+    """Normalize Unicode/spelled Greek gene suffixes (`GSK-3 beta` / `GSK3β` -> `GSK3B`) and extract tokens."""
+    expanded = "".join(_GREEK_CHAR_TO_WORD.get(ch, ch) for ch in text)
+    greek_derived: set[str] = set()
+
+    def _sub_digit_greek(m: re.Match[str]) -> str:
+        stem, num, greek = m.group(1).upper(), m.group(2), m.group(3).upper()
+        if stem in _GREEK_STEM_STOPWORDS:
+            return m.group(0)
+        tok = f"{stem}{num}{_GREEK_WORD_TO_LETTER[greek]}"
+        greek_derived.add(tok)
+        return tok
+
+    def _sub_upper_greek(m: re.Match[str]) -> str:
+        stem, greek = m.group(1), m.group(2).upper()
+        if stem in _GREEK_STEM_STOPWORDS:
+            return m.group(0)
+        tok = f"{stem}{_GREEK_WORD_TO_LETTER[greek]}"
+        greek_derived.add(tok)
+        return tok
+
+    norm = _DIGIT_GREEK_RE.sub(_sub_digit_greek, expanded)
+    norm = _UPPER_GREEK_RE.sub(_sub_upper_greek, norm)
+    norm = _HYPHEN_ALNUM_GENE_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}", norm)
+
+    tokens = set(re.findall(r"\b[A-Z]{2,}[0-9]+[A-Z0-9]*\b", norm.upper())) | greek_derived
+    return norm, tokens - _IGNORE_GENE_TOKENS, greek_derived - _IGNORE_GENE_TOKENS
+
+
+def _expand_known_gene_aliases(raw_genes: set[str]) -> set[str]:
+    """Normalize gene symbols (including Greek/hyphen forms) and add canonical Greek<->HGNC aliases."""
+    out: set[str] = set()
+    for g in raw_genes:
+        if not g:
+            continue
+        gu = g.strip().upper()
+        out.add(gu)
+        _, toks, _ = _normalize_gene_text_and_greek_tokens(g)
+        out.update(toks)
+        compact = re.sub(r"[\s\-]+", "", gu)
+        if compact:
+            out.add(compact)
+    expanded = set(out)
+    for grp in _GENE_ALIAS_GROUPS:
+        if expanded & grp:
+            expanded.update(grp)
+    return expanded
+
+
 def detect_target_annotation_conflicts(
     aid: int,
     *,
@@ -868,17 +974,26 @@ def detect_target_annotation_conflicts(
                     )
                 )
 
-    # Check 2: Title explicitly names a different paralog (e.g., ALDH1A2 in title when ALDH1A1 requested)
-    known_req_genes = set(req_xrefs.get("gene_names", [])) if req_xrefs else set()
+    # Check 2: Title explicitly names a different paralog (e.g., ALDH1A2 in title when ALDH1A1 requested),
+    # normalizing Greek-letter suffixes (GSK3beta / GSK-3 beta / GSK3β -> GSK3B, ER-beta -> ERB/ESR2,
+    # RXR-alpha -> RXRA, IKK-beta -> IKKB/IKBKB) while preserving true paralog mismatches (GSK3A vs GSK3B).
+    raw_req_genes = set(req_xrefs.get("gene_names", [])) if req_xrefs else set()
     if expected_gene:
-        known_req_genes.add(expected_gene.upper())
-    ignore_tokens = {"NAD", "NADH", "NADP", "ATP", "ADP", "DNA", "RNA", "H2O2", "IC50", "EC50", "CHAIN", "HTS", "QHTS"}
+        raw_req_genes.add(expected_gene.upper())
+    known_req_genes = _expand_known_gene_aliases(raw_req_genes)
     if not conflicts and known_req_genes:
-        title_genes = set(re.findall(r"\b[A-Z]{2,}[0-9]+[A-Z0-9]*\b", title.upper())) - ignore_tokens
-        # If title contains a closely related numbered paralog (same 4-char prefix, different token) and NOT our gene!
+        _, title_genes, title_greek_tokens = _normalize_gene_text_and_greek_tokens(title)
+        # If title contains a closely related numbered or Greek-isoform paralog and NOT our gene!
         req_prefixes = {g[:4] for g in known_req_genes if len(g) >= 4}
+        greek_stems = {g[:-1] for g in known_req_genes if len(g) >= 3 and g[-1] in "ABGDE"}
         paralog_in_title = [
-            tg for tg in title_genes if tg not in known_req_genes and any(tg.startswith(p) for p in req_prefixes)
+            tg
+            for tg in title_genes
+            if tg not in known_req_genes
+            and (
+                any(tg.startswith(p) for p in req_prefixes)
+                or (tg in title_greek_tokens and len(tg) >= 3 and tg[-1] in "ABGDE" and tg[:-1] in greek_stems)
+            )
         ]
         if paralog_in_title and not (known_req_genes & title_genes):
             conflicts.append(
@@ -889,13 +1004,13 @@ def detect_target_annotation_conflicts(
                     severity="HIGH",
                     message=(
                         f"PubChem AID {aid} title ('{title}') targets paralog {sorted(paralog_in_title)} "
-                        f"rather than requested {uid} ({sorted(known_req_genes)[:2]})."
+                        f"rather than requested {uid} ({sorted(raw_req_genes or known_req_genes)[:2]})."
                     ),
                 )
             )
         elif not any_dep_matches_req and targets:
             dep_name0 = str((targets[0] or {}).get("name") or "")
-            dep_genes = set(re.findall(r"\b[A-Z]{2,}[0-9]+[A-Z0-9]*\b", dep_name0.upper())) - ignore_tokens
+            _, dep_genes, _ = _normalize_gene_text_and_greek_tokens(dep_name0)
             if (known_req_genes & title_genes) and dep_genes and not (known_req_genes & dep_genes):
                 conflicts.append(
                     TargetAnnotationConflict(
@@ -2862,6 +2977,7 @@ def triage_compound_batch(
     include_interference: bool = True,
     include_analogs: bool = False,
     include_bindingdb: bool = True,
+    include_cns_mpo: bool = False,
     include_full_audit: bool = False,
     client: httpx.Client | None = None,
     cache: LitmusCache | None = None,
@@ -2899,6 +3015,10 @@ def triage_compound_batch(
         "covalent_warhead_flagged": 0,
         "indiscriminate_reactive_flagged": 0,
     }
+    if include_cns_mpo:
+        rollup["cns_mpo_favorable"] = 0
+        rollup["cns_mpo_moderate"] = 0
+        rollup["cns_mpo_liability"] = 0
 
     try:
         # Prefetch target-level metadata, AID conflict checks, AID concise tables, and PDB inventory ONCE!
@@ -3065,6 +3185,21 @@ def triage_compound_batch(
             if react_prof is not None and react_prof.indiscriminate_reactivity_warning:
                 rollup["indiscriminate_reactive_flagged"] += 1
 
+            cns_mpo_val: float | None = None
+            bbb_tier_val: Literal["FAVORABLE", "MODERATE", "LIABILITY"] | None = None
+            if include_cns_mpo:
+                from litmus_bio.chem.descriptors import compute_cns_mpo
+
+                mpo_smi = res.identity.parent_canonical_smiles or res.identity.raw_smiles
+                if mpo_smi:
+                    try:
+                        mpo = compute_cns_mpo(mpo_smi)
+                        cns_mpo_val = mpo.cns_mpo
+                        bbb_tier_val = mpo.bbb_tier
+                        rollup[f"cns_mpo_{mpo.bbb_tier.lower()}"] += 1
+                    except ValueError:
+                        pass
+
             items.append(
                 TriageItemResult(
                     row_index=idx,
@@ -3088,6 +3223,8 @@ def triage_compound_batch(
                     alphascreen_risk=as_risk,
                     reactivity_tier=react_tier,
                     warheads=warhead_list,
+                    cns_mpo=cns_mpo_val,
+                    bbb_tier=bbb_tier_val,
                     coverage_complete=res.coverage.complete,
                     direct_evidence_complete=res.coverage.direct_evidence_complete,
                     verdict_rationale=res.verdict_rationale,

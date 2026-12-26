@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from litmus_bio.chem.descriptors import CnsMpoResult, compute_cns_mpo
 from litmus_bio.chem.hygiene import (
     FragmentClassification,
     HygieneReport,
@@ -21,6 +22,7 @@ from litmus_bio.chem.identity import (
 
 __all__ = [
     "ChemicalIdentity",
+    "CnsMpoResult",
     "FragmentClassification",
     "HygieneReport",
     "RelatedSubstance",
@@ -28,6 +30,7 @@ __all__ = [
     "SynonymMismatchWarning",
     "classify_mixture_fragments",
     "classify_relationship",
+    "compute_cns_mpo",
     "compute_morgan_tanimoto",
     "evaluate_chemical_hygiene",
     "resolve_chemical_identity",

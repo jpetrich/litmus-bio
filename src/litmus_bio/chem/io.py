@@ -31,7 +31,11 @@ def _mol_to_isomeric_smiles_3d_aware(mol: Chem.Mol) -> str:
         if conf.Is3D():
             Chem.AssignStereochemistryFrom3D(work)
     no_h = Chem.RemoveHs(work)
-    if no_h.GetStereoGroups():
+    has_enhanced_stereo = any(
+        g.GetGroupType() in (Chem.StereoGroupType.STEREO_AND, Chem.StereoGroupType.STEREO_OR)
+        for g in no_h.GetStereoGroups()
+    )
+    if has_enhanced_stereo:
         no_h.RemoveAllConformers()
         params = Chem.SmilesWriteParams()
         params.canonical = True

@@ -37,7 +37,7 @@ uv sync --dev
 Point `litmus triage` at a list of top hits or 3D docked poses from Boltz-2, GNINA, Glide, or Vina before ordering compounds. Target-level PubChem, BindingDB, and PDB inventories are prefetched once and cached locally (`~/.cache/litmus-bio`).
 
 ```bash
-litmus triage --uniprot P15428 --input top50_poses.sdf --output audited_hits.csv --html triage_report.html
+litmus triage --uniprot P15428 --input top50_poses.sdf --output audited_hits.csv --html triage_report.html --cns-mpo
 ```
 
 > **Data privacy for proprietary hit lists:** Audits and batch triage query public web services—PubChem can receive a full parent `InChIKey` and ChEMBL can receive its connectivity prefix (even for SMILES/SDF input), alongside target accessions. **BindingDB is queried strictly by UniProt target ID and matched 100% locally via RDKit** (zero candidate SMILES or labels ever sent). File labels, sample IDs, and SDF `_Name` tags (such as `PROJ-0042`) stay strictly local by default: pass `--name-col COLUMN` (`--name-col name` for `.smi` titles) only when cross-checking public chemical names, and in Python batch dicts use `id` for local labels (`name` / `supplied_name` opt into external synonym checks).
@@ -76,6 +76,7 @@ litmus score-swap --manifest swap_manifest.json --predictions vina_scores.csv --
 from litmus_bio import (
     audit_compound_target,
     triage_compound_batch,
+    compute_cns_mpo,
     profile_assay_interference,
     profile_chemical_reactivity,
     check_benchmark_shortcuts,
@@ -138,14 +139,14 @@ Three practical takeaways stand out (full data, study-clustered close-analog Dif
 ## Documentation & Artifacts
 
 * [`docs/discrimination_benchmark.md`](docs/discrimination_benchmark.md) — Full 3-regime benchmark ledger, protein-blind shortcut audits, paired protein-swap matrices, and 95% confidence intervals.
-* [`docs/litmus_gold_validation.md`](docs/litmus_gold_validation.md) — Contract regression suite (`282` offline tests across Python 3.11–3.13 + `18` unmocked `@pytest.mark.live` API canaries).
+* [`docs/litmus_gold_validation.md`](docs/litmus_gold_validation.md) — Contract regression suite (`297` offline tests across Python 3.11–3.13 + `18` unmocked `@pytest.mark.live` API canaries).
 * [`docs/case_study_15pgdh.md`](docs/case_study_15pgdh.md) & [`docs/cro_rfq_pirfenidone_15pgdh.md`](docs/cro_rfq_pirfenidone_15pgdh.md) — End-to-end provenance re-audit of `15-PGDH` candidates and 1-page orthogonal LC-MS/MS wet-lab protocol.
 * [`viewer/litmus_explorer.html`](viewer/litmus_explorer.html) — Standalone `3Dmol.js` WebGL pose explorer.
 * [`THIRD_PARTY_DATA.md`](THIRD_PARTY_DATA.md) — Upstream attribution and licensing terms for PubChem, ChEMBL (CC BY-SA 3.0), BindingDB (CC BY 4.0 for BindingDB-curated rows), UniProt, and RCSB PDB records.
 
 ## Scope & Roadmap
 
-* **Current (`v0.4.0a2`):** PubChem BioAssay (Active, Inactive, Inconclusive), ChEMBL human `SINGLE PROTEIN` targets, target-centric **BindingDB & US Patent SAR**, residue-level RCSB PDB contacts, **27 live-verified NIH/NCGC/Broad/Scripps counter-screens** (optical, detergent-shift aggregation, luciferase, redox, plus **AlphaScreen TruHits, biotin-mimetic & `b-His6` tag-capture** with readout-aware advisories), contextual **covalent warhead & electrophile reactivity profiling**, `.csv`/`.tsv`/`.smi`/`.sdf`/`.sdf.gz`/`.parquet` batch triage with V3000 enhanced-stereo preservation and zero-CDN 2D SVG HTML reports (`--html`), model-agnostic `swap-plan`/`score-swap` CLI, and 6-tool `litmus-mcp`.
+* **Current (`v0.4.0a2`):** PubChem BioAssay (Active, Inactive, Inconclusive) with Greek-letter gene alias normalization (`GSK3beta`/`GSK-3β` → `GSK3B`), ChEMBL human `SINGLE PROTEIN` targets, target-centric **BindingDB & US Patent SAR**, residue-level RCSB PDB contacts, **27 live-verified NIH/NCGC/Broad/Scripps counter-screens** (optical, detergent-shift aggregation, luciferase, redox, plus **AlphaScreen TruHits, biotin-mimetic & `b-His6` tag-capture** with readout-aware advisories), contextual **covalent warhead & electrophile reactivity profiling**, **Pfizer Wager `CNS MPO` (`compute_cns_mpo` / `--cns-mpo`)**, `.csv`/`.tsv`/`.smi`/`.sdf`/`.sdf.gz`/`.parquet` batch triage with V3000 enhanced-stereo preservation and zero-CDN 2D SVG HTML reports (`--html`), model-agnostic `swap-plan`/`score-swap` CLI, and 6-tool `litmus-mcp`.
 * **Planned (`v0.5`):** SureChEMBL full patent-corpus resolution, multi-conformer covalent docking geometry checks, and automated multi-target swap report dashboards.
 
 ## Contributing & License

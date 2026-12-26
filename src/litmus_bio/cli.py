@@ -392,6 +392,7 @@ def triage_cmd(
     no_interference: Annotated[bool, typer.Option("--no-interference", help="Skip NIH counter-screen profiling.")] = False,
     no_analogs: Annotated[bool, typer.Option("--no-analogs", help="Skip tested analog neighborhood search.")] = True,
     no_bindingdb: Annotated[bool, typer.Option("--no-bindingdb", help="Skip target-centric BindingDB / US Patent SAR lookup.")] = False,
+    cns_mpo: Annotated[bool, typer.Option("--cns-mpo", help="Compute Pfizer Wager CNS MPO (0-6) and append litmus_cns_mpo / litmus_bbb_tier columns.")] = False,
 ) -> None:
     """Triage a CSV/TSV/SMI hit list using public services.
 
@@ -412,6 +413,7 @@ def triage_cmd(
             include_interference=not no_interference,
             include_analogs=not no_analogs,
             include_bindingdb=not no_bindingdb,
+            include_cns_mpo=cns_mpo,
             include_full_audit=False,
         )
 
@@ -433,6 +435,7 @@ def triage_cmd(
             "litmus_alphascreen_risk",
             "litmus_reactivity_tier",
             "litmus_warheads",
+            *(["litmus_cns_mpo", "litmus_bbb_tier"] if cns_mpo else []),
             "litmus_coverage_complete",
             "litmus_rationale",
         ]
@@ -442,27 +445,29 @@ def triage_cmd(
             writer.writeheader()
             for item in report.items:
                 out_row = {h: item.extra_fields.get(h, "") for h in orig_headers}
-                out_row.update(
-                    {
-                        "litmus_verdict": item.verdict,
-                        "litmus_hygiene_passed": item.hygiene_passed,
-                        "litmus_inchikey": item.parent_inchikey or "",
-                        "litmus_display_name": item.display_name or "",
-                        "litmus_synonym_warnings": " | ".join(w.message for w in item.synonym_warnings),
-                        "litmus_functional_confirmed": item.functional_activity_confirmed,
-                        "litmus_biophysical_confirmed": item.biophysical_binding_confirmed,
-                        "litmus_structural_contact": item.structural_direct_contact_confirmed,
-                        "litmus_active_records": item.active_records,
-                        "litmus_inactive_records": item.inactive_records,
-                        "litmus_inconclusive_records": item.inconclusive_records,
-                        "litmus_direct_interference_hits": item.direct_counter_screen_hits,
-                        "litmus_alphascreen_risk": item.alphascreen_risk,
-                        "litmus_reactivity_tier": item.reactivity_tier,
-                        "litmus_warheads": "; ".join(item.warheads),
-                        "litmus_coverage_complete": item.coverage_complete,
-                        "litmus_rationale": item.verdict_rationale,
-                    }
-                )
+                row_updates: dict[str, object] = {
+                    "litmus_verdict": item.verdict,
+                    "litmus_hygiene_passed": item.hygiene_passed,
+                    "litmus_inchikey": item.parent_inchikey or "",
+                    "litmus_display_name": item.display_name or "",
+                    "litmus_synonym_warnings": " | ".join(w.message for w in item.synonym_warnings),
+                    "litmus_functional_confirmed": item.functional_activity_confirmed,
+                    "litmus_biophysical_confirmed": item.biophysical_binding_confirmed,
+                    "litmus_structural_contact": item.structural_direct_contact_confirmed,
+                    "litmus_active_records": item.active_records,
+                    "litmus_inactive_records": item.inactive_records,
+                    "litmus_inconclusive_records": item.inconclusive_records,
+                    "litmus_direct_interference_hits": item.direct_counter_screen_hits,
+                    "litmus_alphascreen_risk": item.alphascreen_risk,
+                    "litmus_reactivity_tier": item.reactivity_tier,
+                    "litmus_warheads": "; ".join(item.warheads),
+                    "litmus_coverage_complete": item.coverage_complete,
+                    "litmus_rationale": item.verdict_rationale,
+                }
+                if cns_mpo:
+                    row_updates["litmus_cns_mpo"] = "" if item.cns_mpo is None else f"{item.cns_mpo:.3f}"
+                    row_updates["litmus_bbb_tier"] = item.bbb_tier or ""
+                out_row.update(row_updates)
                 writer.writerow(out_row)
 
     if html_file is not None:
@@ -499,11 +504,13 @@ def triage_cmd(
     tbl.add_column("Act/Inact/Inc", justify="right")
     tbl.add_column("Interf", justify="right")
     tbl.add_column("AlphaScreen")
+    if cns_mpo:
+        tbl.add_column("CNS MPO", justify="right")
     tbl.add_column("Complete")
     for item in report.items[:50]:
         for warning in item.synonym_warnings:
             console.print(f"Row {item.row_index + 1} {warning.code}: {warning.message}", markup=False)
-        tbl.add_row(
+        row_cells = [
             str(item.row_index + 1),
             (item.display_name or item.supplied_name or item.input_query)[:32],
             "N/A" if item.hygiene_passed is None else ("PASS" if item.hygiene_passed else "FAIL"),
@@ -511,8 +518,13 @@ def triage_cmd(
             f"{item.active_records}/{item.inactive_records}/{item.inconclusive_records}",
             str(item.direct_counter_screen_hits),
             item.alphascreen_risk,
-            "yes" if item.coverage_complete else "no",
-        )
+        ]
+        if cns_mpo:
+            row_cells.append(
+                f"{item.cns_mpo:.2f} ({item.bbb_tier})" if item.cns_mpo is not None and item.bbb_tier else "-"
+            )
+        row_cells.append("yes" if item.coverage_complete else "no")
+        tbl.add_row(*row_cells)
     console.print(tbl)
 
 

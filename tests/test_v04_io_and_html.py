@@ -115,6 +115,17 @@ def test_v3000_sdf_preserves_enhanced_stereo_and_or_groups(tmp_path: Path) -> No
             rel_sdf_vs_r, _, _ = classify_relationship(part.parent_canonical_smiles or smi_out, part.parent_inchikey or "", pure_r)
             assert rel_sdf_vs_r == "STEREOISOMER_OR_RACEMATE", (title, smi_out, rel_sdf_vs_r)
 
+    # Pure STEREO_ABSOLUTE V3000 record should stay clean canonical SMILES (no CXSMILES suffix)
+    abs_mol = Chem.MolFromSmiles("C[C@H](O)c1ccccc1 |a:1|")
+    assert abs_mol is not None
+    abs_mol.SetProp("_Name", "ABS_ONLY")
+    abs_sdf = tmp_path / "v3000_abs.sdf"
+    abs_sdf.write_text(Chem.MolToV3KMolBlock(abs_mol) + "\n$$$$\n", encoding="utf-8")
+    abs_rows, _ = read_sdf_records(abs_sdf)
+    assert "|" not in abs_rows[0]["smiles"]
+    rel_abs, _, _ = classify_relationship(pure_r, pure_r_ik, abs_rows[0]["smiles"])
+    assert rel_abs == "EXACT_STEREO"
+
 
 def test_html_report_zero_cdn_svg_highlights_and_xss_escaping(tmp_path: Path) -> None:
     xss_payload = '<script>alert("xss")</script><img src=x onerror=alert(1)>'

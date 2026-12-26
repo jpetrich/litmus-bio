@@ -273,6 +273,8 @@ class TriageItemResult(BaseModel):
     alphascreen_risk: AlphaScreenAdvisoryStatus = "NONE"
     reactivity_tier: ReactivityTier = "NON_COVALENT_CLEAN"
     warheads: list[str] = Field(default_factory=list)
+    cns_mpo: float | None = None
+    bbb_tier: Literal["FAVORABLE", "MODERATE", "LIABILITY"] | None = None
     coverage_complete: bool = False
     direct_evidence_complete: bool = False
     verdict_rationale: str = ""

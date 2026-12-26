@@ -1,17 +1,19 @@
-"""Standalone RDKit pH 7.4 charge estimator and MMFF94s/UFF 3D ligand pose strain calculator."""
+"""Standalone RDKit pH 7.4 charge estimator, Pfizer Wager CNS MPO, and MMFF94s/UFF 3D ligand pose strain calculator."""
 
 from __future__ import annotations
 
+import math
 from typing import Literal
 
 from pydantic import BaseModel
 from rdkit import Chem, RDLogger
-from rdkit.Chem import AllChem, rdMolAlign
+from rdkit.Chem import AllChem, Crippen, Descriptors, rdMolAlign, rdMolDescriptors
 from rdkit.Chem.MolStandardize import rdMolStandardize
 
 RDLogger.DisableLog("rdApp.warning")
 
 ChargeStatePh74 = Literal["neutral", "cationic", "anionic", "zwitterionic"]
+BbbTier = Literal["FAVORABLE", "MODERATE", "LIABILITY"]
 
 _BASIC_PKA_RULES: list[tuple[str, str, float]] = [
     ("guanidine", "[NX3][CX3](=[NX2])[NX3]", 12.5),
@@ -40,6 +42,27 @@ _COMPILED_ACIDIC = [(n, Chem.MolFromSmarts(s), v) for n, s, v in _ACIDIC_PKA_RUL
 _LARGEST_FRAGMENT = rdMolStandardize.LargestFragmentChooser()
 
 
+class CnsMpoResult(BaseModel):
+    """Pfizer Wager et al. (2010) 6-component Central Nervous System Multiparameter Optimization score."""
+
+    cns_mpo: float
+    bbb_tier: BbbTier
+    mw: float
+    clogp: float
+    clogd_ph74: float
+    tpsa: float
+    hbd: int
+    most_basic_pka: float | None = None
+    most_acidic_pka: float | None = None
+    charge_state_ph74: ChargeStatePh74
+    t0_mw: float
+    t0_clogp: float
+    t0_clogd: float
+    t0_tpsa: float
+    t0_hbd: float
+    t0_pka: float
+
+
 class PoseStrainResult(BaseModel):
     forcefield: Literal["MMFF94s", "UFF"]
     e_bound_kcal: float
@@ -61,13 +84,18 @@ def parse_and_standardize(smiles: str) -> Chem.Mol:
     return parent
 
 
-def estimate_charge_state_ph74(mol_or_smiles: Chem.Mol | str, ph: float = 7.4) -> ChargeStatePh74:
-    """Estimate dominant ionization state at physiological pH 7.4 using SMARTS pKa rules."""
-    mol = parse_and_standardize(mol_or_smiles) if isinstance(mol_or_smiles, str) else mol_or_smiles
+def _estimate_pka_extrema(mol: Chem.Mol) -> tuple[float | None, float | None]:
     basic_hits = [pka for _, patt, pka in _COMPILED_BASIC if patt and mol.HasSubstructMatch(patt)]
     acidic_hits = [pka for _, patt, pka in _COMPILED_ACIDIC if patt and mol.HasSubstructMatch(patt)]
     most_basic = max(basic_hits) if basic_hits else None
     most_acidic = min(acidic_hits) if acidic_hits else None
+    return most_basic, most_acidic
+
+
+def estimate_charge_state_ph74(mol_or_smiles: Chem.Mol | str, ph: float = 7.4) -> ChargeStatePh74:
+    """Estimate dominant ionization state at physiological pH 7.4 using SMARTS pKa rules."""
+    mol = parse_and_standardize(mol_or_smiles) if isinstance(mol_or_smiles, str) else mol_or_smiles
+    most_basic, most_acidic = _estimate_pka_extrema(mol)
     cationic = most_basic is not None and most_basic > ph
     anionic = most_acidic is not None and most_acidic < ph
     if cationic and anionic:
@@ -77,6 +105,97 @@ def estimate_charge_state_ph74(mol_or_smiles: Chem.Mol | str, ph: float = 7.4) -
     if cationic:
         return "cationic"
     return "neutral"
+
+
+def _monotonic_desirability(value: float, low_ok: float, high_bad: float) -> float:
+    """Monotonic decreasing piecewise-linear desirability function T0 in [0.0, 1.0]."""
+    if value <= low_ok:
+        return 1.0
+    if value >= high_bad:
+        return 0.0
+    return (high_bad - value) / (high_bad - low_ok)
+
+
+def _tpsa_desirability(tpsa: float) -> float:
+    """Wager et al. (2010) bell-shaped piecewise-linear TPSA desirability function."""
+    if tpsa <= 20.0 or tpsa >= 120.0:
+        return 0.0
+    if 40.0 <= tpsa <= 90.0:
+        return 1.0
+    if tpsa < 40.0:
+        return (tpsa - 20.0) / 20.0
+    return (120.0 - tpsa) / 30.0
+
+
+def compute_cns_mpo(mol_or_smiles: Chem.Mol | str, *, ph: float = 7.4) -> CnsMpoResult:
+    """Compute the 6-component Wager et al. (2010, ACS Chem. Neurosci. 1:435-449) CNS MPO score (0.0-6.0).
+
+    Components and Wager 2010 desirability cutoffs:
+    - MW: <= 360 -> 1.0, >= 500 -> 0.0
+    - cLogP: <= 3.0 -> 1.0, >= 5.0 -> 0.0
+    - cLogD (pH 7.4, Henderson-Hasselbalch shift from SMARTS pKa): <= 2.0 -> 1.0, >= 4.0 -> 0.0
+    - TPSA: <= 20 or >= 120 -> 0.0, [40, 90] -> 1.0, linear ramps on (20, 40) and (90, 120)
+    - HBD: <= 0.5 -> 1.0, >= 3.5 -> 0.0 (0->1.0, 1->0.833, 2->0.5, 3->0.167, >=4->0.0)
+    - most_basic_pKa: None or <= 8.0 -> 1.0, >= 10.0 -> 0.0
+    """
+    mol = parse_and_standardize(mol_or_smiles) if isinstance(mol_or_smiles, str) else mol_or_smiles
+    mw = float(Descriptors.MolWt(mol))
+    clogp = float(Crippen.MolLogP(mol))
+    tpsa = float(rdMolDescriptors.CalcTPSA(mol))
+    hbd = int(rdMolDescriptors.CalcNumHBD(mol))
+
+    most_basic, most_acidic = _estimate_pka_extrema(mol)
+    cationic = most_basic is not None and most_basic > ph
+    anionic = most_acidic is not None and most_acidic < ph
+    if cationic and anionic:
+        charge_state: ChargeStatePh74 = "zwitterionic"
+    elif anionic:
+        charge_state = "anionic"
+    elif cationic:
+        charge_state = "cationic"
+    else:
+        charge_state = "neutral"
+
+    ion_ratio = 1.0
+    if most_basic is not None:
+        ion_ratio += 10.0 ** (most_basic - ph)
+    if most_acidic is not None:
+        ion_ratio += 10.0 ** (ph - most_acidic)
+    clogd = clogp - math.log10(ion_ratio)
+
+    t0_mw = _monotonic_desirability(mw, 360.0, 500.0)
+    t0_clogp = _monotonic_desirability(clogp, 3.0, 5.0)
+    t0_clogd = _monotonic_desirability(clogd, 2.0, 4.0)
+    t0_tpsa = _tpsa_desirability(tpsa)
+    t0_hbd = _monotonic_desirability(float(hbd), 0.5, 3.5)
+    t0_pka = 1.0 if most_basic is None else _monotonic_desirability(most_basic, 8.0, 10.0)
+
+    total = round(t0_mw + t0_clogp + t0_clogd + t0_tpsa + t0_hbd + t0_pka, 3)
+    if total >= 4.0:
+        tier: BbbTier = "FAVORABLE"
+    elif total >= 3.0:
+        tier = "MODERATE"
+    else:
+        tier = "LIABILITY"
+
+    return CnsMpoResult(
+        cns_mpo=total,
+        bbb_tier=tier,
+        mw=round(mw, 2),
+        clogp=round(clogp, 3),
+        clogd_ph74=round(clogd, 3),
+        tpsa=round(tpsa, 2),
+        hbd=hbd,
+        most_basic_pka=most_basic,
+        most_acidic_pka=most_acidic,
+        charge_state_ph74=charge_state,
+        t0_mw=round(t0_mw, 4),
+        t0_clogp=round(t0_clogp, 4),
+        t0_clogd=round(t0_clogd, 4),
+        t0_tpsa=round(t0_tpsa, 4),
+        t0_hbd=round(t0_hbd, 4),
+        t0_pka=round(t0_pka, 4),
+    )
 
 
 def _create_forcefield(mol: Chem.Mol, conf_id: int, use_mmff: bool):
