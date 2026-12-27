@@ -96,7 +96,7 @@ def profile_chemical_reactivity(smiles: str) -> dict[str, Any]:
     """Profile a SMILES string for targeted covalent warheads and indiscriminate electrophiles (100% local RDKit).
 
     Separates TARGETED_COVALENT_WARHEAD (emitting non-covalent modeling caveats),
-    INDISCRIMINATE_ELECTROPHILE_OR_REACTIVE_NUISANCE, and NON_COVALENT_CLEAN without auto-deleting hits.
+    INDISCRIMINATE_ELECTROPHILE_OR_REACTIVE_NUISANCE, NO_ALERT_MATCHED, and NOT_EVALUATED without auto-deleting hits.
     """
     prof = _profile_chemical_reactivity(smiles)
     return prof.model_dump()

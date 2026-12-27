@@ -162,7 +162,7 @@ def test_html_report_zero_cdn_svg_highlights_and_xss_escaping(tmp_path: Path) ->
                 parent_inchikey="ISWRGOKTTBVCFA-UHFFFAOYSA-N",
                 hygiene_passed=True,
                 verdict="PRIOR_INCONCLUSIVE_UNRESOLVED",
-                reactivity_tier="NON_COVALENT_CLEAN",
+                reactivity_tier="NO_ALERT_MATCHED",
                 warheads=[],
                 coverage_complete=True,
                 direct_evidence_complete=True,

@@ -32,7 +32,11 @@ from litmus_bio.audit.bindingdb import (
     index_bindingdb_rows_by_connectivity,
     match_bindingdb_records_for_identity,
 )
-from litmus_bio.audit.interference import ALPHASCREEN_MECHANISMS, profile_assay_interference
+from litmus_bio.audit.interference import (
+    ALPHASCREEN_COUNTER_SCREEN_AIDS,
+    ALPHASCREEN_MECHANISMS,
+    profile_assay_interference,
+)
 from litmus_bio.audit.models import (
     AlphaScreenAdvisoryStatus,
     AssayEvidenceItem,
@@ -327,6 +331,9 @@ def classify_assay_modality_and_eligibility(
 _ALPHASCREEN_READOUT_RE = re.compile(
     r"(?i)\b(?:alphascreen|alphalisa|alpha\s*screen|alpha\s*lisa|alpha\s*assay|truhits?|omnibeads?|singlet\s+oxygen|donor\s+and\s+acceptor\s+beads?)\b"
 )
+_ALPHASCREEN_HISTORY_CLAUSE_RE = re.compile(
+    r"(?i)\b(?:confirm(?:ing|ation|atory|ed)?|follow[- ]?up|validat(?:ing|ion|ed)?|orthogon\w*|re-?test\w*|identified\s+in|discovered\s+in|hits?\s+(?:from|in))\b[^.;]*\b(?:alphascreen|alphalisa|alpha\s*screen|alpha\s*lisa)\b"
+)
 _TR_FRET_READOUT_RE = re.compile(
     r"(?i)\b(?:tr-?fret|htrf|lanthascreen|lance\s+ultra|time[- ]resolved\s+fluorescence|fret)\b"
 )
@@ -334,19 +341,19 @@ _LUCIFERASE_READOUT_RE = re.compile(
     r"(?i)\b(?:luciferase|kinase[- ]glo|celltiter[- ]glo|luminescen\w*|bioluminescen\w*|bret)\b"
 )
 _RADIOMETRIC_LCMS_READOUT_RE = re.compile(
-    r"(?i)\b(?:lc[- ]?ms(?:/ms)?|mass\s+spectrometr\w*|rapidfire|radiometric|scintillation|spa\b|\[3h\]|\[14c\]|\[33p\]|\[32p\]|hplc|nmr)\b"
+    r"(?i)(?:\[(?:3h|14c|33p|32p|125i)\]|\b(?:lc[- ]?ms(?:/ms)?|mass\s+spectrometr\w*|rapidfire|radiometric|radioligand|scintillation|spa|hplc|nmr)\b)"
 )
 _LABEL_FREE_READOUT_RE = re.compile(
-    r"(?i)\b(?:\bspr\b|surface\s+plasmon|\bitc\b|isothermal\s+titration|\bmst\b|microscale\s+thermophoresis|\bbli\b|biolayer|\bdsf\b|thermal\s+shift)\b"
+    r"(?i)\b(?:spr|surface\s+plasmon|itc|isothermal\s+titration|mst|microscale\s+thermophoresis|bli|biolayer|dsf|thermal\s+shift)\b"
 )
 _FLUOR_READOUT_RE = re.compile(
-    r"(?i)\b(?:fluorescen\w*|fluorometr\w*|fluorogenic|amc\b|rhodamine|coumarin|nadh|nadph|fp\b|fluorescence\s+polarization)\b"
+    r"(?i)\b(?:fluorescen\w*|fluorometr\w*|fluorogenic|amc|rhodamine|coumarin|nadh|nadph|fp|fluorescence\s+polarization)\b"
 )
 _ABSORBANCE_READOUT_RE = re.compile(
-    r"(?i)\b(?:absorbance|colorimetric|spectrophotometr\w*|uv[- ]vis|optical\s+density|\bod\d{3}\b|nitrocefin|ellman)\b"
+    r"(?i)\b(?:absorbance|colorimetric|spectrophotometr\w*|uv[- ]vis|optical\s+density|od\d{3}|nitrocefin|ellman)\b"
 )
 _CELLULAR_READOUT_RE = re.compile(
-    r"(?i)\b(?:cytotoxic\w*|viability|cell\s+proliferation|mtt\b|mts\b|alamar\s+blue|resazurin|reporter\s+gene)\b"
+    r"(?i)\b(?:cytotoxic\w*|viability|cell\s+proliferation|mtt|mts|alamar\s+blue|resazurin|reporter\s+gene)\b"
 )
 
 
@@ -366,7 +373,11 @@ def detect_assay_readout_technology(
         if stype == "KD":
             return "LABEL_FREE_BIOPHYSICAL"
         return "UNSPECIFIED"
-    if _ALPHASCREEN_READOUT_RE.search(blob):
+
+    # Strip confirmatory history references to an upstream AlphaScreen screen before checking readouts
+    # (e.g., "HTRF assay confirming hits identified in AlphaScreen" -> TR_FRET_HTRF, not ALPHASCREEN).
+    primary_blob = _ALPHASCREEN_HISTORY_CLAUSE_RE.sub("", blob)
+    if _ALPHASCREEN_READOUT_RE.search(primary_blob):
         return "ALPHASCREEN_ALPHALISA"
     if _RADIOMETRIC_LCMS_READOUT_RE.search(blob):
         return "RADIOMETRIC_OR_LCMS_ORTHOGONAL"
@@ -376,12 +387,16 @@ def detect_assay_readout_technology(
         return "TR_FRET_HTRF"
     if _LUCIFERASE_READOUT_RE.search(blob):
         return "LUCIFERASE_REPORTER"
+    if _ABSORBANCE_READOUT_RE.search(blob) and not re.search(r"(?i)\bfluorescen\w*\b", blob):
+        return "ABSORBANCE_COLORIMETRIC"
     if _FLUOR_READOUT_RE.search(blob):
         return "FLUORESCENCE_UV_VIS"
     if _ABSORBANCE_READOUT_RE.search(blob):
         return "ABSORBANCE_COLORIMETRIC"
     if _CELLULAR_READOUT_RE.search(blob):
         return "CELLULAR_VIABILITY_OR_REPORTER"
+    if _ALPHASCREEN_READOUT_RE.search(blob):
+        return "ALPHASCREEN_ALPHALISA"
     return "UNSPECIFIED"
 
 
@@ -391,10 +406,13 @@ def build_readout_interference_advisory(
 ) -> ReadoutInterferenceAdvisory:
     """Generate a contextual readout-interference advisory (never auto-deletes hits).
 
-    Flags compounds whose eligible positive target evidence relies exclusively on AlphaScreen /
-    AlphaLISA when either:
-    - an AlphaScreen/TruHits/tag-capture counter-screen hit is present (`ALPHASCREEN_COUNTER_SCREEN_HIT`), or
-    - zero tested-clean AlphaScreen counter-screens are available (`ALPHASCREEN_UNVERIFIED_READOUT`).
+    Strict v0.4.0 guarantees:
+    - An `UNSPECIFIED`-readout positive (e.g., protocol-free BindingDB row) NEVER clears or
+      downgrades an AlphaScreen advisory to `NONE`.
+    - Only `EXACT_STEREO` or `SINGLE_API_SALT_OR_SOLVATE` counter-screen records count toward
+      exact-compound AlphaScreen status (a tested-clean stereoisomer NEVER suppresses unverified status).
+    - Distinguishes exact `ACTIVE_INTERFERENCE` hits from `INCONCLUSIVE_INTERFERENCE` hits, preserves
+      counter-screen alerts even when orthogonal positives exist, and reports exact deck coverage (`k/8`).
     """
     pos_eligible = [
         r
@@ -407,14 +425,32 @@ def build_readout_interference_advisory(
     if not readouts and pos_eligible:
         readouts = ["UNSPECIFIED"]
 
-    flagged_aids: list[int] = []
+    exact_tiers = {"EXACT_STEREO", "SINGLE_API_SALT_OR_SOLVATE"}
+    active_aids: list[int] = []
+    inconclusive_aids: list[int] = []
     clean_aids: list[int] = []
+    stereo_only_clean_aids: list[int] = []
     if interference is not None:
-        flagged_aids = sorted(
+        all_flagged = list(interference.active_interference_hits) + list(interference.inconclusive_interference_hits)
+        if not all_flagged and interference.hits:
+            all_flagged = list(interference.hits)
+        active_aids = sorted(
             {
                 h.assay_aid
-                for h in interference.hits
+                for h in all_flagged
                 if h.mechanism in ALPHASCREEN_MECHANISMS
+                and h.hit_status == "ACTIVE_INTERFERENCE"
+                and h.relationship in exact_tiers
+            }
+        )
+        inconclusive_aids = sorted(
+            {
+                h.assay_aid
+                for h in all_flagged
+                if h.mechanism in ALPHASCREEN_MECHANISMS
+                and h.hit_status == "INCONCLUSIVE_INTERFERENCE"
+                and h.relationship in exact_tiers
+                and h.assay_aid not in active_aids
             }
         )
         clean_aids = sorted(
@@ -422,45 +458,87 @@ def build_readout_interference_advisory(
                 h.assay_aid
                 for h in interference.tested_clean_inactive
                 if h.mechanism in ALPHASCREEN_MECHANISMS
+                and h.relationship in exact_tiers
+            }
+        )
+        stereo_only_clean_aids = sorted(
+            {
+                h.assay_aid
+                for h in interference.tested_clean_inactive
+                if h.mechanism in ALPHASCREEN_MECHANISMS
+                and h.relationship == "STEREOISOMER_OR_RACEMATE"
+                and h.assay_aid not in clean_aids
             }
         )
 
-    alphascreen_only = bool(pos_eligible) and all(
-        r.readout_technology == "ALPHASCREEN_ALPHALISA" for r in pos_eligible
-    )
+    total_as_aids = len(ALPHASCREEN_COUNTER_SCREEN_AIDS)
+    tested_as_count = len(set(active_aids) | set(inconclusive_aids) | set(clean_aids))
+    cov_clause = f"AlphaScreen counter-screen coverage: {tested_as_count}/{total_as_aids} AIDs tested for exact compound."
+
+    has_alphascreen_pos = any(r.readout_technology == "ALPHASCREEN_ALPHALISA" for r in pos_eligible)
+    verified_orthogonal_pos = [
+        r for r in pos_eligible if r.readout_technology not in ("ALPHASCREEN_ALPHALISA", "UNSPECIFIED")
+    ]
+    has_unspecified_pos = any(r.readout_technology == "UNSPECIFIED" for r in pos_eligible)
+    alphascreen_without_orthogonal = has_alphascreen_pos and not verified_orthogonal_pos
+
     status: AlphaScreenAdvisoryStatus = "NONE"
     msg = ""
-    if alphascreen_only:
-        if flagged_aids:
+    if alphascreen_without_orthogonal:
+        unspec_note = (
+            " Additional unspecified-readout record(s) (e.g., protocol-free database rows) do not establish orthogonal confirmation."
+            if has_unspecified_pos
+            else ""
+        )
+        if active_aids:
             status = "ALPHASCREEN_COUNTER_SCREEN_HIT"
             msg = (
-                f"Positive evidence relies exclusively on AlphaScreen/AlphaLISA AND this compound triggered "
-                f"AlphaScreen counter-screen(s) AID {flagged_aids}; orthogonal confirmation (e.g., TR-FRET, SPR, "
-                f"or LC-MS) is required before trusting target activity. Hits preserved (not auto-deleted)."
+                f"Positive evidence relies on AlphaScreen/AlphaLISA without verified orthogonal readout AND this compound "
+                f"triggered AlphaScreen counter-screen(s) AID {active_aids}; orthogonal confirmation (e.g., TR-FRET, SPR, "
+                f"or LC-MS) is required before trusting target activity. Hits preserved (not auto-deleted).{unspec_note} {cov_clause}"
+            )
+        elif inconclusive_aids:
+            status = "ALPHASCREEN_UNVERIFIED_READOUT"
+            msg = (
+                f"Positive evidence relies on AlphaScreen/AlphaLISA without verified orthogonal readout and returned only "
+                f"inconclusive AlphaScreen counter-screen result(s) AID {inconclusive_aids}; verify orthogonally.{unspec_note} {cov_clause}"
             )
         elif not clean_aids:
             status = "ALPHASCREEN_UNVERIFIED_READOUT"
+            stereo_note = (
+                f" Only a different stereoisomer/racemate was tested clean in AID {stereo_only_clean_aids}, which does not clear exact-stereo risk."
+                if stereo_only_clean_aids
+                else ""
+            )
             msg = (
-                "Positive evidence relies exclusively on AlphaScreen/AlphaLISA with no tested-clean "
-                "TruHits/biotin/tag-capture counter-screen record in checked sources; verify orthogonally."
+                f"Positive evidence relies on AlphaScreen/AlphaLISA with no exact-compound tested-clean "
+                f"TruHits/biotin/tag-capture counter-screen record in checked sources; verify orthogonally.{stereo_note}{unspec_note} {cov_clause}"
             )
         else:
             msg = (
-                f"AlphaScreen-only positive evidence has tested-clean AlphaScreen counter-screen record(s) "
-                f"AID {clean_aids} (zero flagged AlphaScreen counter-screens)."
+                f"AlphaScreen positive evidence has exact-compound tested-clean AlphaScreen counter-screen record(s) "
+                f"AID {clean_aids} (zero active/inconclusive AlphaScreen counter-screens).{unspec_note} {cov_clause}"
             )
-    elif flagged_aids:
+    elif active_aids:
+        status = (
+            "ALPHASCREEN_COUNTER_SCREEN_HIT_WITH_ORTHOGONAL_SUPPORT"
+            if verified_orthogonal_pos
+            else "ALPHASCREEN_COUNTER_SCREEN_HIT"
+        )
         msg = (
-            f"Compound flagged in AlphaScreen counter-screen(s) AID {flagged_aids}; non-AlphaScreen or mixed "
-            f"target evidence also present."
+            f"Compound triggered exact-compound AlphaScreen counter-screen(s) AID {active_aids}; "
+            f"{'verified non-AlphaScreen orthogonal target evidence is also present.' if verified_orthogonal_pos else 'review readout specificity.'} {cov_clause}"
         )
 
     return ReadoutInterferenceAdvisory(
         status=status,
         primary_readout_technologies=readouts,
-        alphascreen_only_positive_evidence=alphascreen_only,
-        flagged_counter_screen_aids=flagged_aids,
+        alphascreen_only_positive_evidence=alphascreen_without_orthogonal,
+        flagged_counter_screen_aids=active_aids,
+        inconclusive_counter_screen_aids=inconclusive_aids,
         tested_clean_alphascreen_aids=clean_aids,
+        alphascreen_counter_screens_tested=tested_as_count,
+        alphascreen_counter_screens_total=total_as_aids,
         message=msg,
     )
 
@@ -1730,16 +1808,52 @@ def _deduplicate_chembl_pubchem_mirrors(
                 break
 
 
+def _endpoint_bucket(item: AssayEvidenceItem) -> str:
+    et = str(item.endpoint_type or "").strip().upper()
+    if et in ("KD", "KI"):
+        return "BIOPHYSICAL_BINDING"
+    if et in ("IC50", "AC50"):
+        return "IC50"
+    if et == "EC50":
+        return "EC50"
+    if item.assay_modality == "direct_biophysical_binding":
+        return "BIOPHYSICAL_BINDING"
+    if item.assay_modality == "functional_agonist_antagonist":
+        return "EC50"
+    return "OTHER"
+
+
+def _constructs_compatible_for_mirror(mech_a: str | None, mech_b: str | None) -> bool:
+    ma = str(mech_a or "").strip().lower()
+    mb = str(mech_b or "").strip().lower()
+    a_mut = ma.startswith("mutant")
+    b_mut = mb.startswith("mutant")
+    if a_mut != b_mut:
+        return False
+    return not (a_mut and b_mut and ma != mb)
+
+
+def _relations_compatible_for_mirror(rel_a: str | None, rel_b: str | None) -> bool:
+    ra = (rel_a or "=").strip()
+    rb = (rel_b or "=").strip()
+    if ra == rb:
+        return True
+    if ra in (">", ">=") and rb in (">", ">="):
+        return True
+    return ra in ("<", "<=") and rb in ("<", "<=")
+
+
 def _deduplicate_bindingdb_mirrors(
     existing_records: list[AssayEvidenceItem],
     bdb_items: list[AssayEvidenceItem],
 ) -> None:
     """Tag BindingDB records duplicating an existing ChEMBL/PubChem measurement (`is_mirror_duplicate=True`).
 
-    Matches on compatible relationship bucket + compatible modality/outcome + either:
-    - shared non-empty PMID or DOI, OR
-    - numeric potency within ±2% (`abs(a - b) <= 0.02 * max(a, b)`).
-    Genuine BindingDB-only literature and US Patent SAR records remain independent (`is_mirror_duplicate=False`).
+    Strict v0.4.0 matching requires compatible relationship bucket, outcome, construct/mutant state,
+    endpoint family (`Kd`/`Ki` never collapses `IC50`/`EC50`), and relation direction, PLUS either:
+    - shared citation (`PMID`, `DOI`, or `patent_id`), OR
+    - reference-less ±2% potency match ONLY when at least one record lacks citation metadata and
+      BindingDB does not carry an unshared explicit `patent_id`.
     """
     existing = [r for r in existing_records if r.source in ("chembl", "pubchem_bioassay") and not r.is_mirror_duplicate]
     if not existing or not bdb_items:
@@ -1747,35 +1861,44 @@ def _deduplicate_bindingdb_mirrors(
     exact_tiers = {"EXACT_STEREO", "SINGLE_API_SALT_OR_SOLVATE"}
     for bdb in bdb_items:
         bdb_is_exact = bdb.relationship in exact_tiers
+        bdb_bucket = _endpoint_bucket(bdb)
+        bdb_has_ref = bool(bdb.pmid or bdb.doi or bdb.patent_id)
         for ex in existing:
             ex_is_exact = ex.relationship in exact_tiers
             if bdb_is_exact != ex_is_exact:
                 continue
             if bdb.outcome.lower() != ex.outcome.lower():
                 continue
-            # Compatible endpoint check: don't collapse a biophysical Kd with an unrelated cellular assay unless same PMID/DOI+potency
+            if not _constructs_compatible_for_mirror(bdb.mechanism_class, ex.mechanism_class):
+                continue
+            ex_bucket = _endpoint_bucket(ex)
+            if bdb_bucket != ex_bucket:
+                continue
+            if not _relations_compatible_for_mirror(bdb.standard_relation, ex.standard_relation):
+                continue
+
             shared_pmid = bool(bdb.pmid and ex.pmid and bdb.pmid.strip() == ex.pmid.strip())
             shared_doi = bool(bdb.doi and ex.doi and bdb.doi.strip().lower() == ex.doi.strip().lower())
+            shared_pat = bool(bdb.patent_id and ex.patent_id and bdb.patent_id.strip().upper() == ex.patent_id.strip().upper())
             same_potency = (
                 bdb.ac50_um is not None
                 and ex.ac50_um is not None
                 and abs(bdb.ac50_um - ex.ac50_um) <= max(1e-6, 0.02 * max(abs(bdb.ac50_um), abs(ex.ac50_um)))
             )
-            if shared_pmid or shared_doi:
+            if shared_pmid or shared_doi or shared_pat:
                 if same_potency or (bdb.ac50_um is None or ex.ac50_um is None):
                     bdb.is_mirror_duplicate = True
                     bdb.mirror_of_assay_id = ex.assay_id
                     break
-            elif same_potency and (
-                bdb.assay_modality == ex.assay_modality
-                or (
-                    bdb.assay_modality in ("direct_biophysical_binding", "direct_biochemical_inhibition")
-                    and ex.assay_modality in ("direct_biophysical_binding", "direct_biochemical_inhibition")
-                )
-            ):
-                bdb.is_mirror_duplicate = True
-                bdb.mirror_of_assay_id = ex.assay_id
-                break
+            else:
+                ex_has_ref = bool(ex.pmid or ex.doi or ex.patent_id)
+                # Never collapse an explicit BindingDB patent record onto an unshared non-patent record!
+                if bdb.patent_id and not shared_pat:
+                    continue
+                if same_potency and not (bdb_has_ref and ex_has_ref):
+                    bdb.is_mirror_duplicate = True
+                    bdb.mirror_of_assay_id = ex.assay_id
+                    break
 
 
 def _classify_provenance_verdict(
@@ -1869,7 +1992,12 @@ def _classify_provenance_verdict(
             (ra, ri)
             for ra in potent_active
             for ri in inactive
-            if (ra.assay_id != ri.assay_id or conf_inactive or ra.relationship != ri.relationship)
+            if (
+                ra.assay_id != ri.assay_id
+                or conf_inactive
+                or ra.relationship != ri.relationship
+                or (ra.source == "bindingdb" and ri.source == "bindingdb")
+            )
             and _mechanisms_compatible_for_conflict(
                 ra.mechanism_class,
                 ri.mechanism_class,
@@ -1881,11 +2009,25 @@ def _classify_provenance_verdict(
             act_assays = sorted({ra.assay_id for ra, _ in compat_pairs})
             inact_assays = sorted({ri.assay_id for _, ri in compat_pairs})
             form_disagreement = any(ra.relationship != ri.relationship for ra, ri in compat_pairs)
+            same_ref_bdb = all(
+                ra.source == "bindingdb" and ri.source == "bindingdb" and ra.assay_id == ri.assay_id
+                for ra, ri in compat_pairs
+            )
             struct_note = (
                 f" ({len(exact_direct_pdb)} direct-contact PDB structure(s) recorded independently; crystal contact does not override assay conflict.)"
                 if exact_direct_pdb
                 else ""
             )
+            if same_ref_bdb and not form_disagreement:
+                return (
+                    "CONFLICTING_EXPERIMENTAL_EVIDENCE",
+                    (
+                        f"Unresolved opposite BindingDB outcomes (Active vs Inactive) bundled under the same reference "
+                        f"{act_assays[:4]} without assay protocol text (e.g., distinct cellular readouts or assays in one "
+                        f"publication): Active ({len({id(ra) for ra, _ in compat_pairs})} record(s)) vs Inactive "
+                        f"({len({id(ri) for _, ri in compat_pairs})} record(s)). Inspect source assays before trusting activity.{struct_note}"
+                    ),
+                )
             if form_disagreement and act_assays == inact_assays:
                 parent_inact = any(
                     ri.relationship == "EXACT_STEREO" and ra.relationship == "SINGLE_API_SALT_OR_SOLVATE"
@@ -2688,6 +2830,7 @@ def audit_compound_target(
                                     relationship=rel,
                                     tanimoto=tan,
                                     outcome=outcome,
+                                    endpoint_type=str(a.get("standard_type") or "").strip().upper() or None,
                                     standard_relation=str(a.get("standard_relation") or "") or None,
                                     ac50_um=round(ac50_um, 5) if ac50_um is not None else None,
                                     pmid=str(a.get("pmid") or "").strip() or None,
@@ -3066,7 +3209,13 @@ def triage_compound_batch(
             supplied_name: str | None = None
             lookup_name: str | None = None
             extra_fields: dict[str, str] = {}
+            structure_warnings: list[str] = []
             if isinstance(entry, dict):
+                raw_sw = entry.get("_structure_warnings")
+                if isinstance(raw_sw, list):
+                    structure_warnings = [str(w) for w in raw_sw if w]
+                elif isinstance(raw_sw, str) and raw_sw.strip():
+                    structure_warnings = [s.strip() for s in raw_sw.split(" | ") if s.strip()]
                 query_val = str(
                     entry.get("compound")
                     or entry.get("smiles")
@@ -3098,9 +3247,11 @@ def triage_compound_batch(
                         input_query="",
                         supplied_name=supplied_name,
                         extra_fields=extra_fields,
+                        structure_warnings=structure_warnings,
                         hygiene_passed=False,
                         hygiene_reasons=["empty_query"],
                         verdict="HYGIENE_FAILED",
+                        reactivity_tier="NOT_EVALUATED",
                         verdict_rationale="Empty compound query.",
                         error="empty_query",
                     )
@@ -3128,10 +3279,12 @@ def triage_compound_batch(
                         input_query=query_val,
                         supplied_name=supplied_name,
                         extra_fields=extra_fields,
+                        structure_warnings=structure_warnings,
                         display_name=supplied_name or query_val[:40],
                         hygiene_passed=None if unresolved else False,
                         hygiene_reasons=[] if unresolved else [str(exc)[:180]],
                         verdict="INCOMPLETE_COVERAGE" if unresolved else "HYGIENE_FAILED",
+                        reactivity_tier="NOT_EVALUATED",
                         verdict_rationale=str(exc),
                         error=str(exc),
                     )
@@ -3174,7 +3327,7 @@ def triage_compound_batch(
             if as_risk != "NONE":
                 rollup["alphascreen_flagged"] += 1
             react_prof = res.reactivity
-            react_tier = react_prof.tier if react_prof is not None else "NON_COVALENT_CLEAN"
+            react_tier = react_prof.tier if react_prof is not None else "NOT_EVALUATED"
             warhead_list = (
                 list(react_prof.warhead_names) + list(react_prof.indiscriminate_alert_names)
                 if react_prof is not None
@@ -3208,6 +3361,7 @@ def triage_compound_batch(
                     extra_fields=extra_fields,
                     display_name=res.identity.display_name,
                     synonym_warnings=res.identity.synonym_warnings,
+                    structure_warnings=structure_warnings,
                     parent_inchikey=res.identity.parent_inchikey,
                     hygiene_passed=hyg_ok,
                     hygiene_reasons=list(res.identity.hygiene.reasons),

@@ -44,8 +44,26 @@ def _mol_to_isomeric_smiles_3d_aware(mol: Chem.Mol) -> str:
     return Chem.MolToSmiles(no_h, canonical=True, isomericSmiles=True)
 
 
+def _compare_smiles_inchikey(smi_a: str, smi_b: str) -> tuple[str | None, str | None, bool]:
+    ma = Chem.MolFromSmiles(smi_a)
+    mb = Chem.MolFromSmiles(smi_b)
+    if ma is None or mb is None:
+        return None, None, False
+    ika = Chem.MolToInchiKey(ma)
+    ikb = Chem.MolToInchiKey(mb)
+    return ika, ikb, ika != ikb
+
+
 def read_sdf_records(input_path: Path) -> tuple[list[dict[str, str]], list[str]]:
-    """Read `.sdf` or `.sdf.gz` via RDKit `ForwardSDMolSupplier`, preserving 3D chirality and all SD tags."""
+    """Read `.sdf` or `.sdf.gz` via RDKit `ForwardSDMolSupplier`.
+
+    Guarantees:
+    - 3D-molblock-derived structure (`smiles`) is authoritative and is NEVER overwritten by an SD tag
+      named `smiles` / `SMILES` (disagreements emit an explicit `_structure_warnings` notice while
+      preserving the original SD property verbatim under `_sd_smiles_tag` / original tag name).
+    - Reads SD properties strictly via `GetPropNames()` + `GetProp()` so leading zeros (`"000712"`)
+      and trailing precision (`"0.700"`) are preserved verbatim as strings.
+    """
     if not input_path.is_file():
         raise FileNotFoundError(f"SDF file not found: {input_path}")
 
@@ -64,13 +82,27 @@ def read_sdf_records(input_path: Path) -> tuple[list[dict[str, str]], list[str]]
             smi = _mol_to_isomeric_smiles_3d_aware(mol)
             title = mol.GetProp("_Name").strip() if mol.HasProp("_Name") else ""
             rec: dict[str, str] = {"smiles": smi, "_Name": title}
-            props = mol.GetPropsAsDict(includePrivate=False, includeComputed=False)
-            for k, v in props.items():
-                ks = str(k)
-                rec[ks] = "" if v is None else str(v)
+            warnings: list[str] = []
+            for raw_k in mol.GetPropNames(includePrivate=False, includeComputed=False):
+                ks = str(raw_k)
+                val = str(mol.GetProp(ks))
+                if ks.lower() in ("smiles", "canonical_smiles", "isomeric_smiles") and val.strip():
+                    ik_3d, ik_tag, differs = _compare_smiles_inchikey(smi, val.strip())
+                    if differs:
+                        warnings.append(
+                            f"SDF SD tag '{ks}' disagrees with 3D molblock structure "
+                            f"(3D={ik_3d} vs tag={ik_tag}); kept authoritative 3D molblock structure."
+                        )
+                if ks == "smiles":
+                    # Preserve verbatim SD property separately without ever overwriting 3D molblock structure!
+                    rec["_sd_smiles_tag"] = val
+                    continue
+                rec[ks] = val
                 if ks not in seen_keys:
                     seen_keys.add(ks)
                     prop_keys.append(ks)
+            if warnings:
+                rec["_structure_warnings"] = " | ".join(warnings)
             rows.append(rec)
 
     headers = ["smiles", "_Name", *prop_keys]

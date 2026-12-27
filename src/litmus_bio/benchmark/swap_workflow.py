@@ -344,7 +344,11 @@ def build_swap_manifest(
 
         # 3. Reciprocal control-target inactivity check across PubChem + ChEMBL + BindingDB (blocks dual-actives!)
         dual_actives: list[dict[str, Any]] = []
+        control_active_negatives: list[dict[str, Any]] = []
+        control_conflicting_positives: list[dict[str, Any]] = []
         control_incomplete: list[str] = []
+        n_control_confirmed_inactive = 0
+        n_control_untested = 0
         if check_reciprocal_provenance and cleaned:
             batch_entries = [{"compound": f"smiles:{r['smiles']}", "id": r["id"]} for r in cleaned]
             ctrl_triage = triage_compound_batch(
@@ -361,6 +365,10 @@ def build_swap_manifest(
                 row["control_target_verdict"] = item.verdict
                 if not item.direct_evidence_complete:
                     control_incomplete.append(row["id"])
+                if item.verdict == "KNOWN_INACTIVE":
+                    n_control_confirmed_inactive += 1
+                elif item.verdict == "GENUINELY_UNTESTED_IN_SEARCHED_SOURCES":
+                    n_control_untested += 1
                 if row["label"] == 1 and item.verdict in _ACTIVE_CONTROL_VERDICTS:
                     dual_actives.append(
                         {
@@ -370,6 +378,32 @@ def build_swap_manifest(
                             "control_verdict": item.verdict,
                         }
                     )
+                elif row["label"] == 0 and item.verdict in _ACTIVE_CONTROL_VERDICTS:
+                    control_active_negatives.append(
+                        {
+                            "id": row["id"],
+                            "inchikey": row["inchikey"],
+                            "control_uniprot": ctrl_uid,
+                            "control_verdict": item.verdict,
+                        }
+                    )
+                elif row["label"] == 1 and item.verdict in (
+                    "CONFLICTING_EXPERIMENTAL_EVIDENCE",
+                    "AMBIGUOUS_TARGET_ATTRIBUTION",
+                ):
+                    control_conflicting_positives.append(
+                        {
+                            "id": row["id"],
+                            "inchikey": row["inchikey"],
+                            "control_uniprot": ctrl_uid,
+                            "control_verdict": item.verdict,
+                        }
+                    )
+            if n_control_untested > 0:
+                warnings.append(
+                    f"{n_control_untested}/{len(cleaned)} candidate(s) are UNTESTED (not experimentally confirmed inactive) "
+                    f"on control target {ctrl_uid}; treat control inactivity as assumed rather than experimentally verified."
+                )
             if control_incomplete:
                 hold_reasons.append(
                     f"Reciprocal control-target provenance check incomplete for {len(control_incomplete)} compound(s)."
@@ -377,6 +411,16 @@ def build_swap_manifest(
             if dual_actives:
                 hold_reasons.append(
                     f"{len(dual_actives)} intended active(s) are also active on control target {ctrl_uid} (dual-actives)."
+                )
+            if control_active_negatives:
+                hold_reasons.append(
+                    f"{len(control_active_negatives)} intended negative(s) are active on control target {ctrl_uid} "
+                    f"(confounds control ROC-AUC)."
+                )
+            if control_conflicting_positives:
+                hold_reasons.append(
+                    f"{len(control_conflicting_positives)} intended active(s) have conflicting/ambiguous control-target "
+                    f"provenance on {ctrl_uid}."
                 )
 
         # 4. Property-null & protein-blind shortcut lint (pooled + per-group)
@@ -452,6 +496,10 @@ def build_swap_manifest(
                 "n_hygiene_failed": len(hygiene_failures),
                 "n_pdb_leakage_flagged": len(pdb_leakage_hits),
                 "n_dual_actives": len(dual_actives),
+                "n_control_confirmed_inactive": n_control_confirmed_inactive,
+                "n_control_untested": n_control_untested,
+                "n_control_active_negatives": len(control_active_negatives),
+                "n_control_conflicting_positives": len(control_conflicting_positives),
                 "n_close_analog_pairs": len(close_pairs),
             },
             "pdb_leakage_check": pdb_check_summary,
@@ -517,9 +565,17 @@ def evaluate_paired_swap(
     n_boot: int = 2000,
     n_perm: int = 5000,
     seed: int = 42,
-    require_approved_manifest: bool = False,
+    require_approved_manifest: bool = True,
+    require_complete_predictions: bool = True,
+    allow_exploratory: bool = False,
 ) -> dict[str, Any]:
-    """Score paired `(score_intended, score_control)` predictions from ANY 3D model against a swap manifest."""
+    """Score paired `(score_intended, score_control)` predictions from ANY 3D model against a swap manifest.
+
+    Enforces strict 1-to-1 bijection between prediction rows and manifest candidates:
+    - Rejects contradictory multi-key rows (`id` matching candidate A while `inchikey`/`smiles` matches candidate B).
+    - Rejects duplicate prediction rows targeting the same manifest candidate (never file-order dependent).
+    - Blocks scoring `ON_HOLD_FAILED_PREFLIGHT` manifests or partial prediction subsets unless `allow_exploratory=True`.
+    """
     if isinstance(manifest_or_path, (str, Path)):
         manifest = json.loads(Path(manifest_or_path).read_text(encoding="utf-8"))
     else:
@@ -527,16 +583,33 @@ def evaluate_paired_swap(
 
     if not verify_manifest_signature(manifest):
         raise ValueError("Swap manifest SHA-256 integrity check failed (manifest was tampered with after creation).")
-    if require_approved_manifest and manifest.get("status") != "APPROVED_FOR_FOLDING":
+    manifest_status = str(manifest.get("status") or "")
+    hold_reasons = list(manifest.get("hold_reasons") or [])
+    if not allow_exploratory and require_approved_manifest and manifest_status != "APPROVED_FOR_FOLDING":
         raise ValueError(
-            f"Swap manifest status is {manifest.get('status')!r}; hold reasons: {manifest.get('hold_reasons')}"
+            f"Swap manifest status is {manifest_status!r} (pass allow_exploratory=True / --allow-exploratory "
+            f"to score a held manifest); hold reasons: {hold_reasons}"
         )
 
-    # Index predictions by inchikey, id, and canonical parent smiles
-    pred_by_ik: dict[str, dict[str, Any]] = {}
-    pred_by_id: dict[str, dict[str, Any]] = {}
-    pred_by_smi: dict[str, dict[str, Any]] = {}
-    for row in predictions:
+    cands = list(manifest.get("candidates") or [])
+    cand_by_ik: dict[str, int] = {}
+    cand_by_id: dict[str, int] = {}
+    cand_by_smi: dict[str, int] = {}
+    for idx, cand in enumerate(cands):
+        ik = str(cand.get("inchikey") or "").strip().upper()
+        cid = str(cand.get("id") or "").strip()
+        smi = str(cand.get("smiles") or "").strip()
+        if ik:
+            cand_by_ik[ik] = idx
+        if cid:
+            cand_by_id[cid] = idx
+        if smi:
+            cand_by_smi[smi] = idx
+
+    matched_by_idx: dict[int, dict[str, Any]] = {}
+    sign = 1.0 if higher_is_better else -1.0
+
+    for row_num, row in enumerate(predictions, 1):
         s_i = row.get("score_intended")
         s_c = row.get("score_control")
         if s_i is None or s_c is None:
@@ -547,47 +620,87 @@ def evaluate_paired_swap(
             continue
         if not (math.isfinite(fi) and math.isfinite(fc)):
             continue
-        rec = {"score_intended": fi, "score_control": fc}
+
         ik = str(row.get("inchikey") or "").strip().upper()
         rid = str(row.get("id") or row.get("name") or "").strip()
         smi = str(row.get("smiles") or "").strip()
-        if ik:
-            pred_by_ik[ik] = rec
-        if rid:
-            pred_by_id[rid] = rec
+        smi_canon: str | None = None
+        smi_ik: str | None = None
         if smi:
             mol = Chem.MolFromSmiles(smi)
             if mol is not None:
-                pred_by_smi[Chem.MolToSmiles(mol, canonical=True, isomericSmiles=True)] = rec
+                smi_canon = Chem.MolToSmiles(mol, canonical=True, isomericSmiles=True)
                 try:
-                    p_ik = classify_mixture_fragments(smi).parent_inchikey.upper()
-                    pred_by_ik.setdefault(p_ik, rec)
+                    smi_ik = classify_mixture_fragments(smi).parent_inchikey.upper()
                 except ValueError:
                     pass
 
+        resolved_hits: dict[str, int] = {}
+        if rid and rid in cand_by_id:
+            resolved_hits["id"] = cand_by_id[rid]
+        if ik and ik in cand_by_ik:
+            resolved_hits["inchikey"] = cand_by_ik[ik]
+        if smi_ik and smi_ik in cand_by_ik:
+            resolved_hits["smiles_inchikey"] = cand_by_ik[smi_ik]
+        elif smi_canon and smi_canon in cand_by_smi:
+            resolved_hits["smiles"] = cand_by_smi[smi_canon]
+
+        if not resolved_hits:
+            continue
+
+        distinct_indices = set(resolved_hits.values())
+        if len(distinct_indices) > 1:
+            conflict_desc = {k: cands[v].get("id") or cands[v].get("inchikey") for k, v in resolved_hits.items()}
+            raise ValueError(
+                f"Prediction row {row_num} has contradictory identifiers matching different manifest candidates: "
+                f"{conflict_desc}"
+            )
+        cand_idx = next(iter(distinct_indices))
+        cand = cands[cand_idx]
+        # Also verify explicit non-matching secondary identifiers on the same row!
+        cand_ik = str(cand.get("inchikey") or "").strip().upper()
+        cand_id = str(cand.get("id") or "").strip()
+        if ik and cand_ik and ik != cand_ik:
+            raise ValueError(
+                f"Prediction row {row_num} id={rid!r} resolved to {cand_id!r} ({cand_ik}), "
+                f"which contradicts supplied inchikey={ik!r}."
+            )
+        if smi_ik and cand_ik and smi_ik != cand_ik:
+            raise ValueError(
+                f"Prediction row {row_num} id={rid!r} resolved to {cand_id!r} ({cand_ik}), "
+                f"which contradicts supplied smiles InChIKey={smi_ik!r}."
+            )
+
+        if cand_idx in matched_by_idx:
+            raise ValueError(
+                f"Duplicate prediction row {row_num} targeting manifest candidate {cand_id!r} ({cand_ik}); "
+                "prediction rows must be strictly 1-to-1 with manifest candidates."
+            )
+
+        matched_by_idx[cand_idx] = {
+            "id": cand_id,
+            "inchikey": cand_ik,
+            "label": int(cand["label"]),
+            "group": cand.get("group"),
+            "raw_score_intended": fi,
+            "raw_score_control": fc,
+            "rank_score_intended": sign * fi,
+            "rank_score_control": sign * fc,
+        }
+
     matched: list[dict[str, Any]] = []
     missing_ids: list[str] = []
-    sign = 1.0 if higher_is_better else -1.0
+    for idx, cand in enumerate(cands):
+        if idx in matched_by_idx:
+            matched.append(matched_by_idx[idx])
+        else:
+            missing_ids.append(str(cand.get("id") or cand.get("inchikey") or f"row_{idx + 1}"))
 
-    for cand in manifest.get("candidates") or []:
-        ik = str(cand.get("inchikey") or "").upper()
-        cid = str(cand.get("id") or "")
-        smi = str(cand.get("smiles") or "")
-        p = pred_by_ik.get(ik) or pred_by_id.get(cid) or pred_by_smi.get(smi)
-        if p is None:
-            missing_ids.append(cid or ik)
-            continue
-        matched.append(
-            {
-                "id": cid,
-                "inchikey": ik,
-                "label": int(cand["label"]),
-                "group": cand.get("group"),
-                "raw_score_intended": p["score_intended"],
-                "raw_score_control": p["score_control"],
-                "rank_score_intended": sign * p["score_intended"],
-                "rank_score_control": sign * p["score_control"],
-            }
+    if not allow_exploratory and require_complete_predictions and missing_ids:
+        raise ValueError(
+            f"Incomplete predictions: matched {len(matched)}/{len(cands)} manifest candidates "
+            f"({len(missing_ids)} missing: {missing_ids[:5]}). Pass allow_exploratory=True / --allow-exploratory "
+            "for partial exploratory scoring."
         )
 
     if len(matched) < 4:
@@ -754,15 +867,19 @@ def evaluate_paired_swap(
             }
         )
 
+    exploratory_only = bool(manifest_status != "APPROVED_FOR_FOLDING" or len(missing_ids) > 0)
     return {
         "schema_version": "litmus_swap_score_v1",
         "evaluated_at_utc": datetime.now(UTC).isoformat(),
-        "manifest_status": manifest.get("status"),
+        "manifest_status": manifest_status,
+        "exploratory_only": exploratory_only,
+        "hold_reasons": hold_reasons,
         "manifest_sha256": manifest.get("manifest_sha256"),
         "intended_uniprot": (manifest.get("intended_target") or {}).get("uniprot_id"),
         "control_uniprot": (manifest.get("control_target") or {}).get("uniprot_id"),
         "score_direction": "higher_is_better" if higher_is_better else "lower_is_better",
         "counts": {
+            "n_manifest": len(cands),
             "n_matched": len(matched),
             "n_missing": len(missing_ids),
             "n_pos": n_pos,
@@ -776,6 +893,10 @@ def evaluate_paired_swap(
         "group_breakdown": group_breakdown,
         "close_analog_did": did_summary,
         "calibration_table": {
+            "calibration_note": (
+                "In-sample descriptive diagnostic computed on this panel's own inactives; "
+                "supply independent calibration decoys before making out-of-sample threshold claims."
+            ),
             "inactive_mean_raw": round(float(np.mean(neg_raw)), 4),
             "inactive_sd_raw": round(float(np.std(neg_raw, ddof=1)) if n_neg > 1 else 0.0, 4),
             "positive_max_best_raw": round(float(np.max(pos_raw) if higher_is_better else np.min(pos_raw)), 4),

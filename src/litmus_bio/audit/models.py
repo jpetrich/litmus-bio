@@ -54,6 +54,7 @@ AssayReadoutTechnology = Literal[
 AlphaScreenAdvisoryStatus = Literal[
     "NONE",
     "ALPHASCREEN_COUNTER_SCREEN_HIT",
+    "ALPHASCREEN_COUNTER_SCREEN_HIT_WITH_ORTHOGONAL_SUPPORT",
     "ALPHASCREEN_UNVERIFIED_READOUT",
 ]
 
@@ -129,6 +130,7 @@ class AssayEvidenceItem(BaseModel):
     relationship: RelationshipTier
     tanimoto: float | None = None
     outcome: str
+    endpoint_type: str | None = None
     standard_relation: str | None = None
     ac50_um: float | None = None
     max_tested_conc_um: float | None = None
@@ -223,7 +225,10 @@ class ReadoutInterferenceAdvisory(BaseModel):
     primary_readout_technologies: list[AssayReadoutTechnology] = Field(default_factory=list)
     alphascreen_only_positive_evidence: bool = False
     flagged_counter_screen_aids: list[int] = Field(default_factory=list)
+    inconclusive_counter_screen_aids: list[int] = Field(default_factory=list)
     tested_clean_alphascreen_aids: list[int] = Field(default_factory=list)
+    alphascreen_counter_screens_tested: int = 0
+    alphascreen_counter_screens_total: int = 8
     message: str = ""
 
 
@@ -259,6 +264,7 @@ class TriageItemResult(BaseModel):
     display_name: str | None = None
     parent_inchikey: str | None = None
     synonym_warnings: list[SynonymMismatchWarning] = Field(default_factory=list)
+    structure_warnings: list[str] = Field(default_factory=list)
     hygiene_passed: bool | None = False
     hygiene_reasons: list[str] = Field(default_factory=list)
     verdict: str
@@ -271,7 +277,7 @@ class TriageItemResult(BaseModel):
     direct_counter_screen_hits: int = 0
     suspected_functional_cross_hits: int = 0
     alphascreen_risk: AlphaScreenAdvisoryStatus = "NONE"
-    reactivity_tier: ReactivityTier = "NON_COVALENT_CLEAN"
+    reactivity_tier: ReactivityTier = "NOT_EVALUATED"
     warheads: list[str] = Field(default_factory=list)
     cns_mpo: float | None = None
     bbb_tier: Literal["FAVORABLE", "MODERATE", "LIABILITY"] | None = None

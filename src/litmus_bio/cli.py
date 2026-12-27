@@ -152,10 +152,20 @@ def _read_triage_input_file(
             for raw_row in raw_rows:
                 q_val = str(raw_row.get("smiles") or "").strip()
                 nm_val = str(raw_row.get(n_col) or "").strip() if n_col else ""
+                src_fields: dict[str, str] = {}
+                for k, v in raw_row.items():
+                    if k in ("_structure_warnings", "_sd_smiles_tag"):
+                        continue
+                    src_fields[k] = str(v or "")
+                if "_sd_smiles_tag" in raw_row:
+                    # Preserve the raw SD tag verbatim in source properties while keeping 3D molblock authoritative for query!
+                    src_fields["smiles"] = str(raw_row["_sd_smiles_tag"])
                 entry = {
                     "compound": _structure_query(q_val),
-                    "_source_fields": {k: str(v or "") for k, v in raw_row.items()},
+                    "_source_fields": src_fields,
                 }
+                if raw_row.get("_structure_warnings"):
+                    entry["_structure_warnings"] = str(raw_row["_structure_warnings"])
                 if nm_val:
                     # Privacy-by-default: SDF _Name stays strictly local unless --name-col explicitly opted in!
                     entry["supplied_name" if name_col else "_local_label"] = nm_val
@@ -414,7 +424,7 @@ def triage_cmd(
             include_analogs=not no_analogs,
             include_bindingdb=not no_bindingdb,
             include_cns_mpo=cns_mpo,
-            include_full_audit=False,
+            include_full_audit=(html_file is not None),
         )
 
     if output_file is not None:
@@ -510,6 +520,8 @@ def triage_cmd(
     for item in report.items[:50]:
         for warning in item.synonym_warnings:
             console.print(f"Row {item.row_index + 1} {warning.code}: {warning.message}", markup=False)
+        for swarn in item.structure_warnings:
+            console.print(f"Row {item.row_index + 1} STRUCTURE_TAG_DISAGREEMENT: {swarn}", markup=False)
         row_cells = [
             str(item.row_index + 1),
             (item.display_name or item.supplied_name or item.input_query)[:32],
@@ -812,6 +824,7 @@ def score_swap_cmd(
     score_intended_col: Annotated[str, typer.Option("--score-intended-col", help="Intended target score column name.")] = "score_intended",
     score_control_col: Annotated[str, typer.Option("--score-control-col", help="Control target score column name.")] = "score_control",
     higher_is_better: Annotated[bool, typer.Option("--higher-is-better/--lower-is-better", help="Score direction (use --lower-is-better for Vina kcal/mol energies).")] = True,
+    allow_exploratory: Annotated[bool, typer.Option("--allow-exploratory", help="Allow scoring ON_HOLD manifests or partial prediction subsets (marks output EXPLORATORY).")] = False,
     output_file: Annotated[Path | None, typer.Option("--output", "-o", help="Optional JSON path to save swap evaluation report.")] = None,
     as_json: Annotated[bool, typer.Option("--json", help="Emit strict JSON evaluation report to stdout.")] = False,
 ) -> None:
@@ -841,6 +854,7 @@ def score_swap_cmd(
             manifest_file,
             preds,
             higher_is_better=higher_is_better,
+            allow_exploratory=allow_exploratory,
         )
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
@@ -856,17 +870,28 @@ def score_swap_cmd(
     ia = report["intended_roc_auc"]
     ca = report["control_roc_auc"]
     da = report["paired_delta_auc"]
+    cnts = report["counts"]
+    n_matched = cnts["n_matched"]
+    n_manifest = cnts.get("n_manifest", n_matched + cnts.get("n_missing", 0))
+    expl_banner = ""
+    if report.get("exploratory_only"):
+        expl_banner = (
+            f"[bold yellow][EXPLORATORY / {report['manifest_status']} — Matched {n_matched}/{n_manifest}][/bold yellow]\n"
+        )
+        for hr in report.get("hold_reasons") or []:
+            expl_banner += f"[yellow]HOLD: {hr}[/yellow]\n"
     console.print(
         Panel(
+            f"{expl_banner}"
             f"[bold]Intended ({report['intended_uniprot']}) ROC-AUC:[/bold] {ia['estimate']} [{ia['ci_low']}, {ia['ci_high']}]\n"
             f"[bold]Control ({report['control_uniprot']}) ROC-AUC:[/bold] {ca['estimate']} [{ca['ci_low']}, {ca['ci_high']}]\n"
             f"[bold]Paired ΔAUC:[/bold] {da['delta_a_minus_b']} [{da['ci_low']}, {da['ci_high']}] "
             f"(boot p={da['p_value_two_sided']}, perm p={report['paired_permutation_p_value']})\n"
-            f"[bold]Direction:[/bold] {report['score_direction']} | [bold]Matched:[/bold] {report['counts']['n_matched']}",
+            f"[bold]Direction:[/bold] {report['score_direction']} | [bold]Matched:[/bold] {n_matched}/{n_manifest}",
             title="litmus-bio Model-Agnostic Swap Score",
         )
     )
-    cal_tbl = Table(title="Target Score Calibration Table (Fixed vs Inactive-Calibrated Z)")
+    cal_tbl = Table(title="Target Score Calibration Table (Fixed vs In-Sample Inactive-Calibrated Z)")
     cal_tbl.add_column("Type")
     cal_tbl.add_column("Rule")
     cal_tbl.add_column("Raw Cutoff", justify="right")
@@ -886,6 +911,8 @@ def score_swap_cmd(
             f"{row['fp_passing']}/{row['n_neg']}",
         )
     console.print(cal_tbl)
+    if cal.get("calibration_note"):
+        console.print(f"[dim]{cal['calibration_note']}[/dim]")
 
 
 if __name__ == "__main__":

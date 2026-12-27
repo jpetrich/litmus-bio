@@ -21,7 +21,12 @@ from typing import Any
 from rdkit import Chem
 from rdkit.Chem.Draw import rdMolDraw2D
 
-from litmus_bio.audit.models import BatchTriageResult, TriageItemResult
+from litmus_bio.audit.models import (
+    AssayEvidenceItem,
+    BatchTriageResult,
+    PdbCoCrystalHit,
+    TriageItemResult,
+)
 from litmus_bio.chem.reactivity import profile_chemical_reactivity
 
 _AMBER_RGB = (0.98, 0.78, 0.28)
@@ -109,6 +114,194 @@ def _verdict_group(verdict: str) -> str:
     return verdict
 
 
+def _safe_link(label: str, url: str | None) -> str:
+    esc_lbl = html.escape(str(label or ""), quote=True)
+    if url and str(url).strip().startswith(("https://", "http://")):
+        return f'<a href="{html.escape(str(url).strip(), quote=True)}" target="_blank" rel="noopener noreferrer">{esc_lbl}</a>'
+    return esc_lbl
+
+
+def _format_endpoint_value(rec: AssayEvidenceItem) -> str:
+    ep = rec.endpoint_type or ""
+    rel = rec.standard_relation or "="
+    if rec.ac50_um is not None:
+        if rec.ac50_um < 1.0:
+            val_s = f"{rec.ac50_um * 1000.0:.1f} nM"
+        else:
+            val_s = f"{rec.ac50_um:.3g} µM"
+        return f"{ep} {rel} {val_s}".strip()
+    return f"{ep} ({rec.outcome})".strip() if ep else rec.outcome
+
+
+def _describe_assay_vote_role(rec: AssayEvidenceItem, *, is_stereo: bool = False) -> str:
+    if is_stereo or rec.relationship == "STEREOISOMER_OR_RACEMATE":
+        return f"Opposite-enantiomer / racemate context only ({rec.outcome})"
+    if rec.is_mirror_duplicate:
+        return f"Excluded: mirror of {rec.mirror_of_assay_id or 'primary record'}"
+    if not rec.eligible_for_target_activity:
+        return f"Excluded: {rec.ineligibility_reason or 'ineligible assay'}"
+    if rec.assay_modality == "direct_biophysical_binding":
+        return f"Biophysical binding only ({rec.outcome})"
+    if rec.assay_role == "primary_qhts":
+        return f"Primary qHTS screen ({rec.outcome})"
+    if rec.assay_modality == "unspecified":
+        return f"Protocol-unspecified literature ({rec.outcome})"
+    return f"Counted functional ({rec.outcome})"
+
+
+def _describe_pdb_vote_role(hit: PdbCoCrystalHit, *, is_stereo: bool = False) -> str:
+    if is_stereo or hit.relationship == "STEREOISOMER_OR_RACEMATE":
+        return "Opposite-enantiomer / racemate PDB context only"
+    if hit.contact_classification == "DIRECT_CHAIN_CONTACT" and hit.eligible_for_target_activity:
+        chains = ",".join(hit.contacting_chains) or "?"
+        dist_s = f"{hit.min_heavy_atom_dist_angstrom:.2f} Å" if hit.min_heavy_atom_dist_angstrom is not None else "<=5 Å"
+        return f"Direct chain contact ({dist_s}, chains {chains})"
+    if hit.contact_classification == "COMPLEX_CO_OCCURRENCE_REMOTE_CHAIN":
+        dist_s = f"{hit.min_heavy_atom_dist_angstrom:.2f} Å" if hit.min_heavy_atom_dist_angstrom is not None else ">5 Å"
+        return f"Excluded: remote complex chain ({dist_s})"
+    return f"Excluded: {hit.ineligibility_reason or hit.contact_classification}"
+
+
+def _render_evidence_drawer(item: TriageItemResult) -> str:
+    def esc(s: Any) -> str:
+        return html.escape(str(s or ""), quote=True)
+    audit = item.audit
+    if audit is None:
+        return (
+            '<details class="evidence-drawer">'
+            f'<summary>Inspect Experimental Evidence &amp; Vote Ledger (Act={item.active_records}, '
+            f'Inact={item.inactive_records}, Inc={item.inconclusive_records}, Interf={item.direct_counter_screen_hits})</summary>'
+            '<div class="drawer-body">'
+            f'<p class="drawer-note"><strong>Verdict rationale:</strong> {esc(item.verdict_rationale)}</p>'
+            '<p class="drawer-muted">Run with full audit enabled (`litmus triage --html` or `include_full_audit=True`) to embed per-assay vote rows and links.</p>'
+            '</div></details>'
+        )
+
+    n_assays = len(audit.evidence_records) + len(audit.stereoisomer_or_racemate_records)
+    n_pdb = len(audit.pdb_cocrystals) + len(audit.stereoisomer_or_racemate_pdb_cocrystals)
+    n_cs = (
+        len(audit.interference.active_interference_hits)
+        + len(audit.interference.inconclusive_interference_hits)
+        + len(audit.interference.tested_clean_inactive)
+        if audit.interference is not None
+        else 0
+    )
+
+    advisory_items: list[str] = []
+    if audit.readout_interference_advisory and audit.readout_interference_advisory.message:
+        adv = audit.readout_interference_advisory
+        advisory_items.append(f"<li><strong>Readout advisory ({esc(adv.status)}):</strong> {esc(adv.message)}</li>")
+    if audit.reactivity and audit.reactivity.advisories:
+        for msg in audit.reactivity.advisories:
+            advisory_items.append(f"<li><strong>Reactivity:</strong> {esc(msg)}</li>")
+    for tc in audit.target_annotation_conflicts:
+        advisory_items.append(f"<li><strong>Target conflict ({esc(tc.severity)}, {esc(tc.assay_id)}):</strong> {esc(tc.message)}</li>")
+    advisory_html = f'<ul class="drawer-list">{"".join(advisory_items)}</ul>' if advisory_items else ""
+
+    rows_html: list[str] = []
+    for rec in audit.evidence_records:
+        rows_html.append(
+            "<tr>"
+            f"<td>{esc(rec.source)}</td>"
+            f"<td>{_safe_link(rec.assay_id, rec.url)}</td>"
+            f"<td>{esc(_format_endpoint_value(rec))}</td>"
+            f"<td>{esc(rec.readout_technology)}</td>"
+            f"<td>{esc(rec.relationship)}</td>"
+            f"<td>{esc(_describe_assay_vote_role(rec))}</td>"
+            "</tr>"
+        )
+    for rec in audit.stereoisomer_or_racemate_records:
+        rows_html.append(
+            '<tr class="row-muted">'
+            f"<td>{esc(rec.source)}</td>"
+            f"<td>{_safe_link(rec.assay_id, rec.url)}</td>"
+            f"<td>{esc(_format_endpoint_value(rec))}</td>"
+            f"<td>{esc(rec.readout_technology)}</td>"
+            f"<td>{esc(rec.relationship)}</td>"
+            f"<td>{esc(_describe_assay_vote_role(rec, is_stereo=True))}</td>"
+            "</tr>"
+        )
+    for hit in audit.pdb_cocrystals:
+        dist_txt = f"{hit.min_heavy_atom_dist_angstrom:.2f} Å" if hit.min_heavy_atom_dist_angstrom is not None else "n/a"
+        rows_html.append(
+            "<tr>"
+            "<td>rcsb_pdb</td>"
+            f"<td>{_safe_link(f'{hit.pdb_id}:{hit.ligand_comp_id}', hit.url)}</td>"
+            f"<td>{esc(dist_txt)}</td>"
+            "<td>3D_STRUCTURE</td>"
+            f"<td>{esc(hit.relationship)}</td>"
+            f"<td>{esc(_describe_pdb_vote_role(hit))}</td>"
+            "</tr>"
+        )
+    for hit in audit.stereoisomer_or_racemate_pdb_cocrystals:
+        dist_txt = f"{hit.min_heavy_atom_dist_angstrom:.2f} Å" if hit.min_heavy_atom_dist_angstrom is not None else "n/a"
+        rows_html.append(
+            '<tr class="row-muted">'
+            "<td>rcsb_pdb</td>"
+            f"<td>{_safe_link(f'{hit.pdb_id}:{hit.ligand_comp_id}', hit.url)}</td>"
+            f"<td>{esc(dist_txt)}</td>"
+            "<td>3D_STRUCTURE</td>"
+            f"<td>{esc(hit.relationship)}</td>"
+            f"<td>{esc(_describe_pdb_vote_role(hit, is_stereo=True))}</td>"
+            "</tr>"
+        )
+
+    if rows_html:
+        ev_table_html = (
+            '<table class="ev-table">'
+            "<thead><tr><th>Source</th><th>Assay / PDB</th><th>Endpoint &amp; Value</th>"
+            "<th>Readout</th><th>Relationship</th><th>Vote Role</th></tr></thead>"
+            f"<tbody>{''.join(rows_html)}</tbody></table>"
+        )
+    else:
+        ev_table_html = '<p class="drawer-muted">No target assay or PDB co-crystal records located in checked sources.</p>'
+
+    cs_html = ""
+    if audit.interference is not None:
+        inf = audit.interference
+        flagged = list(inf.active_interference_hits) + list(inf.inconclusive_interference_hits)
+        cs_bits: list[str] = []
+        if flagged:
+            items_s = "; ".join(
+                f"{_safe_link(f'AID:{h.assay_aid}', h.url)} ({esc(h.mechanism)}, {esc(h.outcome)}"
+                + (f", {h.ac50_um:.2f} µM" if h.ac50_um is not None else "")
+                + ")"
+                for h in flagged[:12]
+            )
+            cs_bits.append(f"<div><strong>Flagged counter-screens ({len(flagged)}):</strong> {items_s}</div>")
+        if inf.tested_clean_inactive:
+            clean_s = ", ".join(
+                f"{_safe_link(f'AID:{h.assay_aid}', h.url)} ({esc(h.mechanism)})"
+                for h in inf.tested_clean_inactive[:12]
+            )
+            cs_bits.append(f"<div><strong>Tested-clean counter-screens ({len(inf.tested_clean_inactive)}):</strong> {clean_s}</div>")
+        if audit.readout_interference_advisory:
+            adv = audit.readout_interference_advisory
+            cs_bits.append(
+                f'<div class="drawer-muted">AlphaScreen counter-screen coverage: '
+                f"{adv.alphascreen_counter_screens_tested}/{adv.alphascreen_counter_screens_total} AIDs tested for exact compound.</div>"
+            )
+        if cs_bits:
+            cs_html = f'<div class="cs-summary">{"".join(cs_bits)}</div>'
+
+    cov = audit.coverage
+    cov_line = (
+        f'<div class="drawer-muted">Coverage: complete={cov.complete} | direct_complete={cov.direct_evidence_complete} | '
+        f"sources={esc(', '.join(cov.sources_searched) or 'none')} | failed={len(cov.failed_queries)}</div>"
+    )
+    return (
+        '<details class="evidence-drawer">'
+        f"<summary>Inspect Experimental Evidence &amp; Vote Ledger ({n_assays} assay record(s), {n_pdb} PDB, {n_cs} counter-screen record(s))</summary>"
+        '<div class="drawer-body">'
+        f'<p class="drawer-note"><strong>Verdict rationale:</strong> {esc(audit.verdict_rationale)}</p>'
+        f"{advisory_html}"
+        f"{ev_table_html}"
+        f"{cs_html}"
+        f"{cov_line}"
+        "</div></details>"
+    )
+
+
 def render_triage_html_report(
     report: BatchTriageResult,
     *,
@@ -169,14 +362,19 @@ def render_triage_html_report(
         warn_html = "".join(
             f'<div class="syn-warn">{esc(w.code)}: {esc(w.message)}</div>'
             for w in item.synonym_warnings
+        ) + "".join(
+            f'<div class="syn-warn">STRUCTURE_TAG_DISAGREEMENT: {esc(sw)}</div>'
+            for sw in item.structure_warnings
         )
         hyg_label = "N/A" if item.hygiene_passed is None else ("PASS" if item.hygiene_passed else "FAIL")
         hyg_cls = "badge-muted" if item.hygiene_passed is None else ("badge-ok" if item.hygiene_passed else "badge-danger")
         react_cls = {
-            "NON_COVALENT_CLEAN": "badge-ok",
+            "NO_ALERT_MATCHED": "badge-ok",
             "TARGETED_COVALENT_WARHEAD": "badge-amber",
             "INDISCRIMINATE_ELECTROPHILE_OR_REACTIVE_NUISANCE": "badge-coral",
+            "NOT_EVALUATED": "badge-muted",
         }.get(item.reactivity_tier, "badge-muted")
+        drawer_html = _render_evidence_drawer(item)
 
         search_blob = " ".join(
             [
@@ -229,6 +427,7 @@ def render_triage_html_report(
                 {warhead_html}
                 {warn_html}
                 <p class="rationale">{esc(item.verdict_rationale)}</p>
+                {drawer_html}
               </div>
             </article>
             """
@@ -294,6 +493,19 @@ def render_triage_html_report(
   .warheads {{ font-size: 12px; font-weight: 600; color: #92400e; margin-bottom: 4px; }}
   .syn-warn {{ font-size: 12px; font-weight: 600; color: #991b1b; margin-bottom: 4px; }}
   .rationale {{ margin: 4px 0 0; font-size: 13px; color: #334155; line-height: 1.45; }}
+  .evidence-drawer {{ margin-top: 8px; border-top: 1px solid var(--border); padding-top: 6px; font-size: 12px; }}
+  .evidence-drawer summary {{ cursor: pointer; font-weight: 600; color: var(--accent); user-select: none; }}
+  .drawer-body {{ margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }}
+  .drawer-note {{ margin: 0; color: #1e293b; }}
+  .drawer-muted {{ margin: 0; font-size: 11px; color: var(--muted); }}
+  .drawer-list {{ margin: 0; padding-left: 18px; color: #334155; }}
+  .ev-table {{ width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 4px; }}
+  .ev-table th, .ev-table td {{ text-align: left; padding: 4px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }}
+  .ev-table th {{ background: #f8fafc; color: #475569; font-weight: 600; }}
+  .ev-table tr.row-muted td {{ color: #64748b; background: #fafafa; }}
+  .ev-table a, .cs-summary a {{ color: #0f766e; text-decoration: none; }}
+  .ev-table a:hover, .cs-summary a:hover {{ text-decoration: underline; }}
+  .cs-summary {{ background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }}
   .legend {{ font-size: 11px; color: var(--muted); margin-top: 4px; }}
   .hidden {{ display: none !important; }}
 </style>
@@ -329,9 +541,10 @@ def render_triage_html_report(
     <div class="ctrl-row" id="react-pills">
       <span class="ctrl-lbl">Reactivity:</span>
       <button class="pill active" data-filter="reactivity" data-val="ALL">All</button>
-      <button class="pill" data-filter="reactivity" data-val="NON_COVALENT_CLEAN">Clean</button>
+      <button class="pill" data-filter="reactivity" data-val="NO_ALERT_MATCHED">No Alert Matched</button>
       <button class="pill" data-filter="reactivity" data-val="TARGETED_COVALENT_WARHEAD">Targeted Warhead</button>
       <button class="pill" data-filter="reactivity" data-val="INDISCRIMINATE_ELECTROPHILE_OR_REACTIVE_NUISANCE">Indiscriminate Electrophile</button>
+      <button class="pill" data-filter="reactivity" data-val="NOT_EVALUATED">Not Evaluated</button>
       <span class="ctrl-lbl" style="margin-left:10px;">Interference:</span>
       <button class="pill active" data-filter="risk" data-val="ALL">All</button>
       <button class="pill" data-filter="risk" data-val="INTERF">Interference Hit</button>

@@ -26,7 +26,7 @@ runner = CliRunner()
 
 
 def test_top_level_exports_and_version() -> None:
-    assert litmus_bio.__version__ == "0.4.0a2"
+    assert litmus_bio.__version__ == "0.4.0"
     for name in (
         "audit_compound_target",
         "triage_compound_batch",

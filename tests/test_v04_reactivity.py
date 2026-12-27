@@ -81,7 +81,7 @@ def test_indiscriminate_electrophiles(name: str, smiles: str, expected_alert: st
 )
 def test_benign_non_covalent_drugs_are_clean(name: str, smiles: str) -> None:
     prof = profile_chemical_reactivity(smiles)
-    assert prof.tier == "NON_COVALENT_CLEAN", (name, prof)
+    assert prof.tier == "NO_ALERT_MATCHED", (name, prof)
     assert prof.covalent_modeling_caveat is False
     assert prof.indiscriminate_reactivity_warning is False
     assert prof.alerts == []

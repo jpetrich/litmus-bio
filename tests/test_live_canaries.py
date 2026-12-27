@@ -290,7 +290,8 @@ def test_live_canary_15_bindingdb_target_centric_and_patent_sar(
     rows_nlrp3, err_nlrp3 = fetch_bindingdb_ligands_for_uniprot("Q96P20", client=live_client, cache=live_cache)
     assert err_nlrp3 is None
     assert len(rows_nlrp3) >= 100
-    assert any(r.get("patent_id") for r in rows_nlrp3)
+    assert any((r.get("doi") or "").startswith("10.7270/") for r in rows_nlrp3)
+    assert not any((r.get("patent_id") or "").startswith("US_PATENT_BDB:") for r in rows_nlrp3)
 
     rows_empty, err_empty = fetch_bindingdb_ligands_for_uniprot("ZZZZZZ", client=live_client, cache=live_cache)
     assert err_empty is None and rows_empty == []

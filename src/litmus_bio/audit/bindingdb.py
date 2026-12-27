@@ -12,8 +12,10 @@ Design guarantees:
    - Parses whitespace-padded and censored nM values (`" >10000"`, `"<0.5"`, `" 42.0"`) -> µM.
    - Censored weak bounds (`> 10 µM` / `>= 50 µM`) are NEVER classified as `Active`.
    - `Ki` and `Kd` map to `direct_biophysical_binding` (sets `biophysical_binding_confirmed`, NEVER
-     `functional_activity_confirmed`), while preserving mutant constructs from monomer/target names.
-   - Extracts explicit US/WO/EP patent numbers AND BindingDB DataCite patent DOIs (`10.7270/...`).
+     `functional_activity_confirmed`), while protocol-free `IC50`/`EC50` rows stay `unspecified`
+     modality so cellular readouts are not overclaimed as purified biochemical inhibition.
+   - Extracts ONLY explicit US/WO/EP patent identifiers (never infers patents from BindingDB's
+     general `10.7270/...` DataCite dataset DOI prefix).
 """
 
 from __future__ import annotations
@@ -33,27 +35,31 @@ from litmus_bio.chem.identity import ChemicalIdentity, classify_relationship
 from litmus_bio.config import BINDINGDB_BASE, USER_AGENT
 
 _AFFINITY_RE = re.compile(r"^\s*(<=|>=|<|>|=)?\s*([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\s*$")
-_PATENT_RE = re.compile(r"\b((?:US|WO|EP)\s*[0-9]{4,12}(?:[/-]?[A-Z][0-9]?)?)\b", flags=re.IGNORECASE)
+_PATENT_RE = re.compile(
+    r"\b((?:US|WO|EP)\s*[0-9]{4,12}(?:\s*[/\-]\s*[0-9]{4,10})?(?:[\s\-/]?[A-Z][0-9]?)?)\b",
+    flags=re.IGNORECASE,
+)
 _MUTANT_TOKEN_RE = re.compile(r"\b([A-Z]\d{2,4}[A-Z])\b")
+_UNIPROT_ACC_RE = re.compile(
+    r"\b([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})\b"
+)
+_RECOGNIZED_BINDINGDB_ENDPOINTS: frozenset[str] = frozenset({"KI", "KD", "IC50", "EC50", "KON", "KOFF"})
 
 BINDINGDB_CACHE_NAMESPACE = "bindingdb_uniprot_v1"
 
 
 def extract_patent_id(*fields: str | None) -> str | None:
-    """Extract US/WO/EP patent identifier or BindingDB patent DataCite DOI (`10.7270/...`)."""
+    """Extract an explicit US/WO/EP patent identifier (never infers patents from bare `10.7270/` DOIs)."""
     for f in fields:
         if not f:
             continue
         s = str(f).strip()
+        if s.lower().startswith("10.7270/") or s.upper().startswith("US_PATENT_BDB:10.7270/"):
+            continue
         m = _PATENT_RE.search(s)
         if m:
-            return re.sub(r"\s+", "", m.group(1).upper())
-    for f in fields:
-        if not f:
-            continue
-        s = str(f).strip()
-        if s.lower().startswith("10.7270/"):
-            return f"US_PATENT_BDB:{s}"
+            norm = re.sub(r"\s+", "", m.group(1).upper())
+            return norm
     return None
 
 
@@ -98,10 +104,16 @@ def parse_bindingdb_affinity(
 
 
 def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
-    """Extract and normalize affinity rows from either BindingDB REST JSON envelope."""
+    """Extract and normalize affinity rows from either BindingDB REST JSON envelope.
+
+    Fails closed (`returns None`) whenever advertised `bdb.hit > 0` yields zero rows or any
+    affinity entry is malformed (`None`, non-dict, or missing `smile`), preventing corrupt
+    payloads from ever being cached as clean absence.
+    """
     if not isinstance(data, dict):
         return None
     raw_affs: Any = None
+    expected_hits: int | None = None
     for env_key in (
         "getLindsByUniprotsResponse",
         "getLigandsByUniprotsResponse",
@@ -110,11 +122,16 @@ def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
     ):
         if env_key in data and isinstance(data[env_key], dict):
             inner = data[env_key]
+            if "bdb.hit" in inner and inner.get("bdb.hit") not in (None, ""):
+                try:
+                    expected_hits = int(inner["bdb.hit"])
+                except (TypeError, ValueError):
+                    return None
             if "affinities" in inner:
                 raw_affs = inner["affinities"]
             elif "bdb.affinities" in inner:
                 raw_affs = inner["bdb.affinities"]
-            elif int(inner.get("bdb.hit") or 0) == 0 and "bdb.hit" in inner:
+            elif expected_hits == 0:
                 raw_affs = []
             break
     if raw_affs is None:
@@ -124,36 +141,42 @@ def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
         raw_affs = [raw_affs]
     if not isinstance(raw_affs, list):
         return None
+    if expected_hits is not None and expected_hits > 0 and len(raw_affs) == 0:
+        return None
 
     normalized: list[dict[str, Any]] = []
     for row in raw_affs:
         if not isinstance(row, dict):
-            continue
+            return None
         smi = str(row.get("smile") or row.get("smiles") or row.get("bdb.smile") or "").strip()
         if not smi:
-            continue
+            return None
         monomer_id = str(row.get("monomerid") or row.get("bdb.monomerid") or "").strip()
         aff_type = str(row.get("affinity_type") or row.get("bdb.affinity_type") or "").strip()
         aff_raw = str(row.get("affinity") or row.get("bdb.affinity") or "").strip()
+        query_raw = str(row.get("query") or "").strip()
         target_name = str(
-            row.get("query") or row.get("target_name") or row.get("bdb.target") or ""
+            row.get("target_name") or row.get("bdb.target") or query_raw or ""
         ).strip()
         pmid = str(row.get("pmid") or row.get("bdb.pmid") or "").strip() or None
         doi = str(row.get("doi") or row.get("bdb.doi") or "").strip() or None
         patent_raw = str(row.get("patent") or row.get("patent_id") or row.get("bdb.patent") or "").strip() or None
-        patent_id = extract_patent_id(patent_raw, pmid, doi, target_name)
+        patent_id = extract_patent_id(patent_raw, pmid, doi)
         normalized.append(
             {
                 "monomer_id": monomer_id,
                 "smiles": smi,
                 "affinity_type": aff_type,
                 "affinity_raw": aff_raw,
+                "query_raw": query_raw or None,
                 "target_name": target_name,
                 "pmid": pmid,
                 "doi": doi,
                 "patent_id": patent_id,
             }
         )
+    if expected_hits is not None and expected_hits > 0 and len(normalized) == 0:
+        return None
     return normalized
 
 
@@ -264,8 +287,14 @@ def index_bindingdb_rows_by_connectivity(
 def _classify_bindingdb_modality_and_mechanism(
     affinity_type: str,
     target_name: str,
-) -> tuple[AssayModality, str]:
+) -> tuple[AssayModality, str, bool, str | None]:
+    """Classify BindingDB endpoint without overclaiming protocol-free IC50/EC50 as purified biochemical assays."""
     atype = affinity_type.strip().upper()
+    if atype not in _RECOGNIZED_BINDINGDB_ENDPOINTS:
+        return "unspecified", "unspecified", False, "unrecognized_or_missing_endpoint"
+    if atype in ("KON", "KOFF"):
+        return "direct_biophysical_binding", "biophysical_binding", False, "kinetic_rate_not_potency_threshold"
+
     low_t = target_name.lower()
     mut_m = _MUTANT_TOKEN_RE.search(target_name)
     if mut_m and mut_m.group(1) not in {"H2O2", "IC50", "EC50", "AC50"}:
@@ -280,10 +309,22 @@ def _classify_bindingdb_modality_and_mechanism(
         mech = "inhibition"
 
     if atype in ("KI", "KD"):
-        return "direct_biophysical_binding", mech
-    if atype == "EC50":
-        return "functional_agonist_antagonist", mech
-    return "direct_biochemical_inhibition", mech
+        return "direct_biophysical_binding", mech, True, None
+    # BindingDB REST omits assay protocol text: IC50/EC50 may be cellular or multi-readout,
+    # so keep modality="unspecified" rather than claiming verified direct biochemical inhibition.
+    return "unspecified", mech, True, None
+
+
+def _has_conflicting_uniprot_token(requested_uniprot: str, *texts: str | None) -> str | None:
+    uid = requested_uniprot.strip().upper()
+    for text in texts:
+        if not text:
+            continue
+        for m in _UNIPROT_ACC_RE.finditer(str(text).upper()):
+            tok = m.group(1)
+            if tok != uid:
+                return tok
+    return None
 
 
 def match_bindingdb_records_for_identity(
@@ -312,12 +353,22 @@ def match_bindingdb_records_for_identity(
         atype = str(row.get("affinity_type") or "").strip()
         aff_raw = str(row.get("affinity_raw") or "").strip()
         std_rel, um_val, outcome = parse_bindingdb_affinity(aff_raw, atype)
-        target_name = str(row.get("target_name") or "").strip()
-        modality, mech = _classify_bindingdb_modality_and_mechanism(atype, target_name)
+        query_raw = str(row.get("query_raw") or row.get("query") or "").strip()
+        target_name = str(row.get("target_name") or query_raw or "").strip()
+        modality, mech, eligible, inelig_reason = _classify_bindingdb_modality_and_mechanism(atype, target_name)
+
+        conflicting_uid = _has_conflicting_uniprot_token(uniprot_id, query_raw, target_name)
+        if conflicting_uid:
+            eligible = False
+            inelig_reason = "high_target_annotation_conflict"
+
         monomer_id = str(row.get("monomer_id") or "").strip()
         pmid = row.get("pmid") or None
         doi = row.get("doi") or None
-        patent_id = row.get("patent_id") or extract_patent_id(pmid, doi, target_name)
+        raw_pat = row.get("patent_id")
+        if isinstance(raw_pat, str) and raw_pat.upper().startswith("US_PATENT_BDB:10.7270/"):
+            raw_pat = None
+        patent_id = extract_patent_id(raw_pat, pmid, doi)
 
         dedup_key = (monomer_id, atype.upper(), aff_raw, str(pmid or ""), str(doi or patent_id or ""))
         if dedup_key in seen:
@@ -326,13 +377,15 @@ def match_bindingdb_records_for_identity(
 
         ref_tag = patent_id or (f"PMID:{pmid}" if pmid else (f"DOI:{doi}" if doi else f"BDBM{monomer_id}"))
         assay_id = f"BDB:{ref_tag}"
-        comment_bits = [f"{atype}{std_rel or '='}{aff_raw} nM"]
+        comment_bits = [f"{atype or 'UNKNOWN'}{std_rel or '='}{aff_raw} nM"]
         if patent_id:
             comment_bits.append(f"Patent={patent_id}")
         if pmid:
             comment_bits.append(f"PMID={pmid}")
         if doi:
             comment_bits.append(f"DOI={doi}")
+        if conflicting_uid:
+            comment_bits.append(f"TargetMismatch={conflicting_uid}")
 
         url = (
             f"https://www.bindingdb.org/rwd/bind/chemsearch/marvin/MolStructure.jsp?monomerid={monomer_id}"
@@ -346,13 +399,15 @@ def match_bindingdb_records_for_identity(
                 assay_name=(f"BindingDB {target_name}" if target_name else f"BindingDB {uniprot_id.upper()}")[:160],
                 assay_role="literature",
                 assay_modality=modality,
-                readout_technology="LABEL_FREE_BIOPHYSICAL" if atype.upper() in ("KI", "KD") else "UNSPECIFIED",
+                readout_technology="UNSPECIFIED",
                 mechanism_class=mech,
-                eligible_for_target_activity=True,
+                eligible_for_target_activity=eligible,
+                ineligibility_reason=inelig_reason,
                 substance_or_activity_id=f"BDBM{monomer_id}" if monomer_id else None,
                 relationship=rel,
                 tanimoto=tan,
                 outcome=outcome,
+                endpoint_type=atype.upper() or None,
                 standard_relation=std_rel,
                 ac50_um=um_val,
                 pmid=pmid,

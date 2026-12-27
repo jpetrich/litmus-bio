@@ -52,7 +52,7 @@ def test_mcp_exposes_all_six_tools_and_reactivity_roundtrips() -> None:
             {"smiles": "Cc1ccc(=O)n(-c2ccccc2)c1"},
         )
         body_clean = r_clean.structured_content or json.loads(r_clean.content[0].text)
-        assert body_clean["tier"] == "NON_COVALENT_CLEAN"
+        assert body_clean["tier"] == "NO_ALERT_MATCHED"
 
     asyncio.run(_run())
 

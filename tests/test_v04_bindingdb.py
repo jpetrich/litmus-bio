@@ -47,7 +47,10 @@ def test_parse_bindingdb_affinity_qualifiers_and_units() -> None:
     assert parse_bindingdb_affinity(" 25000", "IC50") == ("=", 25.0, "Inconclusive")
     assert parse_bindingdb_affinity(" 75000", "IC50") == ("=", 75.0, "Inactive")
     assert extract_patent_id("US10519177-B2") == "US10519177-B2"
-    assert extract_patent_id(None, "10.7270/Q2M61R2N") == "US_PATENT_BDB:10.7270/Q2M61R2N"
+    assert extract_patent_id("WO 2023/123456") == "WO2023/123456"
+    assert extract_patent_id("US 2022/0012345 A1") == "US2022/0012345A1"
+    # Bare 10.7270/ DataCite dataset DOI must NEVER be inferred as a US patent!
+    assert extract_patent_id(None, "10.7270/Q2M61R2N") is None
 
 
 def test_parse_bindingdb_affinity_rejects_zero_negative_and_nonfinite_corruption(tmp_path: Path) -> None:
@@ -170,7 +173,7 @@ def test_bindingdb_ki_kd_biophysical_patent_and_mirror_dedup_and_privacy(tmp_pat
                     "pmid": "18181565",
                     "doi": "10.1038/nbt1358",
                 },
-                # 2. US Patent Ki record (novel in BindingDB, not in ChEMBL)
+                # 2. Explicit US Patent Ki record (novel in BindingDB, not in ChEMBL)
                 {
                     "query": "Epidermal growth factor receptor",
                     "monomerid": "501234",
@@ -179,6 +182,7 @@ def test_bindingdb_ki_kd_biophysical_patent_and_mirror_dedup_and_privacy(tmp_pat
                     "affinity": "<1.5",
                     "pmid": "",
                     "doi": "10.7270/Q2TESTPATENT",
+                    "patent": "US10519177-B2",
                 },
                 # 3. Censored weak >10000 nM -> Inactive (NEVER Active!)
                 {
@@ -256,7 +260,8 @@ def test_bindingdb_ki_kd_biophysical_patent_and_mirror_dedup_and_privacy(tmp_pat
     assert len(mirrored) == 1
     assert mirrored[0].mechanism_class == "mutant:L858R"
     assert len(independent_pat) == 1
-    assert independent_pat[0].patent_id == "US_PATENT_BDB:10.7270/Q2TESTPATENT"
+    assert independent_pat[0].patent_id == "US10519177-B2"
+    assert independent_pat[0].doi == "10.7270/Q2TESTPATENT"
 
     # Now check aspirin >10000 nM -> KNOWN_INACTIVE (never Active!)
     asp = _make_ident(_ASPIRIN_SMI, name="aspirin")

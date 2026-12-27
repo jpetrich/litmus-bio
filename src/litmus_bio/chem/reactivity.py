@@ -11,7 +11,8 @@ Distinguishes three explicit tiers without binary PAINS auto-deletion:
    isocyanates/isothiocyanates, quinones, maleimides, rhodanines, beta-lactones, peroxides, reactive
    disulfides, unconstrained acyclic Michael enones). Emits explicit reactivity warning while preserving
    all experimental provenance records.
-3. `NON_COVALENT_CLEAN` — zero warhead or indiscriminate electrophile alerts.
+3. `NO_ALERT_MATCHED` — evaluated structure with zero warhead or indiscriminate electrophile SMARTS matches.
+4. `NOT_EVALUATED` — empty, unparseable, or unresolved input that could not be profiled.
 """
 
 from __future__ import annotations
@@ -22,9 +23,10 @@ from pydantic import BaseModel, Field
 from rdkit import Chem
 
 ReactivityTier = Literal[
-    "NON_COVALENT_CLEAN",
+    "NO_ALERT_MATCHED",
     "TARGETED_COVALENT_WARHEAD",
     "INDISCRIMINATE_ELECTROPHILE_OR_REACTIVE_NUISANCE",
+    "NOT_EVALUATED",
 ]
 
 COVALENT_MODELING_CAVEAT_MSG = (
@@ -88,6 +90,11 @@ _TARGETED_WARHEAD_SPECS: list[tuple[str, str, str]] = [
         "sulfonyl_fluoride",
         "[#6][SX4](=[OX1])(=[OX1])[FX1]",
         "Sulfonyl fluoride SuFEx covalent warhead (Ser/Tyr/Lys reactive).",
+    ),
+    (
+        "beta_lactam",
+        "[NX3r4]1[CX3r4](=[OX1])[#6r4][#6r4]1",
+        "Strained 4-membered beta-lactam covalent acylating warhead (e.g., penicillin/cephalosporin class).",
     ),
     (
         "epoxide_or_aziridine",
@@ -205,11 +212,25 @@ for _n, _s, _d in _INDISCRIMINATE_SPECS:
 
 
 def profile_chemical_reactivity(smiles: str) -> ReactivityProfile:
-    """Profile a SMILES string for targeted covalent warheads and indiscriminate reactive electrophiles."""
+    """Profile a SMILES string for targeted covalent warheads and indiscriminate reactive electrophiles.
+
+    Computes all SMARTS matches on the canonicalized molecule rebuilt from `canonical_smiles` so
+    `matched_atom_indices` and `highlighted_atom_indices` always match `profile.smiles` atom numbering.
+    """
     raw = str(smiles or "").strip()
-    mol = Chem.MolFromSmiles(raw)
-    if mol is None:
+    if not raw:
+        return ReactivityProfile(
+            smiles="",
+            tier="NOT_EVALUATED",
+            advisories=["Empty SMILES string: reactivity profiling was not evaluated."],
+        )
+    parsed = Chem.MolFromSmiles(raw)
+    if parsed is None or parsed.GetNumAtoms() == 0:
         raise ValueError(f"Invalid SMILES for reactivity profiling: {smiles!r}")
+    canonical_smiles = Chem.MolToSmiles(parsed, canonical=True, isomericSmiles=True)
+    mol = Chem.MolFromSmiles(canonical_smiles)
+    if mol is None:
+        mol = parsed
 
     alerts: list[ReactivityAlert] = []
     warheads: list[str] = []
@@ -263,7 +284,7 @@ def profile_chemical_reactivity(smiles: str) -> ReactivityProfile:
     elif covalent_caveat:
         tier = "TARGETED_COVALENT_WARHEAD"
     else:
-        tier = "NON_COVALENT_CLEAN"
+        tier = "NO_ALERT_MATCHED"
 
     advisories: list[str] = []
     if covalent_caveat:
@@ -277,7 +298,7 @@ def profile_chemical_reactivity(smiles: str) -> ReactivityProfile:
         )
 
     return ReactivityProfile(
-        smiles=Chem.MolToSmiles(mol, canonical=True, isomericSmiles=True),
+        smiles=canonical_smiles,
         tier=tier,
         covalent_modeling_caveat=covalent_caveat,
         indiscriminate_reactivity_warning=indisc_warn,

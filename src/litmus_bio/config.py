@@ -81,7 +81,7 @@ RCSB_GRAPHQL_URL = "https://data.rcsb.org/graphql"
 RCSB_FILES_URL = "https://files.rcsb.org/download"
 BINDINGDB_BASE = "https://bindingdb.org/rest"
 
-USER_AGENT = "litmus-bio/0.4.0a2 (provenance-and-discrimination-auditor)"
+USER_AGENT = "litmus-bio/0.4.0 (provenance-and-discrimination-auditor)"
 HTTP_HEADERS = {"User-Agent": USER_AGENT}
 HTTP_TIMEOUT_SEC = 30.0
 BOLTZ2_PDB_CUTOFF_DATE = "2023-06-01"

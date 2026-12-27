@@ -337,7 +337,7 @@ def test_adv06_reactivity_and_html_xss_injection_hardening(tmp_path: Path) -> No
     assert profile_chemical_reactivity("O=C(Cl)c1ccccc1").tier == "INDISCRIMINATE_ELECTROPHILE_OR_REACTIVE_NUISANCE"
     assert profile_chemical_reactivity("O=C1NC(=S)SC1=Cc2ccccc2").tier == "INDISCRIMINATE_ELECTROPHILE_OR_REACTIVE_NUISANCE"
     assert profile_chemical_reactivity("O=C1C=CC(=O)C=C1").tier == "INDISCRIMINATE_ELECTROPHILE_OR_REACTIVE_NUISANCE"
-    assert profile_chemical_reactivity("Cc1ccc(=O)n(-c2ccccc2)c1").tier == "NON_COVALENT_CLEAN"
+    assert profile_chemical_reactivity("Cc1ccc(=O)n(-c2ccccc2)c1").tier == "NO_ALERT_MATCHED"
 
     # Inject multiple XSS payloads via SD _Name and extra_fields into --html report
     xss1 = "</script><script>alert(1)</script>"
