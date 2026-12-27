@@ -248,7 +248,6 @@ def _parse_strict_nonneg_int(val: Any) -> int | None:
 _GTPS_RE = re.compile(
     r"(?i)(?:\[\s*35s\s*\]\s*-?\s*gtp|gtp\s*(?:gamma|γ|g)?\s*s\b|gtp\[s\]|gtp-gamma-s)"
 )
-_RADIOLIGAND_ISOTOPE_RE = re.compile(r"(?i)\[\s*(?:3h|125i|14c|35s)\s*\]")
 _TRACER_BINDING_RE = re.compile(
     r"(?i)(?:\b(?:radioligand|displac(?:e|ed|es|ing|ement)|competition\s+binding|competitive\s+binding|"
     r"ligand\s+binding|receptor\s+binding|binding\s+affinity|binding\s+constant|binding\s+activity|"
@@ -341,14 +340,10 @@ def classify_assay_modality_and_eligibility(
     has_gtps_signaling = bool(_GTPS_RE.search(text))
     has_functional_signaling = has_gtps_signaling or bool(_FUNCTIONAL_SIGNALING_RE.search(text))
     has_functional_enzyme = bool(_FUNCTIONAL_ENZYME_RE.search(text))
-    has_radioligand_tracer = (
-        bool(_RADIOLIGAND_ISOTOPE_RE.search(text))
-        and not has_gtps_signaling
-        and not has_functional_signaling
-        and not has_functional_enzyme
-    )
+    # Require explicit binding/displacement/radioligand wording (NEVER isotope notation alone,
+    # since [3H] also labels functional uptake, transport, DNA synthesis, and IP release assays!).
     is_tracer_or_competition_binding = (
-        (has_radioligand_tracer or bool(_TRACER_BINDING_RE.search(text)))
+        bool(_TRACER_BINDING_RE.search(text))
         and not has_functional_signaling
         and not has_functional_enzyme
     )
@@ -1318,7 +1313,7 @@ def _resolve_target_metadata(
     uid = uniprot_id.upper()
     failed: list[FailedQueryRecord] = []
     pagination_caps: list[str] = []
-    cached = cache.get_json("target_meta_v6", f"{uid}:{organism.lower()}")
+    cached = cache.get_json("target_meta_v7", f"{uid}:{organism.lower()}")
     if cached is not None:
         dyn_pairs = [(int(e["aid"]), str(e.get("role") or "primary_qhts")) for e in (cached.get("dynamic_pubchem_aids") or [])]
         return (
@@ -1670,7 +1665,7 @@ def _resolve_target_metadata(
     # NEVER cache partial/failed target metadata!
     if not failed:
         cache.set_json(
-            "target_meta_v6",
+            "target_meta_v7",
             f"{uid}:{organism.lower()}",
             {
                 "target_name": tname,
@@ -2816,6 +2811,7 @@ def audit_compound_target(
         )
         chembl_mols_checked = list(dict.fromkeys([*chembl_mols_to_query, *chembl_parents_to_query]))
         chembl_targets_queried: list[str] = []
+        chembl_records_found = 0
 
         if (chembl_mols_to_query or chembl_parents_to_query) and chembl_tids:
             query_specs: list[tuple[str, list[str]]] = []
@@ -2932,6 +2928,7 @@ def audit_compound_target(
                                 continue
                             seen_ev.add(k)
                             succeeded_records += 1
+                            chembl_records_found += 1
 
                             val = _parse_float(a.get("standard_value"))
                             units = str(a.get("standard_units") or "")
@@ -3085,6 +3082,21 @@ def audit_compound_target(
                         time.sleep(0.03)
                 if tid_ok:
                     chembl_targets_queried.append(tid)
+
+            # If ChEMBL /molecule.json omitted `molecule_hierarchy`, parent_molecule_chembl_id could
+            # not be queried; never certify complete absence when zero ChEMBL activities were found!
+            if (
+                identity.chembl_hierarchy_unverified
+                and not chembl_parents_to_query
+                and chembl_records_found == 0
+            ):
+                failed.append(
+                    FailedQueryRecord(
+                        source="chembl_hierarchy",
+                        endpoint=f"{','.join(chembl_mols_to_query)}:{','.join(chembl_tids)}",
+                        error="missing_molecule_hierarchy_cannot_verify_salt_absence",
+                    )
+                )
 
         # Deduplicate PubChem ChEMBL-mirror records at measurement level (e.g. AID 1693191 vs CHEMBL4688201)
         _deduplicate_chembl_pubchem_mirrors(evidence, chembl_sourced_pubchem_aids)

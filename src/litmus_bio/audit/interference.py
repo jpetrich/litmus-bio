@@ -411,7 +411,7 @@ def profile_assay_interference(
             cids_to_query = sorted(rel_map.keys())
             for cid in cids_to_query:
                 ckey = f"assaysummary:{cid}"
-                asum = local_cache.get_json("pubchem_assaysummary_v2", ckey)
+                asum = local_cache.get_json("pubchem_assaysummary_v3", ckey)
                 if asum is None:
                     res = http_get_json_resilient(
                         sess, f"{PUBCHEM_BASE}/compound/cid/{cid}/assaysummary/JSON", retries=4, timeout=25.0
@@ -420,32 +420,54 @@ def profile_assay_interference(
                         tbl = res.data.get("Table")
                         cols_obj = tbl.get("Columns") if isinstance(tbl, dict) else None
                         cols_list = cols_obj.get("Column") if isinstance(cols_obj, dict) else None
-                        norm_cols = (
-                            {str(c).strip().lower() for c in cols_list}
-                            if isinstance(cols_list, list)
-                            else set()
-                        )
-                        has_outcome_col = bool(norm_cols & {"activity outcome", "outcome"})
-                        if isinstance(cols_list, list) and "aid" in norm_cols and has_outcome_col:
-                            asum = res.data
-                            local_cache.set_json("pubchem_assaysummary_v2", ckey, asum)
-                        else:
-                            # Reject message-only / malformed / schema-incomplete HTTP 200 payloads (fail closed, NEVER cache!)
+                        rows_list = tbl.get("Row") if isinstance(tbl, dict) else None
+                        if not isinstance(cols_list, list) or (rows_list is not None and not isinstance(rows_list, list)):
                             failed.append(
                                 FailedQueryRecord(
                                     source="pubchem_assaysummary",
                                     endpoint=f"CID:{cid}",
-                                    error=(
-                                        "malformed_assaysummary_payload_missing_table"
-                                        if not isinstance(cols_list, list)
-                                        else "malformed_assaysummary_payload_missing_required_columns"
-                                    ),
+                                    error="malformed_assaysummary_payload_missing_table",
                                 )
                             )
                             continue
+                        col_idx_map = {str(c).strip().lower(): i for i, c in enumerate(cols_list)}
+                        aid_idx = col_idx_map.get("aid")
+                        outcome_idx = col_idx_map.get("activity outcome")
+                        if outcome_idx is None:
+                            outcome_idx = col_idx_map.get("outcome")
+                        if aid_idx is None or outcome_idx is None:
+                            failed.append(
+                                FailedQueryRecord(
+                                    source="pubchem_assaysummary",
+                                    endpoint=f"CID:{cid}",
+                                    error="malformed_assaysummary_payload_missing_required_columns",
+                                )
+                            )
+                            continue
+                        rows_valid = True
+                        for rw in rows_list or []:
+                            if not isinstance(rw, dict) or not isinstance(rw.get("Cell"), list):
+                                rows_valid = False
+                                break
+                            cells = rw["Cell"]
+                            if len(cells) < len(cols_list) or cells[aid_idx] is None or cells[outcome_idx] is None:
+                                rows_valid = False
+                                break
+                        if not rows_valid:
+                            # Reject truncated/malformed rows (fail closed, NEVER cache!)
+                            failed.append(
+                                FailedQueryRecord(
+                                    source="pubchem_assaysummary",
+                                    endpoint=f"CID:{cid}",
+                                    error="malformed_assaysummary_payload_truncated_row",
+                                )
+                            )
+                            continue
+                        asum = res.data
+                        local_cache.set_json("pubchem_assaysummary_v3", ckey, asum)
                     elif res.status_code == 404:
                         asum = {}
-                        local_cache.set_json("pubchem_assaysummary_v2", ckey, asum)
+                        local_cache.set_json("pubchem_assaysummary_v3", ckey, asum)
                     else:
                         # NEVER cache failed responses!
                         failed.append(
@@ -460,26 +482,26 @@ def profile_assay_interference(
                 cids_actually_queried.add(cid)
                 if not asum or "Table" not in asum:
                     continue
-                cols = asum["Table"]["Columns"]["Column"]
+                cols_norm = [str(c).strip().lower() for c in asum["Table"]["Columns"]["Column"]]
                 for rw in asum["Table"].get("Row") or []:
-                    vals = dict(zip(cols, rw.get("Cell") or [], strict=False))
-                    aid_str = str(vals.get("AID") or "")
+                    vals = dict(zip(cols_norm, rw.get("Cell") or [], strict=False))
+                    aid_str = str(vals.get("aid") or "")
                     if not aid_str.isdigit():
                         continue
                     aid = int(aid_str)
                     if aid not in remaining_aids:
                         continue
-                    raw_outcome = vals.get("Activity Outcome")
+                    raw_outcome = vals.get("activity outcome")
                     if raw_outcome is None:
-                        raw_outcome = vals.get("Outcome")
+                        raw_outcome = vals.get("outcome")
                     _record_row(
                         aid=aid,
                         cid=cid,
-                        sid=str(vals.get("SID") or raw_outcome or ""),
+                        sid=str(vals.get("sid") or raw_outcome or ""),
                         outcome=str(raw_outcome or "Unspecified"),
-                        ac50=_parse_float(vals.get("Activity Value [uM]")),
-                        comment=str(vals.get("Activity Name") or "") or None,
-                        fallback_name=str(vals.get("Assay Name") or "") or None,
+                        ac50=_parse_float(vals.get("activity value [um]")),
+                        comment=str(vals.get("activity name") or "") or None,
+                        fallback_name=str(vals.get("assay name") or "") or None,
                     )
 
         # Deduplicate tested_clean_inactive to one concise summary per (AID, CID) when that SAME

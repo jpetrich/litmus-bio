@@ -318,7 +318,7 @@ def test_litmus_gold_class7_contextual_interference(case: dict[str, Any], tmp_pa
                 "Row": rows,
             }
         }
-        cache.set_json("pubchem_assaysummary_v2", "assaysummary:40632", fake_asum)
+        cache.set_json("pubchem_assaysummary_v3", "assaysummary:40632", fake_asum)
         for aid, _, _ in case["aid_rows"]:
             sp = _SPEC_BY_AID[aid]
             cache.set_json("aid_metadata_v2", f"cs_meta_v2:{aid}", {**sp, "name": f"AID {aid}", "protocol_snippet": "verified"})
@@ -350,7 +350,7 @@ def test_litmus_gold_class7_contextual_interference(case: dict[str, Any], tmp_pa
             related_substances=rel_subs,
         )
         for i in range(n_rel):
-            cache.set_json("pubchem_assaysummary_v2", f"assaysummary:{1000 + i}", {})
+            cache.set_json("pubchem_assaysummary_v3", f"assaysummary:{1000 + i}", {})
         cache.set_json("aid_metadata_v2", "cs_meta_v2:589", {**_SPEC_BY_AID[589], "name": "AID 589", "protocol_snippet": "340/450"})
         prof = profile_assay_interference(ident, aids=[589], cache=cache)
         assert prof.coverage.related_cids_checked == case["expected_checked"]
@@ -428,7 +428,7 @@ def test_litmus_gold_class8_outages_and_cache_immunity(case: dict[str, Any], tmp
             hygiene=evaluate_chemical_hygiene(smi),
         )
         if case["scenario"] == "no_pubchem_aids":
-            cache.set_json("target_meta_v6", "P99999:homo sapiens", {"target_name": "Fake", "gene_symbol": "FAKE", "chembl_targets": ["CHEMBL9999"], "dynamic_pubchem_aids": [], "omitted_aids_count": 0, "pagination_caps": []})
+            cache.set_json("target_meta_v7", "P99999:homo sapiens", {"target_name": "Fake", "gene_symbol": "FAKE", "chembl_targets": ["CHEMBL9999"], "dynamic_pubchem_aids": [], "omitted_aids_count": 0, "pagination_caps": []})
             cache.set_json("rcsb_cocrystals_v4", "P99999:all", {"ligands": [], "entries_checked": 0})
             cache.set_json("bindingdb_uniprot_v2", "bdb:P99999:10000000", {"rows": []})
             ok_empty = HttpResult(ok=True, status_code=200, data={"activities": []}, error=None, url="https://chembl")
@@ -437,7 +437,7 @@ def test_litmus_gold_class8_outages_and_cache_immunity(case: dict[str, Any], tmp
             assert res.coverage.pubchem_aids_checked == []
             assert "pubchem_bioassay" not in res.coverage.sources_searched
         elif case["scenario"] == "pagination_cap":
-            cache.set_json("target_meta_v6", "P99999:homo sapiens", {"target_name": "Fake", "gene_symbol": "FAKE", "chembl_targets": ["CHEMBL9999"], "dynamic_pubchem_aids": [], "omitted_aids_count": 0, "pagination_caps": []})
+            cache.set_json("target_meta_v7", "P99999:homo sapiens", {"target_name": "Fake", "gene_symbol": "FAKE", "chembl_targets": ["CHEMBL9999"], "dynamic_pubchem_aids": [], "omitted_aids_count": 0, "pagination_caps": []})
             cache.set_json("rcsb_cocrystals_v4", "P99999:all", {"ligands": [], "entries_checked": 0})
             pages = [
                 HttpResult(
@@ -601,7 +601,7 @@ def test_litmus_gold_class10_mirror_deduplication(case: dict[str, Any], tmp_path
         )
         uid = "P15428" if 894 in case["aids_checked"] or case["chembl_assay"].startswith("CHEMBL1614") else "Q13526"
         cache.set_json(
-            "target_meta_v6",
+            "target_meta_v7",
             f"{uid}:homo sapiens",
             {
                 "target_name": "T",

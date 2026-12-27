@@ -799,11 +799,20 @@ def swap_plan_cmd(
             raise typer.BadParameter(str(exc)) from exc
         if raw_row.get("_structure_warnings"):
             sdf_structure_warnings.append(f"row_{idx}: {raw_row['_structure_warnings']}")
+        # Preserve ALL recognized identifier & structure columns so `build_swap_manifest`
+        # validates secondary InChIKey/SMILES columns and persists every ID type in the manifest!
         rec: dict[str, Any] = {
-            "smiles": str(raw_row.get(s_col) or "").strip(),
-            "label": lbl,
-            "id": str(raw_row.get(i_col) or f"row_{idx}").strip() if i_col else f"row_{idx}",
+            k: v
+            for k, v in raw_row.items()
+            if k != "_structure_warnings" and k.strip().lower() not in ("label", "group", "cluster")
         }
+        rec["label"] = lbl
+        if smiles_col is not None and s_col.strip().lower() not in {a.lower() for a in SWAP_SMILES_ALIASES}:
+            rec["smiles"] = str(raw_row.get(s_col) or "").strip()
+        if id_col is not None and i_col is not None:
+            rec["_primary_id_col"] = i_col
+            if i_col.strip().lower() not in {a.lower() for a in SWAP_ID_ALIASES}:
+                rec["id"] = str(raw_row.get(i_col) or f"row_{idx}").strip()
         if g_col and str(raw_row.get(g_col) or "").strip():
             rec["group"] = str(raw_row.get(g_col)).strip()
         rows.append(rec)

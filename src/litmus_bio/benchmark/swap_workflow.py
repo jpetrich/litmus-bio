@@ -47,7 +47,6 @@ from litmus_bio.chem.io import (
     SWAP_SMILES_ALIASES,
     extract_swap_identifiers,
     select_first_alias_value,
-    validate_unique_case_insensitive_keys,
 )
 from litmus_bio.chem.reactivity import profile_chemical_reactivity
 from litmus_bio.config import (
@@ -258,14 +257,24 @@ def build_swap_manifest(
         seen_parent_ik: set[str] = set()
         hygiene_failures: list[dict[str, Any]] = []
         duplicate_parents: list[str] = []
+        structure_conflicts: list[str] = []
+        seen_typed_ids: dict[str, dict[str, str]] = {}
+        duplicate_typed_ids: list[str] = []
 
         for idx, raw in enumerate(candidates):
-            validate_unique_case_insensitive_keys(raw.keys(), f"Candidate row {idx + 1}")
-            _, smi = select_first_alias_value(raw, SWAP_SMILES_ALIASES)
-            _, cid_label = select_first_alias_value(raw, SWAP_ID_ALIASES)
+            primary_id_hint = raw.get("_primary_id_col")
+            clean_raw = {k: v for k, v in raw.items() if k != "_primary_id_col"}
+            extracted = extract_swap_identifiers(clean_raw, row_label=f"Candidate row {idx + 1}")
+            _, smi = select_first_alias_value(clean_raw, SWAP_SMILES_ALIASES)
+            if isinstance(primary_id_hint, str) and primary_id_hint:
+                _, cid_label = select_first_alias_value(
+                    clean_raw, SWAP_ID_ALIASES, explicit_key=primary_id_hint
+                )
+            else:
+                _, cid_label = select_first_alias_value(clean_raw, SWAP_ID_ALIASES)
             if not cid_label:
                 cid_label = f"row_{idx + 1}"
-            low_raw = {str(k).strip().lower(): v for k, v in raw.items()}
+            low_raw = {str(k).strip().lower(): v for k, v in clean_raw.items()}
             lbl_raw = low_raw.get("label")
             if lbl_raw is None:
                 hold_reasons.append(f"Row {idx + 1} ({cid_label}) is missing binary `label`.")
@@ -289,31 +298,85 @@ def build_swap_manifest(
 
             p_ik = part.parent_inchikey
             p_smi = part.parent_canonical_smiles
+            assert p_ik and p_smi
+
+            # Validate ALL supplied structural columns (InChIKeys + secondary SMILES) against standardized structure!
+            row_struct_conflict = False
+            for col_k, ik_val in extracted["inchikeys"]:
+                if ik_val.upper() != p_ik.upper():
+                    structure_conflicts.append(
+                        f"row {idx + 1} ({cid_label}): {col_k}={ik_val!r} != standardized InChIKey {p_ik!r}"
+                    )
+                    row_struct_conflict = True
+            for col_k, other_smi in extracted["smiles"][1:]:
+                other_mol = Chem.MolFromSmiles(other_smi)
+                if other_mol is None:
+                    structure_conflicts.append(
+                        f"row {idx + 1} ({cid_label}): secondary SMILES column {col_k!r} is invalid ({other_smi!r})"
+                    )
+                    row_struct_conflict = True
+                    continue
+                try:
+                    other_part = classify_mixture_fragments(other_smi)
+                except ValueError:
+                    structure_conflicts.append(
+                        f"row {idx + 1} ({cid_label}): secondary SMILES column {col_k!r} failed standardization"
+                    )
+                    row_struct_conflict = True
+                    continue
+                if not other_part.parent_inchikey or other_part.parent_inchikey.upper() != p_ik.upper():
+                    structure_conflicts.append(
+                        f"row {idx + 1} ({cid_label}): {col_k} resolves to {other_part.parent_inchikey!r} != {p_ik!r}"
+                    )
+                    row_struct_conflict = True
+            if row_struct_conflict:
+                continue
+
             seen_parent_labels.setdefault(p_ik, set()).add(lbl)
             if p_ik in seen_parent_ik:
                 duplicate_parents.append(p_ik)
                 continue
             seen_parent_ik.add(p_ik)
 
+            # Preserve ALL recognized identifiers under their normalized column type in the hashed manifest
+            ident_map: dict[str, str] = {}
+            for col_k, id_val in extracted["ids"]:
+                col_low = col_k.strip().lower()
+                ident_map[col_low] = id_val
+                prev_ik = seen_typed_ids.setdefault(col_low, {}).get(id_val)
+                if prev_ik is not None and prev_ik != p_ik:
+                    duplicate_typed_ids.append(f"{col_k}={id_val!r}")
+                else:
+                    seen_typed_ids[col_low][id_val] = p_ik
+
             react = profile_chemical_reactivity(p_smi)
             group_val = str(low_raw.get("group") or low_raw.get("cluster") or "").strip() or None
-            cleaned.append(
-                {
-                    "id": cid_label,
-                    "smiles": p_smi,
-                    "raw_smiles": smi,
-                    "inchikey": p_ik,
-                    "connectivity": p_ik[:14],
-                    "label": lbl,
-                    "group": group_val,
-                    "reactivity_tier": react.tier,
-                    "warheads": list(react.warhead_names) + list(react.indiscriminate_alert_names),
-                    "max_pdb_tanimoto_intended": None,
-                    "max_pdb_tanimoto_control": None,
-                    "control_target_verdict": None,
-                }
-            )
+            cand_entry: dict[str, Any] = {
+                "id": cid_label,
+                "smiles": p_smi,
+                "raw_smiles": smi,
+                "inchikey": p_ik,
+                "connectivity": p_ik[:14],
+                "label": lbl,
+                "group": group_val,
+                "reactivity_tier": react.tier,
+                "warheads": list(react.warhead_names) + list(react.indiscriminate_alert_names),
+                "max_pdb_tanimoto_intended": None,
+                "max_pdb_tanimoto_control": None,
+                "control_target_verdict": None,
+            }
+            if ident_map:
+                cand_entry["identifiers"] = ident_map
+            cleaned.append(cand_entry)
 
+        if structure_conflicts:
+            hold_reasons.append(
+                f"{len(structure_conflicts)} candidate structural column conflict(s): {'; '.join(structure_conflicts[:3])}."
+            )
+        if duplicate_typed_ids:
+            hold_reasons.append(
+                f"Ambiguous duplicate identifier value(s) across distinct candidates: {sorted(set(duplicate_typed_ids))[:5]}."
+            )
         if hygiene_failures:
             hold_reasons.append(f"{len(hygiene_failures)} candidate(s) failed RDKit hygiene or mixture quarantine.")
         salt_conflicts = [ik for ik, labs in seen_parent_labels.items() if len(labs) > 1]
@@ -630,6 +693,8 @@ def evaluate_paired_swap(
     cand_by_ik: dict[str, int] = {}
     cand_by_id: dict[str, int] = {}
     cand_by_smi: dict[str, int] = {}
+    cand_by_typed_id: dict[str, dict[str, int]] = {}
+    ambiguous_typed_vals: dict[str, set[str]] = {}
     for idx, cand in enumerate(cands):
         ik = str(cand.get("inchikey") or "").strip().upper()
         cid = str(cand.get("id") or "").strip()
@@ -640,6 +705,21 @@ def evaluate_paired_swap(
             cand_by_id[cid] = idx
         if smi:
             cand_by_smi[smi] = idx
+        raw_idents = cand.get("identifiers")
+        if isinstance(raw_idents, dict):
+            for k_raw, v_raw in raw_idents.items():
+                k_low = str(k_raw).strip().lower()
+                v_str = str(v_raw or "").strip()
+                if not k_low or not v_str:
+                    continue
+                bucket = cand_by_typed_id.setdefault(k_low, {})
+                if v_str in bucket and bucket[v_str] != idx:
+                    ambiguous_typed_vals.setdefault(k_low, set()).add(v_str)
+                else:
+                    bucket[v_str] = idx
+    for k_low, bad_vals in ambiguous_typed_vals.items():
+        for bv in bad_vals:
+            cand_by_typed_id.get(k_low, {}).pop(bv, None)
 
     matched_by_idx: dict[int, dict[str, Any]] = {}
     sign = 1.0 if higher_is_better else -1.0
@@ -692,7 +772,11 @@ def evaluate_paired_swap(
 
         resolved_hits: dict[str, int] = {}
         for col_k, rid_val in id_fields:
-            if rid_val in cand_by_id:
+            col_low = col_k.strip().lower()
+            if col_low in cand_by_typed_id:
+                if rid_val in cand_by_typed_id[col_low]:
+                    resolved_hits[col_k] = cand_by_typed_id[col_low][rid_val]
+            elif rid_val in cand_by_id:
                 resolved_hits[col_k] = cand_by_id[rid_val]
         for col_k, ik_val in ik_fields:
             if ik_val in cand_by_ik:
@@ -718,6 +802,7 @@ def evaluate_paired_swap(
         # Verify EVERY supplied recognized identifier/structure column against the matched candidate!
         cand_ik = str(cand.get("inchikey") or "").strip().upper()
         cand_id = str(cand.get("id") or "").strip()
+        cand_idents = cand.get("identifiers") if isinstance(cand.get("identifiers"), dict) else {}
         for col_k, ik_val in ik_fields:
             if cand_ik and ik_val != cand_ik:
                 raise ValueError(
@@ -729,6 +814,14 @@ def evaluate_paired_swap(
                 raise ValueError(
                     f"Prediction row {row_num} resolved to {cand_id!r} ({cand_ik}), "
                     f"which contradicts supplied {col_k} InChIKey={smi_ik!r}."
+                )
+        for col_k, id_val in id_fields:
+            col_low = col_k.strip().lower()
+            expected_typed = str(cand_idents.get(col_low) or "").strip()
+            if expected_typed and id_val != expected_typed:
+                raise ValueError(
+                    f"Prediction row {row_num} resolved to {cand_id!r} ({cand_ik}), "
+                    f"which contradicts supplied {col_k}={id_val!r} (manifest expects {expected_typed!r})."
                 )
         matched_id_cols = {k for k in resolved_hits if k in {ck for ck, _ in id_fields}}
         if id_fields and not matched_id_cols and cand_id and not cand_id.startswith("row_"):
