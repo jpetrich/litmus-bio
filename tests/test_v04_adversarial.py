@@ -147,13 +147,13 @@ def test_adv02_bindingdb_readtimeout_html_503_fail_closed_and_empty_200_recovers
             rows, err = fetch_bindingdb_ligands_for_uniprot("P15428", client=client, cache=cache, retries=2)
             assert rows == [] and err is not None, bad_mode
             # Never cached on failure!
-            assert cache.get_json("bindingdb_uniprot_v1", "bdb:P15428:10000000") is None
+            assert cache.get_json("bindingdb_uniprot_v2", "bdb:P15428:10000000") is None
 
         # Once service returns valid empty 200 "", recovery succeeds cleanly!
         state["mode"] = "empty"
         rows_ok, err_ok = fetch_bindingdb_ligands_for_uniprot("P15428", client=client, cache=cache, retries=1)
         assert rows_ok == [] and err_ok is None
-        assert cache.get_json("bindingdb_uniprot_v1", "bdb:P15428:10000000") == {"rows": []}
+        assert cache.get_json("bindingdb_uniprot_v2", "bdb:P15428:10000000") == {"rows": []}
 
 
 def test_adv03_bindingdb_outage_degrades_audit_to_incomplete_coverage(tmp_path: Path) -> None:

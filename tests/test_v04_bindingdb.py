@@ -10,6 +10,7 @@ from rdkit import Chem
 
 from litmus_bio.audit import provenance as prov
 from litmus_bio.audit.bindingdb import (
+    BINDINGDB_CACHE_NAMESPACE,
     extract_patent_id,
     fetch_bindingdb_ligands_for_uniprot,
     parse_bindingdb_affinity,
@@ -155,7 +156,7 @@ def test_bindingdb_html_and_503_fail_closed_and_never_cached(tmp_path: Path) -> 
         assert rows_503 == [] and err_503 is not None
         assert "503" in err_503.error
         # Never cached
-        assert cache.get_json("bindingdb_uniprot_v1", "bdb:P15428:10000000") is None
+        assert cache.get_json(BINDINGDB_CACHE_NAMESPACE, "bdb:P15428:10000000") is None
 
 
 def test_bindingdb_ki_kd_biophysical_patent_and_mirror_dedup_and_privacy(tmp_path: Path) -> None:

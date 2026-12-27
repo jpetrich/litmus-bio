@@ -448,7 +448,7 @@ def test_v030_05_nonexistent_chain_1ivo_z_and_pagination_reconciliation(tmp_path
         _, _, _, _, _, _, disc_fail = prov._resolve_target_metadata("P99999", client=object(), cache=cache)  # type: ignore[arg-type]
     assert any(f.source == "pubchem_target_aids" and "ReadTimeout" in f.error for f in disc_fail)
     assert any(f.source == "pubchem_assay_summary" and "partial_summary_200" in f.error for f in disc_fail)
-    assert cache.get_json("target_meta_v5", "P99999:homo sapiens") is None
+    assert cache.get_json("target_meta_v6", "P99999:homo sapiens") is None
 
 
 # =============================================================================

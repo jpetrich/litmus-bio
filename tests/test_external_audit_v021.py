@@ -68,7 +68,7 @@ def test_ext01_viability_counterscreen_ineligible_cannot_confirm_active(tmp_path
         hygiene=evaluate_chemical_hygiene(smi),
     )
     cache.set_json(
-        "target_meta_v5",
+        "target_meta_v6",
         "Q92731:homo sapiens",
         {
             "target_name": "Estrogen receptor beta",
@@ -99,7 +99,7 @@ def test_ext01_viability_counterscreen_ineligible_cannot_confirm_active(tmp_path
         {"name": "Tox21 ER-beta cell viability counterscreen", "target": []},
     )
     cache.set_json("rcsb_cocrystals_v4", "Q92731:all", {"ligands": [], "entries_checked": 0})
-    cache.set_json("bindingdb_uniprot_v1", "bdb:Q92731:10000000", {"rows": []})
+    cache.set_json("bindingdb_uniprot_v2", "bdb:Q92731:10000000", {"rows": []})
 
     def _mock_aid(aid: int, **kw: Any):
         if aid == 1259380:
@@ -141,7 +141,7 @@ def test_ext02_high_conflict_assay_quarantined_to_ambiguous_attribution(tmp_path
         hygiene=evaluate_chemical_hygiene(smi),
     )
     cache.set_json(
-        "target_meta_v5",
+        "target_meta_v6",
         "P00352:homo sapiens",
         {
             "target_name": "Aldehyde dehydrogenase 1A1",
@@ -158,7 +158,7 @@ def test_ext02_high_conflict_assay_quarantined_to_ambiguous_attribution(tmp_path
         {"name": "qHTS Assay for Inhibitors of ALDH1A2", "target": [{"mol_id": {"protein_accession": "O94788"}}]},
     )
     cache.set_json("rcsb_cocrystals_v4", "P00352:all", {"ligands": [], "entries_checked": 0})
-    cache.set_json("bindingdb_uniprot_v1", "bdb:P00352:10000000", {"rows": []})
+    cache.set_json("bindingdb_uniprot_v2", "bdb:P00352:10000000", {"rows": []})
     high_c = TargetAnnotationConflict(
         assay_id="AID:2061314",
         requested_uniprot="P00352",
@@ -464,7 +464,7 @@ def test_ext10_cache_poisoning_immunity_403_503_partial200(tmp_path: Path) -> No
     c1 = LitmusCache(tmp_path / "t403.db")
     with httpx.Client(transport=httpx.MockTransport(_fake_403)) as s:
         *_, err = prov._resolve_target_metadata("P03372", client=s, cache=c1)
-    assert err and c1.get_json("target_meta_v5", "P03372:homo sapiens") is None
+    assert err and c1.get_json("target_meta_v6", "P03372:homo sapiens") is None
 
     # 10b. HTTP 503 in dataset.batch_fetch_pubchem_props -> NEVER caches valid: False!
     c2 = LitmusCache(tmp_path / "t503.db")
@@ -548,7 +548,7 @@ def test_ext10b_tromethamine_salt_and_typed_smiles_and_potency_invariant(tmp_pat
         related_substances=[RelatedSubstance(cid=991234567, smiles=smi + ".Cl", relationship="SINGLE_API_SALT_OR_SOLVATE")],
     )
     for cid, aid, out in [(123631, 585, "Active"), (991234567, 584, "Inactive")]:
-        c4.set_json("pubchem_assaysummary", f"assaysummary:{cid}", {"Table": {"Columns": {"Column": ["AID", "SID", "Activity Outcome"]}, "Row": [{"Cell": [str(aid), "1", out]}]}})
+        c4.set_json("pubchem_assaysummary_v2", f"assaysummary:{cid}", {"Table": {"Columns": {"Column": ["AID", "SID", "Activity Outcome"]}, "Row": [{"Cell": [str(aid), "1", out]}]}})
     with (
         patch.object(inter_mod, "verify_counter_screen_metadata", side_effect=lambda aid, **kw: (inter_mod._SPEC_BY_AID[aid], None)),
         patch.object(inter_mod, "PUBCHEM_AID_CACHE_DIR", tmp_path),

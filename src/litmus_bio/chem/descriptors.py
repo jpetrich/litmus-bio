@@ -40,6 +40,7 @@ _ACIDIC_PKA_RULES: list[tuple[str, str, float]] = [
 _COMPILED_BASIC = [(n, Chem.MolFromSmarts(s), v) for n, s, v in _BASIC_PKA_RULES]
 _COMPILED_ACIDIC = [(n, Chem.MolFromSmarts(s), v) for n, s, v in _ACIDIC_PKA_RULES]
 _LARGEST_FRAGMENT = rdMolStandardize.LargestFragmentChooser()
+_UNCHARGER = rdMolStandardize.Uncharger()
 
 
 class CnsMpoResult(BaseModel):
@@ -81,7 +82,30 @@ def parse_and_standardize(smiles: str) -> Chem.Mol:
         raise ValueError(f"Invalid SMILES string: {smiles!r}")
     parent = _LARGEST_FRAGMENT.choose(mol)
     Chem.SanitizeMol(parent)
+    try:
+        parent = _UNCHARGER.uncharge(parent)
+        Chem.SanitizeMol(parent)
+    except ValueError:
+        pass
     return parent
+
+
+def _has_permanent_positive_charge(mol: Chem.Mol) -> bool:
+    """Detect permanent cations (e.g., quaternary ammonium/phosphonium/sulfonium), excluding zwitterionic dipolar groups like nitro/sulfoxide."""
+    return any(
+        a.GetFormalCharge() > 0
+        and a.GetTotalNumHs() == 0
+        and not any(nb.GetFormalCharge() < 0 for nb in a.GetNeighbors())
+        for a in mol.GetAtoms()
+    )
+
+
+def _has_permanent_negative_charge(mol: Chem.Mol) -> bool:
+    return any(
+        a.GetFormalCharge() < 0
+        and not any(nb.GetFormalCharge() > 0 for nb in a.GetNeighbors())
+        for a in mol.GetAtoms()
+    )
 
 
 def _estimate_pka_extrema(mol: Chem.Mol) -> tuple[float | None, float | None]:
@@ -93,11 +117,11 @@ def _estimate_pka_extrema(mol: Chem.Mol) -> tuple[float | None, float | None]:
 
 
 def estimate_charge_state_ph74(mol_or_smiles: Chem.Mol | str, ph: float = 7.4) -> ChargeStatePh74:
-    """Estimate dominant ionization state at physiological pH 7.4 using SMARTS pKa rules."""
+    """Estimate dominant ionization state at physiological pH 7.4 using SMARTS pKa rules and permanent charge."""
     mol = parse_and_standardize(mol_or_smiles) if isinstance(mol_or_smiles, str) else mol_or_smiles
     most_basic, most_acidic = _estimate_pka_extrema(mol)
-    cationic = most_basic is not None and most_basic > ph
-    anionic = most_acidic is not None and most_acidic < ph
+    cationic = _has_permanent_positive_charge(mol) or (most_basic is not None and most_basic > ph)
+    anionic = _has_permanent_negative_charge(mol) or (most_acidic is not None and most_acidic < ph)
     if cationic and anionic:
         return "zwitterionic"
     if anionic:
@@ -145,8 +169,10 @@ def compute_cns_mpo(mol_or_smiles: Chem.Mol | str, *, ph: float = 7.4) -> CnsMpo
     hbd = int(rdMolDescriptors.CalcNumHBD(mol))
 
     most_basic, most_acidic = _estimate_pka_extrema(mol)
-    cationic = most_basic is not None and most_basic > ph
-    anionic = most_acidic is not None and most_acidic < ph
+    perm_cat = _has_permanent_positive_charge(mol)
+    perm_an = _has_permanent_negative_charge(mol)
+    cationic = perm_cat or (most_basic is not None and most_basic > ph)
+    anionic = perm_an or (most_acidic is not None and most_acidic < ph)
     if cationic and anionic:
         charge_state: ChargeStatePh74 = "zwitterionic"
     elif anionic:
@@ -162,13 +188,19 @@ def compute_cns_mpo(mol_or_smiles: Chem.Mol | str, *, ph: float = 7.4) -> CnsMpo
     if most_acidic is not None:
         ion_ratio += 10.0 ** (ph - most_acidic)
     clogd = clogp - math.log10(ion_ratio)
+    if perm_cat:
+        # Permanent quaternary cations are constitutively ionized at pH 7.4
+        clogd = min(clogd, clogp - 3.0)
 
     t0_mw = _monotonic_desirability(mw, 360.0, 500.0)
     t0_clogp = _monotonic_desirability(clogp, 3.0, 5.0)
     t0_clogd = _monotonic_desirability(clogd, 2.0, 4.0)
     t0_tpsa = _tpsa_desirability(tpsa)
     t0_hbd = _monotonic_desirability(float(hbd), 0.5, 3.5)
-    t0_pka = 1.0 if most_basic is None else _monotonic_desirability(most_basic, 8.0, 10.0)
+    if perm_cat:
+        t0_pka = 0.0
+    else:
+        t0_pka = 1.0 if most_basic is None else _monotonic_desirability(most_basic, 8.0, 10.0)
 
     total = round(t0_mw + t0_clogp + t0_clogd + t0_tpsa + t0_hbd + t0_pka, 3)
     if total >= 4.0:

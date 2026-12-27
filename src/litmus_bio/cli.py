@@ -24,7 +24,11 @@ from litmus_bio.audit.provenance import (
     triage_compound_batch,
 )
 from litmus_bio.benchmark.baselines import check_benchmark_shortcuts
-from litmus_bio.benchmark.swap_workflow import build_swap_manifest, evaluate_paired_swap
+from litmus_bio.benchmark.swap_workflow import (
+    build_swap_manifest,
+    compute_manifest_sha256,
+    evaluate_paired_swap,
+)
 from litmus_bio.chem.io import is_parquet_path, is_sdf_path, read_tabular_records
 from litmus_bio.config import resolve_benchmarks_dir
 
@@ -73,15 +77,35 @@ def _interactive_spinner(message: str, *, as_json: bool) -> Iterator[None]:
         yield
 
 
+def _validate_unique_headers(headers: list[str], source_label: str) -> None:
+    """Reject case-insensitive duplicate headers (e.g., both `inchikey` and `InChIKey`) fail-closed."""
+    seen: dict[str, str] = {}
+    dups: list[str] = []
+    for h in headers:
+        low = h.strip().lower()
+        if not low:
+            continue
+        if low in seen:
+            dups.append(f"{seen[low]!r} vs {h!r}")
+        else:
+            seen[low] = h
+    if dups:
+        raise typer.BadParameter(
+            f"Ambiguous duplicate column header(s) in {source_label}: {', '.join(dups)}."
+        )
+
+
 def _match_column(headers: list[str], explicit: str | None, aliases: tuple[str, ...]) -> str | None:
     if explicit is not None:
         if explicit in headers:
             return explicit
-        low_map = {h.lower(): h for h in headers}
-        if explicit.lower() in low_map:
-            return low_map[explicit.lower()]
+        low_map = {h.strip().lower(): h for h in headers}
+        if explicit.strip().lower() in low_map:
+            return low_map[explicit.strip().lower()]
         return None
-    low_map = {h.strip().lower(): h for h in headers}
+    low_map: dict[str, str] = {}
+    for h in headers:
+        low_map.setdefault(h.strip().lower(), h)
     for alias in aliases:
         if alias.lower() in low_map:
             return low_map[alias.lower()]
@@ -154,12 +178,9 @@ def _read_triage_input_file(
                 nm_val = str(raw_row.get(n_col) or "").strip() if n_col else ""
                 src_fields: dict[str, str] = {}
                 for k, v in raw_row.items():
-                    if k in ("_structure_warnings", "_sd_smiles_tag"):
+                    if k == "_structure_warnings":
                         continue
                     src_fields[k] = str(v or "")
-                if "_sd_smiles_tag" in raw_row:
-                    # Preserve the raw SD tag verbatim in source properties while keeping 3D molblock authoritative for query!
-                    src_fields["smiles"] = str(raw_row["_sd_smiles_tag"])
                 entry = {
                     "compound": _structure_query(q_val),
                     "_source_fields": src_fields,
@@ -172,6 +193,7 @@ def _read_triage_input_file(
                 rows.append(entry)
             return rows, headers
 
+        _validate_unique_headers(headers, str(input_path))
         q_col = _match_column(headers, smiles_col, _QUERY_COL_ALIASES)
         if q_col is None:
             raise typer.BadParameter(
@@ -202,6 +224,7 @@ def _read_triage_input_file(
         headers = list(reader.fieldnames or [])
         if not headers:
             raise typer.BadParameter(f"Input file {input_path} has no header row.")
+        _validate_unique_headers(headers, str(input_path))
         q_col = _match_column(headers, smiles_col, _QUERY_COL_ALIASES)
         if q_col is None:
             raise typer.BadParameter(
@@ -435,6 +458,7 @@ def triage_cmd(
             "litmus_inchikey",
             "litmus_display_name",
             "litmus_synonym_warnings",
+            "litmus_structure_warnings",
             "litmus_functional_confirmed",
             "litmus_biophysical_confirmed",
             "litmus_structural_contact",
@@ -461,6 +485,7 @@ def triage_cmd(
                     "litmus_inchikey": item.parent_inchikey or "",
                     "litmus_display_name": item.display_name or "",
                     "litmus_synonym_warnings": " | ".join(w.message for w in item.synonym_warnings),
+                    "litmus_structure_warnings": " | ".join(item.structure_warnings),
                     "litmus_functional_confirmed": item.functional_activity_confirmed,
                     "litmus_biophysical_confirmed": item.biophysical_binding_confirmed,
                     "litmus_structural_contact": item.structural_direct_contact_confirmed,
@@ -557,7 +582,11 @@ def check_shortcut_cmd(
         raw_rows, headers = read_tabular_records(input_file)
     except (FileNotFoundError, ValueError) as exc:
         raise typer.BadParameter(str(exc)) from exc
-    s_col = _match_column(headers, smiles_col, ("smiles", "canonical_smiles", "isomeric_smiles"))
+    _validate_unique_headers(headers, str(input_file))
+    if is_sdf_path(input_file) and smiles_col is None:
+        s_col = "smiles"
+    else:
+        s_col = _match_column(headers, smiles_col, ("smiles", "canonical_smiles", "isomeric_smiles"))
     l_col = _match_column(headers, label_col, _LABEL_COL_ALIASES)
     if s_col is None:
         raise typer.BadParameter(f"Could not find SMILES column in {headers}; pass --smiles-col.")
@@ -749,7 +778,12 @@ def swap_plan_cmd(
         raw_rows, headers = read_tabular_records(input_file)
     except (FileNotFoundError, ValueError) as exc:
         raise typer.BadParameter(str(exc)) from exc
-    s_col = _match_column(headers, smiles_col, ("smiles", "canonical_smiles", "isomeric_smiles"))
+    _validate_unique_headers(headers, str(input_file))
+    if is_sdf_path(input_file) and smiles_col is None:
+        # 3D/molblock SMILES is always authoritative for SDF/SDF.GZ inputs!
+        s_col = "smiles"
+    else:
+        s_col = _match_column(headers, smiles_col, ("smiles", "canonical_smiles", "isomeric_smiles"))
     l_col = _match_column(headers, label_col, _LABEL_COL_ALIASES)
     if s_col is None:
         raise typer.BadParameter(f"Could not find SMILES column in {headers}; pass --smiles-col.")
@@ -760,11 +794,14 @@ def swap_plan_cmd(
     if group_col is not None and g_col is None:
         raise typer.BadParameter(f"Specified --group-col {group_col!r} not found in {headers}.")
     rows: list[dict[str, Any]] = []
+    sdf_structure_warnings: list[str] = []
     for idx, raw_row in enumerate(raw_rows, 1):
         try:
             lbl = _parse_binary_label(raw_row.get(l_col))
         except ValueError as exc:
             raise typer.BadParameter(str(exc)) from exc
+        if raw_row.get("_structure_warnings"):
+            sdf_structure_warnings.append(f"row_{idx}: {raw_row['_structure_warnings']}")
         rec: dict[str, Any] = {
             "smiles": str(raw_row.get(s_col) or "").strip(),
             "label": lbl,
@@ -788,6 +825,12 @@ def swap_plan_cmd(
             check_reciprocal_provenance=not skip_reciprocal_check,
             include_bindingdb=not no_bindingdb,
         )
+    if sdf_structure_warnings:
+        manifest.setdefault("warnings", []).append(
+            f"{len(sdf_structure_warnings)} SDF row(s) had SD structure tags disagreeing with molblock; "
+            "kept authoritative molblock structures."
+        )
+        manifest["manifest_sha256"] = compute_manifest_sha256(manifest)
 
     if output_file is not None:
         output_file.parent.mkdir(parents=True, exist_ok=True)
@@ -833,19 +876,29 @@ def score_swap_cmd(
         raw_preds, headers = read_tabular_records(predictions_file)
     except (FileNotFoundError, ValueError) as exc:
         raise typer.BadParameter(str(exc)) from exc
-    if score_intended_col not in headers or score_control_col not in headers:
+    _validate_unique_headers(headers, str(predictions_file))
+    si_col = _match_column(headers, score_intended_col, (score_intended_col,))
+    sc_col = _match_column(headers, score_control_col, (score_control_col,))
+    if si_col is None or sc_col is None:
         raise typer.BadParameter(
             f"Predictions file must contain {score_intended_col!r} and {score_control_col!r} (found: {headers})."
         )
+    id_col = _match_column(headers, None, ("id", "_Name", "name", "compound_id", "mol_id"))
+    ik_col = _match_column(headers, None, ("inchikey", "parent_inchikey", "inchi_key"))
+    smi_col = (
+        "smiles"
+        if is_sdf_path(predictions_file)
+        else _match_column(headers, None, ("smiles", "canonical_smiles", "isomeric_smiles"))
+    )
     preds: list[dict[str, Any]] = []
     for raw_row in raw_preds:
         preds.append(
             {
-                "id": raw_row.get("id") or raw_row.get("_Name") or raw_row.get("name"),
-                "inchikey": raw_row.get("inchikey") or raw_row.get("parent_inchikey"),
-                "smiles": raw_row.get("smiles") or raw_row.get("canonical_smiles"),
-                "score_intended": raw_row.get(score_intended_col),
-                "score_control": raw_row.get(score_control_col),
+                "id": raw_row.get(id_col) if id_col else None,
+                "inchikey": raw_row.get(ik_col) if ik_col else None,
+                "smiles": raw_row.get(smi_col) if smi_col else None,
+                "score_intended": raw_row.get(si_col),
+                "score_control": raw_row.get(sc_col),
             }
         )
 
@@ -913,6 +966,8 @@ def score_swap_cmd(
     console.print(cal_tbl)
     if cal.get("calibration_note"):
         console.print(f"[dim]{cal['calibration_note']}[/dim]")
+    for mw in report.get("manifest_warnings") or []:
+        console.print(f"[yellow]WARNING:[/yellow] {mw}", markup=True)
 
 
 if __name__ == "__main__":

@@ -244,6 +244,17 @@ def _parse_strict_nonneg_int(val: Any) -> int | None:
     return int(val)
 
 
+_DISPLACEMENT_BINDING_RE = re.compile(
+    r"(?i)\b(?:displacement|displacing|radioligand|competition\s+binding|competitive\s+binding|"
+    r"ligand\s+binding|receptor\s+binding|binding\s+affinity|affinity\s+(?:for|at|to))\b"
+)
+_FUNCTIONAL_ENZYME_RE = re.compile(
+    r"(?i)\b(?:enzyme\s+inhibition|enzymatic|catalytic|substrate\s+turnover|phosphorylation|"
+    r"kinase\s+activity|dehydrogenase\s+activity|second\s+messenger|camp|calcium\s+flux|"
+    r"gtp\s*gamma\s*s|functional\s+(?:assay|inhibition|activity|antagonis|agonis))\b"
+)
+
+
 def classify_assay_modality_and_eligibility(
     *,
     assay_title: str | None,
@@ -290,6 +301,11 @@ def classify_assay_modality_and_eligibility(
     if _VIABILITY_COUNTERSCREEN_RE.search(text):
         return ("counterscreen_viability_toxicity", "viability", False, "viability_or_counterscreen_assay")
 
+    is_displacement_binding = (
+        stype in ("KI", "KD", "IC50", "EC50", "AC50")
+        and bool(_DISPLACEMENT_BINDING_RE.search(text))
+        and not bool(_FUNCTIONAL_ENZYME_RE.search(text))
+    )
     # Detect explicit point-mutant constructs (e.g. ABL1 T315I, PIN1 C113A)
     mut_match = _MUTANT_TOKEN_RE.search(text)
     if mut_match and mut_match.group(1) not in {"H2O2", "IC50", "EC50", "AC50"}:
@@ -310,13 +326,13 @@ def classify_assay_modality_and_eligibility(
         mech = "redox"
     elif "endonuclease" in low or "nuclease" in low or "ap site" in low or "ape1" in low:
         mech = "endonuclease"
-    elif _BIOPHYSICAL_RE.search(text) or stype == "KD":
+    elif _BIOPHYSICAL_RE.search(text) or stype == "KD" or is_displacement_binding:
         mech = "biophysical_binding"
     else:
         mech = "inhibition"
 
     # Preserve construct identity in mech while classifying the measured endpoint independently.
-    if stype == "KD" or mech == "biophysical_binding":
+    if stype == "KD" or mech == "biophysical_binding" or is_displacement_binding:
         modality: AssayModality = "direct_biophysical_binding"
     elif mech in ("agonist", "antagonist"):
         modality = "functional_agonist_antagonist"
@@ -1236,7 +1252,7 @@ def _resolve_target_metadata(
     uid = uniprot_id.upper()
     failed: list[FailedQueryRecord] = []
     pagination_caps: list[str] = []
-    cached = cache.get_json("target_meta_v5", f"{uid}:{organism.lower()}")
+    cached = cache.get_json("target_meta_v6", f"{uid}:{organism.lower()}")
     if cached is not None:
         dyn_pairs = [(int(e["aid"]), str(e.get("role") or "primary_qhts")) for e in (cached.get("dynamic_pubchem_aids") or [])]
         return (
@@ -1268,42 +1284,137 @@ def _resolve_target_metadata(
     else:
         failed.append(FailedQueryRecord(source="uniprot", endpoint=uid, error="uniprot_fetch_failed"))
 
-    # 2. ChEMBL target mapping + strict SINGLE PROTEIN human verification!
-    chr_res = http_get_json_resilient(
-        client,
-        f"{CHEMBL_BASE}/target.json",
-        params={"target_components__accession": uid, "limit": 25},
-        retries=2,
-    )
-    if chr_res.ok and chr_res.data:
-        for t in chr_res.data.get("targets") or []:
+    # 2. ChEMBL target mapping (paginated across ALL pages + strict schema & SINGLE PROTEIN validation!)
+    fetched_chembl_targets_by_id: dict[str, dict[str, Any]] = {}
+    t_offset = 0
+    t_limit = 25
+    t_expected_total: int | None = None
+    seen_target_ids: set[str] = set()
+    max_target_pages = 20
+    for _tp in range(max_target_pages):
+        chr_res = http_get_json_resilient(
+            client,
+            f"{CHEMBL_BASE}/target.json",
+            params={"target_components__accession": uid, "limit": t_limit, "offset": t_offset},
+            retries=2,
+        )
+        if not chr_res.ok or not isinstance(chr_res.data, dict):
+            failed.append(
+                FailedQueryRecord(
+                    source="chembl_target",
+                    endpoint=f"{uid}:offset={t_offset}",
+                    error=chr_res.error or "failed",
+                )
+            )
+            break
+        raw_targets = chr_res.data.get("targets")
+        page_meta = chr_res.data.get("page_meta")
+        if not isinstance(raw_targets, list) or not isinstance(page_meta, dict):
+            failed.append(
+                FailedQueryRecord(
+                    source="chembl_target",
+                    endpoint=f"{uid}:offset={t_offset}",
+                    error="malformed_chembl_target_payload_missing_targets_or_page_meta",
+                )
+            )
+            break
+        raw_tot = page_meta.get("total_count")
+        if raw_tot is not None:
+            try:
+                page_tot = int(raw_tot)
+            except (TypeError, ValueError):
+                failed.append(
+                    FailedQueryRecord(
+                        source="chembl_target",
+                        endpoint=f"{uid}:offset={t_offset}",
+                        error=f"invalid_total_count:{raw_tot!r}",
+                    )
+                )
+                break
+            if t_expected_total is None:
+                t_expected_total = page_tot
+            elif t_expected_total != page_tot:
+                failed.append(
+                    FailedQueryRecord(
+                        source="chembl_target",
+                        endpoint=f"{uid}:offset={t_offset}",
+                        error=f"total_count_drift:{t_expected_total}_to_{page_tot}",
+                    )
+                )
+                break
+
+        new_in_page = 0
+        for t in raw_targets:
+            if not isinstance(t, dict):
+                continue
             tid = t.get("target_chembl_id")
-            if tid and str(tid) not in candidate_chembl_tids:
-                candidate_chembl_tids.append(str(tid))
-    else:
-        failed.append(FailedQueryRecord(source="chembl_target", endpoint=uid, error=chr_res.error or "failed"))
+            if tid:
+                tid_s = str(tid)
+                if tid_s not in seen_target_ids:
+                    seen_target_ids.add(tid_s)
+                    new_in_page += 1
+                fetched_chembl_targets_by_id[tid_s] = t
+                if tid_s not in candidate_chembl_tids:
+                    candidate_chembl_tids.append(tid_s)
+
+        has_next = bool(page_meta.get("next"))
+        if not raw_targets:
+            if has_next or (t_expected_total is not None and len(seen_target_ids) != t_expected_total):
+                failed.append(
+                    FailedQueryRecord(
+                        source="chembl_target",
+                        endpoint=f"{uid}:offset={t_offset}",
+                        error=f"truncated_target_pagination:unique_{len(seen_target_ids)}_of_{t_expected_total}",
+                    )
+                )
+            break
+        if new_in_page == 0:
+            failed.append(
+                FailedQueryRecord(
+                    source="chembl_target",
+                    endpoint=f"{uid}:offset={t_offset}",
+                    error="nonadvancing_chembl_target_page",
+                )
+            )
+            break
+        t_offset += len(raw_targets)
+        if not has_next:
+            if t_expected_total is not None and len(seen_target_ids) != t_expected_total:
+                failed.append(
+                    FailedQueryRecord(
+                        source="chembl_target",
+                        endpoint=f"{uid}:offset={t_offset}",
+                        error=f"incomplete_target_pagination:unique_{len(seen_target_ids)}_of_{t_expected_total}",
+                    )
+                )
+            break
+        if _tp == max_target_pages - 1 and has_next:
+            failed.append(
+                FailedQueryRecord(
+                    source="chembl_target",
+                    endpoint=f"{uid}:offset={t_offset}",
+                    error=f"chembl_target_pagination_cap_exceeded:{t_offset}",
+                )
+            )
 
     verified_chembl_tids: list[str] = []
     for tid in candidate_chembl_tids:
-        # Fast-path verification if target.json already gave full single-protein metadata
         t_ok = False
-        if chr_res.ok and chr_res.data:
-            for t in chr_res.data.get("targets") or []:
-                if t.get("target_chembl_id") == tid:
-                    ttype = str(t.get("target_type") or "").upper()
-                    org = str(t.get("organism") or "").strip().lower()
-                    accs = sorted(
-                        {
-                            str(comp.get("accession") or "").upper()
-                            for comp in (t.get("target_components") or [])
-                            if comp.get("accession")
-                        }
-                    )
-                    if ttype and org and accs:
-                        if ttype == "SINGLE PROTEIN" and org == organism.strip().lower() and accs == [uid]:
-                            verified_chembl_tids.append(tid)
-                        t_ok = True
-                    break
+        t = fetched_chembl_targets_by_id.get(tid)
+        if t is not None:
+            ttype = str(t.get("target_type") or "").upper()
+            org = str(t.get("organism") or "").strip().lower()
+            accs = sorted(
+                {
+                    str(comp.get("accession") or "").upper()
+                    for comp in (t.get("target_components") or [])
+                    if comp.get("accession")
+                }
+            )
+            if ttype and org and accs:
+                if ttype == "SINGLE PROTEIN" and org == organism.strip().lower() and accs == [uid]:
+                    verified_chembl_tids.append(tid)
+                t_ok = True
         if not t_ok:
             ok_v, v_err = _verify_chembl_single_protein_target(
                 tid, uid, organism=organism, client=client, cache=cache
@@ -1313,7 +1424,7 @@ def _resolve_target_metadata(
             elif ok_v:
                 verified_chembl_tids.append(tid)
 
-    # 3. Dynamic PubChem BioAssay AID discovery (never silently drops 403/5xx; tracks omitted caps!)
+    # 3. Dynamic PubChem BioAssay AID discovery (never silently drops 403/5xx or message-only HTTP 200!)
     dynamic_aids: list[tuple[int, str]] = []
     omitted_aids_count = 0
     if uid not in CURATED_TARGET_AIDS:
@@ -1324,9 +1435,21 @@ def _resolve_target_metadata(
             pr = http_get_json_resilient(
                 client, f"{PUBCHEM_BASE}/assay/target/accession/{acc}/aids/JSON", retries=2
             )
-            if pr.ok and pr.data:
-                for a in (pr.data.get("IdentifierList") or {}).get("AID") or []:
-                    cand_aids_set.add(int(a))
+            if pr.ok:
+                id_list_obj = pr.data.get("IdentifierList") if isinstance(pr.data, dict) else None
+                aid_list = id_list_obj.get("AID") if isinstance(id_list_obj, dict) else None
+                if isinstance(aid_list, list):
+                    for a in aid_list:
+                        cand_aids_set.add(int(a))
+                else:
+                    # Reject message-only / malformed HTTP 200 payloads (fail closed, NEVER cache!)
+                    failed.append(
+                        FailedQueryRecord(
+                            source="pubchem_target_aids",
+                            endpoint=acc,
+                            error="malformed_pubchem_aids_payload_missing_identifier_list",
+                        )
+                    )
             elif pr.status_code != 404:
                 # Timeout / connection errors have status_code=None -> MUST record as failure!
                 failed.append(FailedQueryRecord(source="pubchem_target_aids", endpoint=acc, error=pr.error or "failed"))
@@ -1360,8 +1483,8 @@ def _resolve_target_metadata(
                 params={"db": "pcassay", "term": q_term, "retmode": "json", "retmax": 100},
                 retries=2,
             )
-            if er.ok and er.data:
-                es_res = er.data.get("esearchresult") or {}
+            if er.ok and isinstance(er.data, dict) and isinstance(er.data.get("esearchresult"), dict):
+                es_res = er.data["esearchresult"]
                 idlist = es_res.get("idlist") or []
                 total_es = int(es_res.get("count") or len(idlist))
                 if total_es > len(idlist):
@@ -1481,7 +1604,7 @@ def _resolve_target_metadata(
     # NEVER cache partial/failed target metadata!
     if not failed:
         cache.set_json(
-            "target_meta_v5",
+            "target_meta_v6",
             f"{uid}:{organism.lower()}",
             {
                 "target_name": tname,
@@ -1810,8 +1933,10 @@ def _deduplicate_chembl_pubchem_mirrors(
 
 def _endpoint_bucket(item: AssayEvidenceItem) -> str:
     et = str(item.endpoint_type or "").strip().upper()
-    if et in ("KD", "KI"):
-        return "BIOPHYSICAL_BINDING"
+    if et == "KD":
+        return "KD"
+    if et == "KI":
+        return "KI"
     if et in ("IC50", "AC50"):
         return "IC50"
     if et == "EC50":
@@ -1855,11 +1980,19 @@ def _deduplicate_bindingdb_mirrors(
     - reference-less ±2% potency match ONLY when at least one record lacks citation metadata and
       BindingDB does not carry an unshared explicit `patent_id`.
     """
-    existing = [r for r in existing_records if r.source in ("chembl", "pubchem_bioassay") and not r.is_mirror_duplicate]
+    existing = [
+        r
+        for r in existing_records
+        if r.source in ("chembl", "pubchem_bioassay")
+        and not r.is_mirror_duplicate
+        and r.eligible_for_target_activity
+    ]
     if not existing or not bdb_items:
         return
     exact_tiers = {"EXACT_STEREO", "SINGLE_API_SALT_OR_SOLVATE"}
     for bdb in bdb_items:
+        if not bdb.eligible_for_target_activity:
+            continue
         bdb_is_exact = bdb.relationship in exact_tiers
         bdb_bucket = _endpoint_bucket(bdb)
         bdb_has_ref = bool(bdb.pmid or bdb.doi or bdb.patent_id)

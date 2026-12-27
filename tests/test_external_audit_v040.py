@@ -250,7 +250,7 @@ def test_v040_sdf_3d_structure_never_overwritten_and_strings_preserved(
     assert rows[0]["_source_fields"]["sample_id"] == "000712"
     assert rows[0]["_source_fields"]["CNNscore"] == "0.700"
     if tag_key is not None:
-        assert rows[0]["_source_fields"][tag_key] == "C[C@@H](O)c1ccccc1"
+        assert rows[0]["_source_fields"][f"sdf_tag_{tag_key}"] == "C[C@@H](O)c1ccccc1"
         assert "disagrees with 3D molblock" in str(rows[0].get("_structure_warnings") or "")
 
 

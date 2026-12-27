@@ -271,7 +271,7 @@ def compute_target_hash(
     *,
     target_slug: str,
     sequence: str,
-    cofactors: list[dict[str, str]] | None = None,
+    cofactors: list[dict[str, str] | str] | None = None,
     explicit_hash: str | None = None,
 ) -> str:
     """Compute canonical target_hash compatible with cached graveyard.db rows."""
@@ -279,7 +279,14 @@ def compute_target_hash(
         return explicit_hash
     if not cofactors:
         return hashlib.sha256(sequence.encode("utf-8")).hexdigest()
-    cof_tag = "+".join(c["ccd"] for c in cofactors)
+    cof_codes = [
+        (str(c["ccd"]) if isinstance(c, dict) else str(c)).strip().upper()
+        for c in cofactors
+        if (c.get("ccd") if isinstance(c, dict) else str(c).strip())
+    ]
+    if not cof_codes:
+        return hashlib.sha256(sequence.encode("utf-8")).hexdigest()
+    cof_tag = "+".join(cof_codes)
     return hashlib.sha256(f"{target_slug}:{cof_tag}:{sequence}".encode()).hexdigest()
 
 

@@ -72,6 +72,18 @@ def verify_manifest_signature(manifest: dict[str, Any]) -> bool:
     return str(expected) == compute_manifest_sha256(manifest)
 
 
+def _normalize_cofactor_codes(cofactors: Sequence[Any] | None) -> list[str]:
+    out: list[str] = []
+    for c in cofactors or []:
+        if isinstance(c, dict):
+            code = str(c.get("ccd") or "").strip().upper()
+        else:
+            code = str(c).strip().upper()
+        if code:
+            out.append(code)
+    return out
+
+
 def resolve_target_for_swap(
     uniprot_id: str,
     *,
@@ -81,7 +93,7 @@ def resolve_target_for_swap(
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Resolve target sequence, name, and target_hash from bundled target_specs.json or live UniProt."""
     uid = uniprot_id.strip().upper()
-    requested_cofactors = [c.strip().upper() for c in (cofactors or []) if str(c).strip()]
+    requested_cofactors = _normalize_cofactor_codes(cofactors)
 
     specs_path = resolve_target_specs_path()
     if specs_path is not None and specs_path.is_file():
@@ -96,14 +108,18 @@ def resolve_target_for_swap(
             if candidates:
                 chosen_slug, chosen = candidates[0]
                 for slug, spec in candidates:
-                    spec_cofs = [str(x).upper() for x in (spec.get("cofactors") or [])]
+                    spec_cofs = _normalize_cofactor_codes(spec.get("cofactors"))
                     if requested_cofactors and spec_cofs == requested_cofactors:
                         chosen_slug, chosen = slug, spec
                         break
                     if not requested_cofactors and "holo" in slug:
                         chosen_slug, chosen = slug, spec
                         break
-                eff_cofs = requested_cofactors if cofactors is not None else list(chosen.get("cofactors") or [])
+                eff_cofs = (
+                    requested_cofactors
+                    if cofactors is not None
+                    else _normalize_cofactor_codes(chosen.get("cofactors"))
+                )
                 seq = str(chosen["sequence"])
                 thash = compute_target_hash(target_slug=chosen_slug, sequence=seq, cofactors=eff_cofs)
                 return {
@@ -346,6 +362,7 @@ def build_swap_manifest(
         dual_actives: list[dict[str, Any]] = []
         control_active_negatives: list[dict[str, Any]] = []
         control_conflicting_positives: list[dict[str, Any]] = []
+        control_conflicting_negatives: list[dict[str, Any]] = []
         control_incomplete: list[str] = []
         n_control_confirmed_inactive = 0
         n_control_untested = 0
@@ -387,11 +404,12 @@ def build_swap_manifest(
                             "control_verdict": item.verdict,
                         }
                     )
-                elif row["label"] == 1 and item.verdict in (
+                elif item.verdict in (
                     "CONFLICTING_EXPERIMENTAL_EVIDENCE",
                     "AMBIGUOUS_TARGET_ATTRIBUTION",
                 ):
-                    control_conflicting_positives.append(
+                    target_list = control_conflicting_positives if row["label"] == 1 else control_conflicting_negatives
+                    target_list.append(
                         {
                             "id": row["id"],
                             "inchikey": row["inchikey"],
@@ -420,6 +438,11 @@ def build_swap_manifest(
             if control_conflicting_positives:
                 hold_reasons.append(
                     f"{len(control_conflicting_positives)} intended active(s) have conflicting/ambiguous control-target "
+                    f"provenance on {ctrl_uid}."
+                )
+            if control_conflicting_negatives:
+                hold_reasons.append(
+                    f"{len(control_conflicting_negatives)} intended negative(s) have conflicting/ambiguous control-target "
                     f"provenance on {ctrl_uid}."
                 )
 
@@ -500,6 +523,7 @@ def build_swap_manifest(
                 "n_control_untested": n_control_untested,
                 "n_control_active_negatives": len(control_active_negatives),
                 "n_control_conflicting_positives": len(control_conflicting_positives),
+                "n_control_conflicting_negatives": len(control_conflicting_negatives),
                 "n_close_analog_pairs": len(close_pairs),
             },
             "pdb_leakage_check": pdb_check_summary,
@@ -868,12 +892,19 @@ def evaluate_paired_swap(
         )
 
     exploratory_only = bool(manifest_status != "APPROVED_FOR_FOLDING" or len(missing_ids) > 0)
+    manifest_counts = manifest.get("counts") or {}
+    manifest_warnings = list(manifest.get("warnings") or [])
     return {
         "schema_version": "litmus_swap_score_v1",
         "evaluated_at_utc": datetime.now(UTC).isoformat(),
         "manifest_status": manifest_status,
         "exploratory_only": exploratory_only,
         "hold_reasons": hold_reasons,
+        "manifest_warnings": manifest_warnings,
+        "control_provenance": {
+            "n_control_confirmed_inactive": manifest_counts.get("n_control_confirmed_inactive"),
+            "n_control_untested": manifest_counts.get("n_control_untested"),
+        },
         "manifest_sha256": manifest.get("manifest_sha256"),
         "intended_uniprot": (manifest.get("intended_target") or {}).get("uniprot_id"),
         "control_uniprot": (manifest.get("control_target") or {}).get("uniprot_id"),

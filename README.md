@@ -179,7 +179,7 @@ Three practical takeaways stand out (full data, study-clustered close-analog Dif
 ## Documentation & Artifacts
 
 * [`docs/discrimination_benchmark.md`](docs/discrimination_benchmark.md) — Full 3-regime benchmark ledger, protein-blind shortcut audits, paired protein-swap matrices, and 95% confidence intervals.
-* [`docs/litmus_gold_validation.md`](docs/litmus_gold_validation.md) — Contract regression suite (`310` offline tests across Python 3.11–3.13 + `18` unmocked `@pytest.mark.live` API canaries).
+* [`docs/litmus_gold_validation.md`](docs/litmus_gold_validation.md) — Contract regression suite (`336` offline tests across Python 3.11–3.13 + `18` unmocked `@pytest.mark.live` API canaries).
 * [`docs/case_study_15pgdh.md`](docs/case_study_15pgdh.md) & [`docs/cro_rfq_pirfenidone_15pgdh.md`](docs/cro_rfq_pirfenidone_15pgdh.md) — End-to-end provenance re-audit of `15-PGDH` candidates and 1-page orthogonal LC-MS/MS wet-lab protocol.
 * [`viewer/litmus_explorer.html`](viewer/litmus_explorer.html) — Standalone `3Dmol.js` WebGL pose explorer.
 * [`THIRD_PARTY_DATA.md`](THIRD_PARTY_DATA.md) — Upstream attribution and licensing terms for PubChem, ChEMBL (CC BY-SA 3.0), BindingDB (CC BY 4.0 for BindingDB-curated records), UniProt, and RCSB PDB records.

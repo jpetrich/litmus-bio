@@ -411,17 +411,31 @@ def profile_assay_interference(
             cids_to_query = sorted(rel_map.keys())
             for cid in cids_to_query:
                 ckey = f"assaysummary:{cid}"
-                asum = local_cache.get_json("pubchem_assaysummary", ckey)
+                asum = local_cache.get_json("pubchem_assaysummary_v2", ckey)
                 if asum is None:
                     res = http_get_json_resilient(
                         sess, f"{PUBCHEM_BASE}/compound/cid/{cid}/assaysummary/JSON", retries=4, timeout=25.0
                     )
-                    if res.ok and res.data:
-                        asum = res.data
-                        local_cache.set_json("pubchem_assaysummary", ckey, asum)
+                    if res.ok and isinstance(res.data, dict):
+                        tbl = res.data.get("Table")
+                        cols_obj = tbl.get("Columns") if isinstance(tbl, dict) else None
+                        cols_list = cols_obj.get("Column") if isinstance(cols_obj, dict) else None
+                        if isinstance(cols_list, list):
+                            asum = res.data
+                            local_cache.set_json("pubchem_assaysummary_v2", ckey, asum)
+                        else:
+                            # Reject message-only / malformed HTTP 200 payloads (fail closed, NEVER cache!)
+                            failed.append(
+                                FailedQueryRecord(
+                                    source="pubchem_assaysummary",
+                                    endpoint=f"CID:{cid}",
+                                    error="malformed_assaysummary_payload_missing_table",
+                                )
+                            )
+                            continue
                     elif res.status_code == 404:
                         asum = {}
-                        local_cache.set_json("pubchem_assaysummary", ckey, asum)
+                        local_cache.set_json("pubchem_assaysummary_v2", ckey, asum)
                     else:
                         # NEVER cache failed responses!
                         failed.append(
@@ -455,14 +469,15 @@ def profile_assay_interference(
                         fallback_name=str(vals.get("Assay Name") or "") or None,
                     )
 
-        # Deduplicate tested_clean_inactive to one concise summary per (AID, CID) when not also active/inconclusive
-        flagged_aids = {h.assay_aid for h in (active_hits + inconclusive_hits)}
+        # Deduplicate tested_clean_inactive to one concise summary per (AID, CID) when that SAME
+        # (AID, CID) is not active/inconclusive — never let a different stereoisomer CID suppress exact clean!
+        flagged_aid_cids = {(h.assay_aid, h.matched_cid) for h in (active_hits + inconclusive_hits)}
         dedup_clean: list[InterferenceHit] = []
         seen_clean_aid_cid: set[tuple[int, int]] = set()
         for c_hit in clean_inactive:
-            if c_hit.assay_aid in flagged_aids:
-                continue
             key_ac = (c_hit.assay_aid, c_hit.matched_cid)
+            if key_ac in flagged_aid_cids:
+                continue
             if key_ac not in seen_clean_aid_cid:
                 seen_clean_aid_cid.add(key_ac)
                 dedup_clean.append(c_hit)

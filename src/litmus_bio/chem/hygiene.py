@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -156,11 +157,38 @@ def _is_standard_counterion_or_solvate(frag: Chem.Mol) -> bool:
     return False
 
 
-def _normalize_enhanced_stereo_groups(mol: Chem.Mol) -> tuple[Chem.Mol, list[str]]:
-    """Strip chiral tags on CXSMILES STEREO_AND (&, racemic) / STEREO_OR (o, relative/unknown) groups.
+_CXSMILES_EXT_RE = re.compile(r"\s+\|([^|]+)\|\s*$")
 
-    Ensures `[C@@H] ... |&1:11|` and `[C@H] ... |&1:11|` canonicalize to the exact same
-    non-absolute representation before fragment splitting or InChIKey generation.
+
+def _has_cxsmiles_relative_stereo(raw_smiles: str, mol: Chem.Mol) -> bool:
+    """Detect ChemAxon CXSMILES `|r|` / `|r:...|` relative stereoconfiguration on chiral molecules.
+
+    RDKit parses `|r|` without populating `mol.GetStereoGroups()`, leaving `@`/`@@` chiral tags
+    intact. Checking the raw CXSMILES extension block prevents relative-only structures from
+    masquerading as verified absolute stereoisomers.
+    """
+    m = _CXSMILES_EXT_RE.search(raw_smiles)
+    if not m:
+        return False
+    block = re.sub(r"\([^)]*\)", "", m.group(1))
+    tokens = [tok.strip() for tok in block.split(",") if tok.strip()]
+    has_r = any(tok == "r" or tok.startswith("r:") for tok in tokens)
+    has_abs = any(tok == "a" or tok.startswith("a:") for tok in tokens)
+    if not has_r or has_abs:
+        return False
+    core_smiles = raw_smiles[: m.start()]
+    has_chiral = ("@" in core_smiles) or any(
+        a.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED for a in mol.GetAtoms()
+    )
+    return has_chiral
+
+
+def _normalize_enhanced_stereo_groups(mol: Chem.Mol, *, raw_smiles: str = "") -> tuple[Chem.Mol, list[str]]:
+    """Strip chiral tags on CXSMILES STEREO_AND (&), STEREO_OR (o), and molecule-level relative `|r|` groups.
+
+    Ensures `[C@@H] ... |&1:11|`, `[C@H] ... |&1:11|`, and relative-only `|r|` chiral structures
+    canonicalize cleanly to a non-absolute representation and never match verified absolute
+    stereoisomers as `EXACT_STEREO`.
     """
     groups = list(mol.GetStereoGroups())
     non_abs_types: list[str] = []
@@ -175,6 +203,12 @@ def _normalize_enhanced_stereo_groups(mol: Chem.Mol) -> tuple[Chem.Mol, list[str
                 non_abs_atom_idxs.add(atom.GetIdx())
         else:
             abs_groups.append(g)
+
+    if raw_smiles and _has_cxsmiles_relative_stereo(raw_smiles, mol):
+        non_abs_types.append("RELATIVE_STEREO_R")
+        for atom in mol.GetAtoms():
+            if atom.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED:
+                non_abs_atom_idxs.add(atom.GetIdx())
 
     if not non_abs_types:
         return mol, []
@@ -198,7 +232,7 @@ def classify_mixture_fragments(smiles: str) -> FragmentClassification:
     if raw_mol is None:
         raise ValueError(f"Invalid SMILES: {smiles!r}")
 
-    mol, enh_groups = _normalize_enhanced_stereo_groups(raw_mol)
+    mol, enh_groups = _normalize_enhanced_stereo_groups(raw_mol, raw_smiles=smiles)
 
     frags = list(Chem.GetMolFrags(mol, asMols=True, sanitizeFrags=True))
     if len(frags) == 1:

@@ -27,6 +27,7 @@ import time
 from typing import Any
 
 import httpx
+from rdkit import Chem
 
 from litmus_bio.audit.models import AssayEvidenceItem, AssayModality, FailedQueryRecord
 from litmus_bio.cache import LitmusCache
@@ -45,7 +46,7 @@ _UNIPROT_ACC_RE = re.compile(
 )
 _RECOGNIZED_BINDINGDB_ENDPOINTS: frozenset[str] = frozenset({"KI", "KD", "IC50", "EC50", "KON", "KOFF"})
 
-BINDINGDB_CACHE_NAMESPACE = "bindingdb_uniprot_v1"
+BINDINGDB_CACHE_NAMESPACE = "bindingdb_uniprot_v2"
 
 
 def extract_patent_id(*fields: str | None) -> str | None:
@@ -141,7 +142,7 @@ def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
         raw_affs = [raw_affs]
     if not isinstance(raw_affs, list):
         return None
-    if expected_hits is not None and expected_hits > 0 and len(raw_affs) == 0:
+    if expected_hits is not None and expected_hits != len(raw_affs):
         return None
 
     normalized: list[dict[str, Any]] = []
@@ -149,7 +150,7 @@ def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
         if not isinstance(row, dict):
             return None
         smi = str(row.get("smile") or row.get("smiles") or row.get("bdb.smile") or "").strip()
-        if not smi:
+        if not smi or Chem.MolFromSmiles(smi) is None:
             return None
         monomer_id = str(row.get("monomerid") or row.get("bdb.monomerid") or "").strip()
         aff_type = str(row.get("affinity_type") or row.get("bdb.affinity_type") or "").strip()
@@ -338,7 +339,7 @@ def match_bindingdb_records_for_identity(
         return []
 
     out: list[AssayEvidenceItem] = []
-    seen: set[tuple[str, str, str, str, str]] = set()
+    seen: set[tuple[Any, ...]] = set()
     for row in cand_rows:
         row_smi = str(row.get("smiles") or "").strip()
         try:
@@ -370,7 +371,22 @@ def match_bindingdb_records_for_identity(
             raw_pat = None
         patent_id = extract_patent_id(raw_pat, pmid, doi)
 
-        dedup_key = (monomer_id, atype.upper(), aff_raw, str(pmid or ""), str(doi or patent_id or ""))
+        dedup_key = (
+            monomer_id,
+            query_raw,
+            target_name,
+            modality,
+            mech,
+            eligible,
+            str(inelig_reason or ""),
+            rel,
+            atype.upper(),
+            str(std_rel or ""),
+            aff_raw,
+            str(pmid or ""),
+            str(doi or ""),
+            str(patent_id or ""),
+        )
         if dedup_key in seen:
             continue
         seen.add(dedup_key)
@@ -417,4 +433,17 @@ def match_bindingdb_records_for_identity(
                 url=url,
             )
         )
+    out.sort(
+        key=lambda r: (
+            r.assay_id,
+            r.endpoint_type or "",
+            r.mechanism_class or "",
+            r.outcome,
+            r.ac50_um if r.ac50_um is not None else -1.0,
+            not r.eligible_for_target_activity,
+            r.ineligibility_reason or "",
+            r.substance_or_activity_id or "",
+            r.assay_name or "",
+        )
+    )
     return out

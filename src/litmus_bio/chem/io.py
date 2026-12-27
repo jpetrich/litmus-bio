@@ -54,13 +54,21 @@ def _compare_smiles_inchikey(smi_a: str, smi_b: str) -> tuple[str | None, str | 
     return ika, ikb, ika != ikb
 
 
+_COLLIDING_SDF_TAG_NAMES: frozenset[str] = frozenset(
+    {"smiles", "canonical_smiles", "isomeric_smiles", "inchikey", "inchi_key"}
+)
+
+
 def read_sdf_records(input_path: Path) -> tuple[list[dict[str, str]], list[str]]:
     """Read `.sdf` or `.sdf.gz` via RDKit `ForwardSDMolSupplier`.
 
     Guarantees:
-    - 3D-molblock-derived structure (`smiles`) is authoritative and is NEVER overwritten by an SD tag
-      named `smiles` / `SMILES` (disagreements emit an explicit `_structure_warnings` notice while
-      preserving the original SD property verbatim under `_sd_smiles_tag` / original tag name).
+    - 3D/molblock-derived structure (`smiles`) is ALWAYS authoritative and is NEVER overwritten by
+      an SD property named `smiles`/`SMILES`/`canonical_smiles`/`inchikey` (case-insensitively).
+    - Colliding structure-named SD properties are preserved verbatim under a `sdf_tag_<name>`
+      namespace (e.g., `sdf_tag_smiles`, `sdf_tag_SMILES`) so downstream CSV round-trips and
+      `swap-plan`/`triage`/`check-shortcut` never silently flip structures or create duplicate headers.
+    - Disagreements between any structure SD tag and the molblock emit `_structure_warnings`.
     - Reads SD properties strictly via `GetPropNames()` + `GetProp()` so leading zeros (`"000712"`)
       and trailing precision (`"0.700"`) are preserved verbatim as strings.
     """
@@ -93,14 +101,11 @@ def read_sdf_records(input_path: Path) -> tuple[list[dict[str, str]], list[str]]
                             f"SDF SD tag '{ks}' disagrees with 3D molblock structure "
                             f"(3D={ik_3d} vs tag={ik_tag}); kept authoritative 3D molblock structure."
                         )
-                if ks == "smiles":
-                    # Preserve verbatim SD property separately without ever overwriting 3D molblock structure!
-                    rec["_sd_smiles_tag"] = val
-                    continue
-                rec[ks] = val
-                if ks not in seen_keys:
-                    seen_keys.add(ks)
-                    prop_keys.append(ks)
+                out_key = f"sdf_tag_{ks}" if ks.lower() in _COLLIDING_SDF_TAG_NAMES else ks
+                rec[out_key] = val
+                if out_key not in seen_keys:
+                    seen_keys.add(out_key)
+                    prop_keys.append(out_key)
             if warnings:
                 rec["_structure_warnings"] = " | ".join(warnings)
             rows.append(rec)
