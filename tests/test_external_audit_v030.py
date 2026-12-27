@@ -205,7 +205,8 @@ def test_v030_03_opposite_enantiomer_cannot_inherit_id_or_vote(tmp_path: Path) -
                                 "standard_inchi_key": "WAPNOHKVXSQRX-MRXNPFEDSA-N",
                             },
                         }
-                    ]
+                    ],
+                    "page_meta": {"total_count": 1, "next": None},
                 },
                 error=None,
                 url=url,
@@ -258,7 +259,8 @@ def test_v030_03b_mismatched_supplied_name_uses_authoritative_name(tmp_path: Pat
                                 "standard_inchi_key": "BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
                             },
                         }
-                    ]
+                    ],
+                    "page_meta": {"total_count": 1, "next": None},
                 },
                 error=None,
                 url=url,

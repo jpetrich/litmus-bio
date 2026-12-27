@@ -230,7 +230,8 @@ def test_v031_02_stereospecific_name_vs_smiles_collision_and_display_name(tmp_pa
                                 "standard_inchi_key": fc.parent_inchikey,
                             },
                         }
-                    ]
+                    ],
+                    "page_meta": {"total_count": 1, "next": None},
                 },
                 None,
                 url,

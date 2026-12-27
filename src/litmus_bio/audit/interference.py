@@ -420,16 +420,26 @@ def profile_assay_interference(
                         tbl = res.data.get("Table")
                         cols_obj = tbl.get("Columns") if isinstance(tbl, dict) else None
                         cols_list = cols_obj.get("Column") if isinstance(cols_obj, dict) else None
-                        if isinstance(cols_list, list):
+                        norm_cols = (
+                            {str(c).strip().lower() for c in cols_list}
+                            if isinstance(cols_list, list)
+                            else set()
+                        )
+                        has_outcome_col = bool(norm_cols & {"activity outcome", "outcome"})
+                        if isinstance(cols_list, list) and "aid" in norm_cols and has_outcome_col:
                             asum = res.data
                             local_cache.set_json("pubchem_assaysummary_v2", ckey, asum)
                         else:
-                            # Reject message-only / malformed HTTP 200 payloads (fail closed, NEVER cache!)
+                            # Reject message-only / malformed / schema-incomplete HTTP 200 payloads (fail closed, NEVER cache!)
                             failed.append(
                                 FailedQueryRecord(
                                     source="pubchem_assaysummary",
                                     endpoint=f"CID:{cid}",
-                                    error="malformed_assaysummary_payload_missing_table",
+                                    error=(
+                                        "malformed_assaysummary_payload_missing_table"
+                                        if not isinstance(cols_list, list)
+                                        else "malformed_assaysummary_payload_missing_required_columns"
+                                    ),
                                 )
                             )
                             continue
@@ -459,11 +469,14 @@ def profile_assay_interference(
                     aid = int(aid_str)
                     if aid not in remaining_aids:
                         continue
+                    raw_outcome = vals.get("Activity Outcome")
+                    if raw_outcome is None:
+                        raw_outcome = vals.get("Outcome")
                     _record_row(
                         aid=aid,
                         cid=cid,
-                        sid=str(vals.get("SID") or vals.get("Activity Outcome") or ""),
-                        outcome=str(vals.get("Activity Outcome") or "Unspecified"),
+                        sid=str(vals.get("SID") or raw_outcome or ""),
+                        outcome=str(raw_outcome or "Unspecified"),
                         ac50=_parse_float(vals.get("Activity Value [uM]")),
                         comment=str(vals.get("Activity Name") or "") or None,
                         fallback_name=str(vals.get("Assay Name") or "") or None,

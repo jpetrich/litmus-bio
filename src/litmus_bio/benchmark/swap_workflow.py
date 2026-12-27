@@ -42,6 +42,13 @@ from litmus_bio.benchmark.stats import (
 from litmus_bio.cache import LitmusCache
 from litmus_bio.chem.hygiene import classify_mixture_fragments, evaluate_chemical_hygiene
 from litmus_bio.chem.identity import compute_morgan_tanimoto
+from litmus_bio.chem.io import (
+    SWAP_ID_ALIASES,
+    SWAP_SMILES_ALIASES,
+    extract_swap_identifiers,
+    select_first_alias_value,
+    validate_unique_case_insensitive_keys,
+)
 from litmus_bio.chem.reactivity import profile_chemical_reactivity
 from litmus_bio.config import (
     BOLTZ2_PDB_CUTOFF_DATE,
@@ -253,9 +260,13 @@ def build_swap_manifest(
         duplicate_parents: list[str] = []
 
         for idx, raw in enumerate(candidates):
-            smi = str(raw.get("smiles") or "").strip()
-            cid_label = str(raw.get("id") or raw.get("name") or f"row_{idx + 1}").strip()
-            lbl_raw = raw.get("label")
+            validate_unique_case_insensitive_keys(raw.keys(), f"Candidate row {idx + 1}")
+            _, smi = select_first_alias_value(raw, SWAP_SMILES_ALIASES)
+            _, cid_label = select_first_alias_value(raw, SWAP_ID_ALIASES)
+            if not cid_label:
+                cid_label = f"row_{idx + 1}"
+            low_raw = {str(k).strip().lower(): v for k, v in raw.items()}
+            lbl_raw = low_raw.get("label")
             if lbl_raw is None:
                 hold_reasons.append(f"Row {idx + 1} ({cid_label}) is missing binary `label`.")
                 continue
@@ -285,7 +296,7 @@ def build_swap_manifest(
             seen_parent_ik.add(p_ik)
 
             react = profile_chemical_reactivity(p_smi)
-            group_val = str(raw.get("group") or raw.get("cluster") or "").strip() or None
+            group_val = str(low_raw.get("group") or low_raw.get("cluster") or "").strip() or None
             cleaned.append(
                 {
                     "id": cid_label,
@@ -634,8 +645,10 @@ def evaluate_paired_swap(
     sign = 1.0 if higher_is_better else -1.0
 
     for row_num, row in enumerate(predictions, 1):
-        s_i = row.get("score_intended")
-        s_c = row.get("score_control")
+        extracted = extract_swap_identifiers(row, row_label=f"Prediction row {row_num}")
+        low_row = {str(k).strip().lower(): v for k, v in row.items()}
+        s_i = low_row.get("score_intended")
+        s_c = low_row.get("score_control")
         if s_i is None or s_c is None:
             continue
         try:
@@ -645,29 +658,50 @@ def evaluate_paired_swap(
         if not (math.isfinite(fi) and math.isfinite(fc)):
             continue
 
-        ik = str(row.get("inchikey") or "").strip().upper()
-        rid = str(row.get("id") or row.get("name") or "").strip()
-        smi = str(row.get("smiles") or "").strip()
-        smi_canon: str | None = None
-        smi_ik: str | None = None
-        if smi:
-            mol = Chem.MolFromSmiles(smi)
+        id_fields = extracted["ids"]
+        ik_fields = extracted["inchikeys"]
+        smi_fields = extracted["smiles"]
+
+        # Reject internal disagreements among multiple InChIKey columns on the same row
+        distinct_iks = {v for _, v in ik_fields}
+        if len(distinct_iks) > 1:
+            raise ValueError(
+                f"Prediction row {row_num} has contradictory InChIKey values: {dict(ik_fields)}"
+            )
+
+        parsed_smiles: list[tuple[str, str, str | None, str | None]] = []
+        for col_k, smi_val in smi_fields:
+            smi_canon: str | None = None
+            smi_ik: str | None = None
+            mol = Chem.MolFromSmiles(smi_val)
             if mol is not None:
                 smi_canon = Chem.MolToSmiles(mol, canonical=True, isomericSmiles=True)
                 try:
-                    smi_ik = classify_mixture_fragments(smi).parent_inchikey.upper()
+                    p_ik = classify_mixture_fragments(smi_val).parent_inchikey
+                    smi_ik = p_ik.upper() if p_ik else None
                 except ValueError:
                     pass
+            parsed_smiles.append((col_k, smi_val, smi_canon, smi_ik))
+
+        distinct_smi_iks = {sik for _, _, _, sik in parsed_smiles if sik}
+        if len(distinct_smi_iks) > 1:
+            raise ValueError(
+                f"Prediction row {row_num} has contradictory SMILES columns resolving to different InChIKeys: "
+                f"{sorted(distinct_smi_iks)}"
+            )
 
         resolved_hits: dict[str, int] = {}
-        if rid and rid in cand_by_id:
-            resolved_hits["id"] = cand_by_id[rid]
-        if ik and ik in cand_by_ik:
-            resolved_hits["inchikey"] = cand_by_ik[ik]
-        if smi_ik and smi_ik in cand_by_ik:
-            resolved_hits["smiles_inchikey"] = cand_by_ik[smi_ik]
-        elif smi_canon and smi_canon in cand_by_smi:
-            resolved_hits["smiles"] = cand_by_smi[smi_canon]
+        for col_k, rid_val in id_fields:
+            if rid_val in cand_by_id:
+                resolved_hits[col_k] = cand_by_id[rid_val]
+        for col_k, ik_val in ik_fields:
+            if ik_val in cand_by_ik:
+                resolved_hits[col_k] = cand_by_ik[ik_val]
+        for col_k, _smi_val, smi_canon, smi_ik in parsed_smiles:
+            if smi_ik and smi_ik in cand_by_ik:
+                resolved_hits[f"{col_k}_inchikey"] = cand_by_ik[smi_ik]
+            elif smi_canon and smi_canon in cand_by_smi:
+                resolved_hits[col_k] = cand_by_smi[smi_canon]
 
         if not resolved_hits:
             continue
@@ -681,19 +715,34 @@ def evaluate_paired_swap(
             )
         cand_idx = next(iter(distinct_indices))
         cand = cands[cand_idx]
-        # Also verify explicit non-matching secondary identifiers on the same row!
+        # Verify EVERY supplied recognized identifier/structure column against the matched candidate!
         cand_ik = str(cand.get("inchikey") or "").strip().upper()
         cand_id = str(cand.get("id") or "").strip()
-        if ik and cand_ik and ik != cand_ik:
-            raise ValueError(
-                f"Prediction row {row_num} id={rid!r} resolved to {cand_id!r} ({cand_ik}), "
-                f"which contradicts supplied inchikey={ik!r}."
-            )
-        if smi_ik and cand_ik and smi_ik != cand_ik:
-            raise ValueError(
-                f"Prediction row {row_num} id={rid!r} resolved to {cand_id!r} ({cand_ik}), "
-                f"which contradicts supplied smiles InChIKey={smi_ik!r}."
-            )
+        for col_k, ik_val in ik_fields:
+            if cand_ik and ik_val != cand_ik:
+                raise ValueError(
+                    f"Prediction row {row_num} resolved to {cand_id!r} ({cand_ik}), "
+                    f"which contradicts supplied {col_k}={ik_val!r}."
+                )
+        for col_k, _smi_val, _smi_canon, smi_ik in parsed_smiles:
+            if smi_ik and cand_ik and smi_ik != cand_ik:
+                raise ValueError(
+                    f"Prediction row {row_num} resolved to {cand_id!r} ({cand_ik}), "
+                    f"which contradicts supplied {col_k} InChIKey={smi_ik!r}."
+                )
+        matched_id_cols = {k for k in resolved_hits if k in {ck for ck, _ in id_fields}}
+        if id_fields and not matched_id_cols and cand_id and not cand_id.startswith("row_"):
+            strict_id_cols = [
+                (col_k, id_val)
+                for col_k, id_val in id_fields
+                if col_k.strip().lower() not in ("name", "_name") and id_val != cand_id
+            ]
+            if strict_id_cols:
+                bad_desc = ", ".join(f"{ck}={v!r}" for ck, v in strict_id_cols)
+                raise ValueError(
+                    f"Prediction row {row_num} resolved to {cand_id!r} ({cand_ik}), "
+                    f"which contradicts supplied identifier column(s): {bad_desc}."
+                )
 
         if cand_idx in matched_by_idx:
             raise ValueError(

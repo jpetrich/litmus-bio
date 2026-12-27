@@ -76,6 +76,7 @@ class ChemicalIdentity(BaseModel):
     inchikey_stereo_layer: str
     pubchem_cid: int | None = None
     chembl_id: str | None = None
+    parent_chembl_ids: list[str] = Field(default_factory=list)
     related_chembl_ids: list[str] = Field(default_factory=list)
     synonyms: list[str] = Field(default_factory=list)
     hygiene: HygieneReport
@@ -350,6 +351,9 @@ def resolve_chemical_identity(
     pubchem_cid: int | None = None
     submitted_cid: int | None = None
     chembl_id: str | None = None
+    submitted_chembl_id: str | None = None
+    submitted_parent_chembl_id: str | None = None
+    submitted_has_hierarchy: bool = False
     authoritative_name: str | None = None
     display_name = supplied_name or q
     synonyms: list[str] = []
@@ -360,6 +364,7 @@ def resolve_chemical_identity(
         elif qtype == "chembl_id":
             cid_upper = q.upper()
             chembl_id = cid_upper
+            submitted_chembl_id = cid_upper
             cached = local_cache.get_json("chembl_mol", cid_upper)
             if cached is None:
                 res = http_get_json_resilient(sess, f"{CHEMBL_BASE}/molecule/{cid_upper}.json")
@@ -370,6 +375,11 @@ def resolve_chemical_identity(
                     failed_lookups.append(f"ChEMBL:{cid_upper}:{res.error}")
             if cached:
                 raw_smiles = (cached.get("molecule_structures") or {}).get("canonical_smiles")
+                if "molecule_hierarchy" in cached:
+                    submitted_has_hierarchy = True
+                    hier = cached.get("molecule_hierarchy")
+                    if isinstance(hier, dict) and hier.get("parent_chembl_id"):
+                        submitted_parent_chembl_id = str(hier["parent_chembl_id"]).strip().upper() or None
                 if cached.get("pref_name"):
                     authoritative_name = str(cached["pref_name"])
                     display_name = authoritative_name
@@ -481,37 +491,124 @@ def resolve_chemical_identity(
                     pubchem_cid = int(pcids[0])
 
         # Cross-resolve ChEMBL ID & molecule hierarchy (parent + single-API salt/stereo siblings).
-        # CRITICAL v0.3.1a1 rule: primary `chembl_id` and `authoritative_name` MUST ONLY populate
-        # from EXACT_STEREO or same-stereo SINGLE_API_SALT_OR_SOLVATE (never from opposite enantiomers!).
-        related_chembl_ids: list[str] = [chembl_id] if chembl_id else []
+        # CRITICAL invariants:
+        # 1. Primary `chembl_id` and `authoritative_name` MUST ONLY populate from EXACT_STEREO or
+        #    same-stereo SINGLE_API_SALT_OR_SOLVATE (never from opposite enantiomers!).
+        # 2. The cached connectivity hierarchy (`chembl_hier_v4`) MUST be 100% order-invariant:
+        #    never fold `submitted_chembl_id` (e.g. a queried HCl salt CHEMBL2368625) into the shared
+        #    connectivity cache for `conn:parent_ik`.
+        # 3. Paginate `/molecule.json` across ALL pages (`page_meta["next"]`), validating `page_meta`
+        #    (`total_count`, `next`) strictly and failing closed (never caching) on `"Message"` error
+        #    payloads, missing/empty `page_meta`, count drift, or truncation.
         conn = ik_parts[0]
-        cached_ch_hier = local_cache.get_json("chembl_hier_v3", f"{conn}:{parent_ik}")
+        cached_ch_hier = local_cache.get_json("chembl_hier_v4", f"{conn}:{parent_ik}")
+        hier_primary_id: str | None = None
+        hier_pref_name: str | None = None
+        hier_related_ids: list[str] = []
+        hier_parent_ids: list[str] = []
+
         if cached_ch_hier is not None:
-            if chembl_id is None and cached_ch_hier.get("primary_chembl_id"):
-                chembl_id = str(cached_ch_hier["primary_chembl_id"])
-            if cached_ch_hier.get("pref_name"):
-                if authoritative_name is None:
-                    authoritative_name = str(cached_ch_hier["pref_name"])
-                if not supplied_name and display_name == q:
-                    display_name = str(cached_ch_hier["pref_name"])
-            for mid in cached_ch_hier.get("related_chembl_ids") or []:
-                if mid not in related_chembl_ids:
-                    related_chembl_ids.append(str(mid))
+            hier_primary_id = (
+                str(cached_ch_hier["primary_chembl_id"]) if cached_ch_hier.get("primary_chembl_id") else None
+            )
+            hier_pref_name = str(cached_ch_hier["pref_name"]) if cached_ch_hier.get("pref_name") else None
+            hier_related_ids = [str(mid) for mid in (cached_ch_hier.get("related_chembl_ids") or []) if mid]
+            hier_parent_ids = [str(mid) for mid in (cached_ch_hier.get("parent_chembl_ids") or []) if mid]
         else:
             hier_failed = False
-            r_ch = http_get_json_resilient(
-                sess,
-                f"{CHEMBL_BASE}/molecule.json",
-                params={"molecule_structures__standard_inchi_key__istartswith": conn, "limit": 25},
-                retries=2,
-            )
             found_pref_name: str | None = None
             primary_exact_id: str | None = None
             primary_salt_id: str | None = None
-            if r_ch.ok and r_ch.data:
-                mols = r_ch.data.get("molecules") or []
-                for m in mols:
-                    mid = str(m.get("molecule_chembl_id") or "")
+            collected_mols: list[dict[str, Any]] = []
+            seen_mol_ids: set[str] = set()
+            m_offset = 0
+            m_limit = 25
+            m_expected_total: int | None = None
+            max_mol_pages = 40
+
+            for _mp in range(max_mol_pages):
+                m_params: dict[str, Any] = {
+                    "molecule_structures__standard_inchi_key__istartswith": conn,
+                    "limit": m_limit,
+                }
+                if m_offset > 0:
+                    m_params["offset"] = m_offset
+                r_ch = http_get_json_resilient(
+                    sess,
+                    f"{CHEMBL_BASE}/molecule.json",
+                    params=m_params,
+                    retries=2,
+                )
+                if not r_ch.ok or not isinstance(r_ch.data, dict):
+                    hier_failed = True
+                    failed_lookups.append(f"ChEMBL:conn:{conn}:offset={m_offset}:{r_ch.error}")
+                    break
+                raw_mols = r_ch.data.get("molecules")
+                page_meta = r_ch.data.get("page_meta")
+                if (
+                    not isinstance(raw_mols, list)
+                    or not isinstance(page_meta, dict)
+                    or "total_count" not in page_meta
+                    or "next" not in page_meta
+                ):
+                    hier_failed = True
+                    failed_lookups.append(
+                        f"ChEMBL:conn:{conn}:offset={m_offset}:malformed_molecule_payload_missing_molecules_or_page_meta"
+                    )
+                    break
+                raw_tot = page_meta.get("total_count")
+                if isinstance(raw_tot, bool) or not isinstance(raw_tot, int) or raw_tot < 0:
+                    hier_failed = True
+                    failed_lookups.append(f"ChEMBL:conn:{conn}:offset={m_offset}:invalid_total_count:{raw_tot!r}")
+                    break
+                if m_expected_total is None:
+                    m_expected_total = int(raw_tot)
+                elif m_expected_total != int(raw_tot):
+                    hier_failed = True
+                    failed_lookups.append(
+                        f"ChEMBL:conn:{conn}:offset={m_offset}:total_count_drift:{m_expected_total}_to_{raw_tot}"
+                    )
+                    break
+
+                new_in_page = 0
+                for row_idx, m in enumerate(raw_mols):
+                    if not isinstance(m, dict):
+                        hier_failed = True
+                        failed_lookups.append(f"ChEMBL:conn:{conn}:offset={m_offset}:malformed_row_{row_idx}")
+                        continue
+                    mid_tok = str(m.get("molecule_chembl_id") or "").strip() or f"anon:{m_offset}:{row_idx}"
+                    if mid_tok not in seen_mol_ids:
+                        seen_mol_ids.add(mid_tok)
+                        collected_mols.append(m)
+                        new_in_page += 1
+
+                has_next = bool(page_meta.get("next"))
+                if not raw_mols:
+                    if has_next or (m_expected_total is not None and len(seen_mol_ids) < m_expected_total):
+                        hier_failed = True
+                        failed_lookups.append(
+                            f"ChEMBL:conn:{conn}:offset={m_offset}:truncated_molecule_pagination:{len(seen_mol_ids)}_of_{m_expected_total}"
+                        )
+                    break
+                if new_in_page == 0:
+                    hier_failed = True
+                    failed_lookups.append(f"ChEMBL:conn:{conn}:offset={m_offset}:nonadvancing_molecule_page")
+                    break
+                m_offset += len(raw_mols)
+                if not has_next:
+                    if m_expected_total is not None and len(seen_mol_ids) < m_expected_total:
+                        hier_failed = True
+                        failed_lookups.append(
+                            f"ChEMBL:conn:{conn}:offset={m_offset}:incomplete_molecule_pagination:{len(seen_mol_ids)}_of_{m_expected_total}"
+                        )
+                    break
+                if _mp == max_mol_pages - 1 and has_next:
+                    hier_failed = True
+                    failed_lookups.append(f"ChEMBL:conn:{conn}:offset={m_offset}:molecule_pagination_cap_exceeded")
+
+            if not hier_failed:
+                for m in collected_mols:
+                    mid = str(m.get("molecule_chembl_id") or "").strip()
                     msmi = (m.get("molecule_structures") or {}).get("canonical_smiles")
                     mik = (m.get("molecule_structures") or {}).get("standard_inchi_key")
                     if not mid or not msmi:
@@ -521,8 +618,8 @@ def resolve_chemical_identity(
                     except ValueError:
                         continue
                     if tier in ("EXACT_STEREO", "SINGLE_API_SALT_OR_SOLVATE", "STEREOISOMER_OR_RACEMATE"):
-                        if mid not in related_chembl_ids:
-                            related_chembl_ids.append(mid)
+                        if mid not in hier_related_ids:
+                            hier_related_ids.append(mid)
                         if tier == "EXACT_STEREO" or mik == parent_ik:
                             if primary_exact_id is None:
                                 primary_exact_id = mid
@@ -533,32 +630,76 @@ def resolve_chemical_identity(
                                 primary_salt_id = mid
                             if found_pref_name is None and m.get("pref_name"):
                                 found_pref_name = str(m["pref_name"])
-                    # Also pull parent_chembl_id from ChEMBL molecule_hierarchy if present
-                    par_mid = (m.get("molecule_hierarchy") or {}).get("parent_chembl_id")
-                    if par_mid and str(par_mid) not in related_chembl_ids and tier != "QUARANTINED_MULTI_API_MIXTURE":
-                        related_chembl_ids.append(str(par_mid))
-                if chembl_id is None:
-                    chembl_id = primary_exact_id or primary_salt_id
-                if found_pref_name:
-                    if authoritative_name is None:
-                        authoritative_name = found_pref_name
-                    if not supplied_name and display_name == q:
-                        display_name = found_pref_name
-            else:
-                hier_failed = True
-                failed_lookups.append(f"ChEMBL:conn:{conn}:{r_ch.error}")
+                    # Resolve verified parent ChEMBL IDs cleanly from ChEMBL molecule_hierarchy
+                    if tier != "QUARANTINED_MULTI_API_MIXTURE":
+                        has_hier_field = "molecule_hierarchy" in m
+                        hier_obj = m.get("molecule_hierarchy")
+                        par_mid = (
+                            str(hier_obj.get("parent_chembl_id") or "").strip().upper()
+                            if isinstance(hier_obj, dict)
+                            else ""
+                        )
+                        if par_mid and par_mid not in hier_related_ids:
+                            hier_related_ids.append(par_mid)
+                        if tier in ("EXACT_STEREO", "SINGLE_API_SALT_OR_SOLVATE"):
+                            if par_mid and par_mid not in hier_parent_ids:
+                                hier_parent_ids.append(par_mid)
+                            elif (
+                                has_hier_field
+                                and hier_obj is None
+                                and tier == "EXACT_STEREO"
+                                and mid not in hier_parent_ids
+                            ):
+                                # Parent molecule with explicit null hierarchy is its own parent in ChEMBL
+                                hier_parent_ids.append(mid)
 
-            # NEVER cache partial/errored ChEMBL hierarchy lookups!
-            if not hier_failed:
+                hier_primary_id = primary_exact_id or primary_salt_id
+                hier_pref_name = found_pref_name
+                # NEVER cache partial/errored ChEMBL hierarchy lookups!
                 local_cache.set_json(
-                    "chembl_hier_v3",
+                    "chembl_hier_v4",
                     f"{conn}:{parent_ik}",
                     {
-                        "primary_chembl_id": chembl_id,
-                        "pref_name": found_pref_name,
-                        "related_chembl_ids": related_chembl_ids,
+                        "primary_chembl_id": hier_primary_id,
+                        "pref_name": hier_pref_name,
+                        "related_chembl_ids": hier_related_ids,
+                        "parent_chembl_ids": hier_parent_ids,
                     },
                 )
+
+        # Combine query-specific submitted ChEMBL ID with order-invariant connectivity hierarchy
+        if chembl_id is None:
+            chembl_id = hier_primary_id
+        if hier_pref_name:
+            if authoritative_name is None:
+                authoritative_name = hier_pref_name
+            if not supplied_name and display_name == q:
+                display_name = hier_pref_name
+
+        related_chembl_ids: list[str] = []
+        for mid in (
+            [submitted_chembl_id, submitted_parent_chembl_id, chembl_id, *hier_related_ids]
+        ):
+            if mid and mid not in related_chembl_ids:
+                related_chembl_ids.append(str(mid))
+
+        parent_chembl_ids: list[str] = []
+        for pmid in (
+            [
+                submitted_parent_chembl_id,
+                (
+                    submitted_chembl_id
+                    if submitted_chembl_id
+                    and submitted_has_hierarchy
+                    and submitted_parent_chembl_id is None
+                    and hygiene.fragment_kind == "SINGLE_COMPONENT"
+                    else None
+                ),
+                *hier_parent_ids,
+            ]
+        ):
+            if pmid and pmid not in parent_chembl_ids:
+                parent_chembl_ids.append(str(pmid))
 
         # Expand PubChem salt/component & same-connectivity CIDs, classifying and quarantining multi-API mixtures!
         related: list[RelatedSubstance] = []
@@ -730,6 +871,7 @@ def resolve_chemical_identity(
             inchikey_stereo_layer=ik_parts[1] if len(ik_parts) > 1 else "",
             pubchem_cid=pubchem_cid,
             chembl_id=chembl_id,
+            parent_chembl_ids=parent_chembl_ids,
             related_chembl_ids=related_chembl_ids,
             synonyms=sorted(set(synonyms))[:30],
             hygiene=hygiene,

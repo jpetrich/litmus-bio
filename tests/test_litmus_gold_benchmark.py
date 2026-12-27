@@ -388,7 +388,10 @@ def test_litmus_gold_class8_outages_and_cache_immunity(case: dict[str, Any], tmp
                     return HttpResult(
                         ok=True,
                         status_code=200,
-                        data={"molecules": [{"molecule_chembl_id": "CHEMBL1256391", "pref_name": "PIRFENIDONE", "molecule_structures": {"canonical_smiles": smi, "standard_inchi_key": "ISWRGOKTTBVCFA-UHFFFAOYSA-N"}}]},
+                        data={
+                            "molecules": [{"molecule_chembl_id": "CHEMBL1256391", "pref_name": "PIRFENIDONE", "molecule_structures": {"canonical_smiles": smi, "standard_inchi_key": "ISWRGOKTTBVCFA-UHFFFAOYSA-N"}}],
+                            "page_meta": {"total_count": 1, "next": None},
+                        },
                         error=None,
                         url=url,
                     )

@@ -306,10 +306,11 @@ def triage_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
                                 "molecule_chembl_id": "CHEMBL4211692",
                                 "molecule_structures": {"canonical_smiles": _APEX1_Q},
                             }
-                        ]
+                        ],
+                        "page_meta": {"total_count": 1, "next": None},
                     }
                 )
-            return ok({"molecules": []})
+            return ok({"molecules": [], "page_meta": {"total_count": 0, "next": None}})
         if "/name/CCC/" in url:
             return ok(_CCC_NAME_COLLISION)
         if "/name/down/" in url or kw.get("params", {}).get("q") == "down":

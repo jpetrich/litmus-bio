@@ -62,21 +62,22 @@ def test_triage_compound_batch_prefetches_target_once_and_handles_invalid_rows(t
         from litmus_bio.chem.hygiene import classify_mixture_fragments, evaluate_chemical_hygiene
         from litmus_bio.chem.identity import ChemicalIdentity
 
-        fc = classify_mixture_fragments(q)
+        raw_smi = q.split(":", 1)[1] if q.lower().startswith("smiles:") else q
+        fc = classify_mixture_fragments(raw_smi)
         assert fc.parent_canonical_smiles and fc.parent_inchikey
         cid = 1935 if supplied_name == "Tacrine" else 40632
         return ChemicalIdentity(
             query=q,
             query_type="smiles",
-            display_name=supplied_name or q,
-            raw_smiles=q,
+            display_name=supplied_name or raw_smi,
+            raw_smiles=raw_smi,
             parent_canonical_smiles=fc.parent_canonical_smiles,
             parent_inchikey=fc.parent_inchikey,
             inchikey_connectivity=fc.parent_inchikey[:14],
             inchikey_stereo_layer=fc.parent_inchikey.split("-")[1],
             pubchem_cid=cid,
             chembl_id=None,
-            hygiene=evaluate_chemical_hygiene(q),
+            hygiene=evaluate_chemical_hygiene(raw_smi),
         )
 
     bdb_mock = MagicMock(return_value=([], None))

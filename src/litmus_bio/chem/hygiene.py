@@ -157,26 +157,27 @@ def _is_standard_counterion_or_solvate(frag: Chem.Mol) -> bool:
     return False
 
 
-_CXSMILES_EXT_RE = re.compile(r"\s+\|([^|]+)\|\s*$")
+_CXSMILES_EXT_RE = re.compile(r"^(\S+)\s+\|([^|]+)\|(?:\s|$)")
 
 
 def _has_cxsmiles_relative_stereo(raw_smiles: str, mol: Chem.Mol) -> bool:
     """Detect ChemAxon CXSMILES `|r|` / `|r:...|` relative stereoconfiguration on chiral molecules.
 
-    RDKit parses `|r|` without populating `mol.GetStereoGroups()`, leaving `@`/`@@` chiral tags
-    intact. Checking the raw CXSMILES extension block prevents relative-only structures from
-    masquerading as verified absolute stereoisomers.
+    RDKit parses `|r|` (even when followed by a whitespace-delimited molecule title such as
+    `C[C@H](O)c1ccccc1 |r| sample_42`) without populating `mol.GetStereoGroups()`, leaving `@`/`@@`
+    chiral tags intact. Checking the raw CXSMILES extension block prevents relative-only structures
+    from masquerading as verified absolute stereoisomers.
     """
-    m = _CXSMILES_EXT_RE.search(raw_smiles)
+    m = _CXSMILES_EXT_RE.match(raw_smiles.strip())
     if not m:
         return False
-    block = re.sub(r"\([^)]*\)", "", m.group(1))
+    core_smiles = m.group(1)
+    block = re.sub(r"\([^)]*\)", "", m.group(2))
     tokens = [tok.strip() for tok in block.split(",") if tok.strip()]
     has_r = any(tok == "r" or tok.startswith("r:") for tok in tokens)
     has_abs = any(tok == "a" or tok.startswith("a:") for tok in tokens)
     if not has_r or has_abs:
         return False
-    core_smiles = raw_smiles[: m.start()]
     has_chiral = ("@" in core_smiles) or any(
         a.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED for a in mol.GetAtoms()
     )

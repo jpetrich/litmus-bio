@@ -9,10 +9,123 @@ from __future__ import annotations
 
 import csv
 import gzip
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from rdkit import Chem
+
+# Single canonical identifier & structure column schema shared across triage, swap-plan, score-swap, and SDK.
+SWAP_ID_ALIASES: tuple[str, ...] = (
+    "id",
+    "cid",
+    "pubchem_cid",
+    "compound_id",
+    "mol_id",
+    "molecule_id",
+    "chembl_id",
+    "sample_id",
+    "_name",
+    "name",
+)
+SWAP_INCHIKEY_ALIASES: tuple[str, ...] = (
+    "inchikey",
+    "inchi_key",
+    "litmus_inchikey",
+    "parent_inchikey",
+    "standard_inchi_key",
+)
+SWAP_SMILES_ALIASES: tuple[str, ...] = (
+    "smiles",
+    "litmus_smiles",
+    "canonical_smiles",
+    "isomeric_smiles",
+)
+_SWAP_ID_ALIAS_RANK: dict[str, int] = {a: i for i, a in enumerate(SWAP_ID_ALIASES)}
+_SWAP_INCHIKEY_ALIAS_RANK: dict[str, int] = {a: i for i, a in enumerate(SWAP_INCHIKEY_ALIASES)}
+_SWAP_SMILES_ALIAS_RANK: dict[str, int] = {a: i for i, a in enumerate(SWAP_SMILES_ALIASES)}
+
+
+def validate_unique_case_insensitive_keys(keys: Iterable[str], source_label: str) -> None:
+    """Reject case-insensitive duplicate column/dict keys (e.g., `inchikey` vs `InChIKey`) fail-closed."""
+    seen: dict[str, str] = {}
+    dups: list[str] = []
+    for raw_k in keys:
+        k = str(raw_k)
+        low = k.strip().lower()
+        if not low:
+            continue
+        if low in seen:
+            dups.append(f"{seen[low]!r} vs {k!r}")
+        else:
+            seen[low] = k
+    if dups:
+        raise ValueError(f"Ambiguous duplicate column header(s) in {source_label}: {', '.join(dups)}.")
+
+
+def select_first_alias_value(
+    row: Mapping[str, Any],
+    aliases: Sequence[str],
+    *,
+    explicit_key: str | None = None,
+) -> tuple[str | None, str]:
+    """Return `(matched_key, stripped_str_value)` using case-insensitive alias priority."""
+    low_map: dict[str, str] = {}
+    for raw_k in row:
+        ks = str(raw_k)
+        low_map.setdefault(ks.strip().lower(), ks)
+    if explicit_key is not None:
+        ek = explicit_key if explicit_key in row else low_map.get(explicit_key.strip().lower())
+        if ek is None:
+            return None, ""
+        val = row.get(ek)
+        return ek, "" if val is None else str(val).strip()
+    for alias in aliases:
+        k = low_map.get(alias.strip().lower())
+        if k is not None:
+            val = row.get(k)
+            s = "" if val is None else str(val).strip()
+            if s:
+                return k, s
+    return None, ""
+
+
+def extract_swap_identifiers(
+    row: Mapping[str, Any],
+    *,
+    row_label: str = "row",
+) -> dict[str, list[tuple[str, str]]]:
+    """Extract ALL recognized ID, InChIKey, and SMILES fields from a row/dict with strict uniqueness checks.
+
+    Used identically by `build_swap_manifest`, `evaluate_paired_swap` (SDK & CLI), `swap-plan`,
+    and `score-swap` so recognized identifier/structure columns can never be silently ignored.
+    """
+    validate_unique_case_insensitive_keys(row.keys(), row_label)
+    ids: list[tuple[int, str, str]] = []
+    inchikeys: list[tuple[int, str, str]] = []
+    smiles: list[tuple[int, str, str]] = []
+
+    for raw_k, raw_v in row.items():
+        k = str(raw_k)
+        low = k.strip().lower()
+        val = "" if raw_v is None else str(raw_v).strip()
+        if not val:
+            continue
+        if low in _SWAP_ID_ALIAS_RANK:
+            ids.append((_SWAP_ID_ALIAS_RANK[low], k, val))
+        elif low in _SWAP_INCHIKEY_ALIAS_RANK:
+            inchikeys.append((_SWAP_INCHIKEY_ALIAS_RANK[low], k, val.upper()))
+        elif low in _SWAP_SMILES_ALIAS_RANK:
+            smiles.append((_SWAP_SMILES_ALIAS_RANK[low], k, val))
+
+    ids.sort(key=lambda x: x[0])
+    inchikeys.sort(key=lambda x: x[0])
+    smiles.sort(key=lambda x: x[0])
+    return {
+        "ids": [(k, v) for _, k, v in ids],
+        "inchikeys": [(k, v) for _, k, v in inchikeys],
+        "smiles": [(k, v) for _, k, v in smiles],
+    }
 
 
 def is_sdf_path(path: Path) -> bool:

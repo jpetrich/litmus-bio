@@ -214,17 +214,18 @@ _BIOPHYSICAL_RE = re.compile(
     r"(?i)\b(?:dsf|thermal\s+shift|spr|itc|nmr|surface\s+plasmon)\b"
 )
 _EXPRESSION_HOST_RE = re.compile(
-    r"(?i)\b(?:expressed|produced|purified\s+from|cloned)\s+in\s+"
-    r"(?:escherichia\s+coli|e\.\s*coli|saccharomyces\s+cerevisiae|yeast|pichia|sf9|baculovirus|insect|bacillus)[^\.;,]*"
+    r"(?i)\b(?:expressed|produced|purified\s+from|cloned|transfected|stably\s+expressed|stably\s+transfected)\s+"
+    r"(?:in|into|onto)\s+"
+    r"(?:escherichia\s+coli|e\.\s*coli|saccharomyces\s+cerevisiae|yeast|pichia|sf9|baculovirus|insect|bacillus|"
+    r"mouse\s+fibroblast(?:\s*\([^)]*\))?|chinese\s+hamster\s+ovary(?:\s*\([^)]*\))?|cho(?:[-\s]?k1)?|hek\s*293|cos[-\s]?\d*|ltk[-\w]*|mammalian)[^\.;,]*"
 )
 _NON_HUMAN_DESC_RE = re.compile(
     r"(?i)\b(?:plasmodium|falciparum|p\.\s*falciparum|pfldh|malaria|vivax|berghei|"
     r"trypanosoma|leishmania|cryptosporidium|toxoplasma|escherichia\s+coli|e\.\s*coli|"
     r"staphylococcus|mycobacterium|saccharomyces|drosophila|caenorhabditis|xenopus|"
-    r"rat\s+(?:liver|brain|heart|muscle|kidney|enzyme|ldh|kinase|receptor)|"
-    r"mouse\s+(?:liver|brain|heart|muscle|kidney|enzyme|ldh|kinase|receptor)|"
-    r"bovine\s+(?:heart|muscle|liver|enzyme|ldh)|porcine\s+(?:heart|muscle|liver|enzyme|ldh)|"
-    r"rabbit\s+(?:muscle|liver|enzyme|ldh))\b"
+    r"bovine|porcine|guinea\s+pig|canine|ovine|rhesus\s+monkey|monkey|cynomolgus|macaque|murine|"
+    r"(?:rat|mouse|rabbit|hamster)\s+(?:liver|brain|striatum|cortex|hippocamp\w*|cerebell\w*|membrane\w*|homogenate\w*|tissue\w*|heart|muscle|kidney|spleen|lung|enzyme|ldh|kinase|receptor\w*|5-?ht\w*|d\d|opioid)|"
+    r"in\s+(?:rat|mouse|rabbit)\b)\b"
 )
 
 
@@ -244,14 +245,41 @@ def _parse_strict_nonneg_int(val: Any) -> int | None:
     return int(val)
 
 
-_DISPLACEMENT_BINDING_RE = re.compile(
-    r"(?i)\b(?:displacement|displacing|radioligand|competition\s+binding|competitive\s+binding|"
-    r"ligand\s+binding|receptor\s+binding|binding\s+affinity|affinity\s+(?:for|at|to))\b"
+_GTPS_RE = re.compile(
+    r"(?i)(?:\[\s*35s\s*\]\s*-?\s*gtp|gtp\s*(?:gamma|γ|g)?\s*s\b|gtp\[s\]|gtp-gamma-s)"
+)
+_RADIOLIGAND_ISOTOPE_RE = re.compile(r"(?i)\[\s*(?:3h|125i|14c|35s)\s*\]")
+_TRACER_BINDING_RE = re.compile(
+    r"(?i)(?:\b(?:radioligand|displac(?:e|ed|es|ing|ement)|competition\s+binding|competitive\s+binding|"
+    r"ligand\s+binding|receptor\s+binding|binding\s+affinity|binding\s+constant|binding\s+activity|"
+    r"binding\s+potency|specific\s+binding|affinity\s+(?:for|at|to|towards))\b|"
+    r"\b(?:inhibit\w*|antagonis\w*|block\w*)\s+(?:of\s+)?(?:the\s+)?binding\b|"
+    r"\b(?:inhibit\w*|antagonis\w*|block\w*)\s+\[\s*(?:3h|125i|14c|35s)\s*\][^\.;]{0,100}\bbinding\b|"
+    r"\[\s*(?:3h|125i|14c|35s)\s*\][^\.;]{0,100}\b(?:binding|ligand|labeled|labelled)\b)"
+)
+_FUNCTIONAL_SIGNALING_RE = re.compile(
+    r"(?i)(?:\[\s*35s\s*\]\s*-?\s*gtp|gtp\s*(?:gamma|γ|g)?\s*s\b|gtp\[s\]|gtp-gamma-s|"
+    r"\b(?:camp|cyclic\s+amp|adenylyl\s+cyclase|adenylate\s+cyclase|forskolin|"
+    r"(?:beta|β)[- ]?arrestin|arrestin\s+recruitment|"
+    r"(?:ca2\+|calcium)\s*(?:flux|mobiliz\w*|release|influx|signal\w*|oscillat\w*|transient)|flipr|"
+    r"ip1|ip3|inositol\s+phosphate|phosphoinositide|"
+    r"electrophysiolog\w*|patch[- ]?clamp|ion\s+current|membrane\s+potential|"
+    r"cytokine\s+release|reporter\s+gene|transactivation|transcriptional|"
+    r"second\s+messenger|functional\s+(?:assay|inhibition|activity|antagonis\w*|agonis\w*|response))\b)"
 )
 _FUNCTIONAL_ENZYME_RE = re.compile(
-    r"(?i)\b(?:enzyme\s+inhibition|enzymatic|catalytic|substrate\s+turnover|phosphorylation|"
-    r"kinase\s+activity|dehydrogenase\s+activity|second\s+messenger|camp|calcium\s+flux|"
-    r"gtp\s*gamma\s*s|functional\s+(?:assay|inhibition|activity|antagonis|agonis))\b"
+    r"(?i)\b(?:enzyme\s+inhibition|enzymatic|catalytic|substrate\s+turnover|phosphorylat\w*|"
+    r"hydrolysis|proteolyt\w*|cleavage|kinase\s+(?:activity|inhibition)|dehydrogenase|oxidoreductase|"
+    r"protease|phosphatase|methyltransferase|acetyltransferase|demethylase|deacetylase|"
+    r"esterase|isomerase|reductase|synthase|synthetase|polymerase|helicase|ligase|"
+    r"transferase|hydrolase|lyase|oxidase|peroxidase|peptidase|endonuclease|nuclease|"
+    r"nadh|nadph|nad\+|atp\s+(?:consumption|turnover|hydrolysis))\b"
+)
+_RECEPTOR_TARGET_RE = re.compile(
+    r"(?i)\b(?:receptor|gpcr|5-?ht\d*\w*|dopamine\s+d\d|opioid|adrenergic|muscarinic|histamine\s+h\d|cannabinoid|adenosine\s+a\d)\b"
+)
+_NUCLEAR_RECEPTOR_RE = re.compile(
+    r"(?i)\b(?:nuclear\s+receptor|transactivation|retinoic\s+acid\s+receptor|rxr|ppar|estrogen\s+receptor|androgen\s+receptor|glucocorticoid\s+receptor)\b"
 )
 
 
@@ -267,19 +295,27 @@ def classify_assay_modality_and_eligibility(
 ) -> tuple[AssayModality, str | None, bool, str | None]:
     """Classify assay modality, orthogonal mechanism class, and target-activity eligibility.
 
-    Hard eligibility rules:
+    Hard eligibility & modality invariants:
     1. Upstream failure during target-conflict verification -> ineligible (`UNVERIFIED_DUE_TO_UPSTREAM_FAILURE`).
     2. Any unresolved HIGH TargetAnnotationConflict -> ineligible (`high_target_annotation_conflict`).
-    3. Non-human assay organism/description when human target requested -> ineligible (`non_human_assay_organism`).
+    3. Non-human assay organism or native non-human tissue/homogenate when human target requested ->
+       ineligible (`non_human_assay_organism_or_tissue`), while preserving cloned/recombinant human
+       proteins expressed in standard host cell lines (CHO, HEK, mouse fibroblast, E. coli, yeast, Sf9).
     4. Cell-viability / cytotoxicity / counter-screen / artifact-profiling assays -> ineligible
        (`viability_or_counterscreen_assay`). They can NEVER vote for `CONFIRMED_ACTIVE`.
-    5. Separate orthogonal mechanism classes (agonist vs antagonist, endonuclease vs redox vs binding,
+    5. Radioligand / tracer / competition binding is evaluated BEFORE cellular or agonist/antagonist
+       keyword rules: a `[3H]`/`[125I]`/`[14C]` displacement or binding experiment in whole CHO/HEK/LtK-
+       cells or mentioning a tracer antagonist measures physical binding (`direct_biophysical_binding`),
+       NEVER downstream receptor function (except `[35S]GTPgammaS`, which IS a functional G-protein
+       activation readout).
+    6. Separate orthogonal mechanism classes (agonist vs antagonist, endonuclease vs redox vs binding,
        and mutant constructs like T315I / C113A vs WT) with word-boundary biophysical regexes
        (preventing `FITC` from matching `ITC`!).
     """
     text = str(assay_title or "").strip()
     low = text.lower()
     stype = str(standard_type or "").strip().upper()
+    atype = str(assay_type or "").strip().upper()
     req_org = requested_organism.strip().lower()
 
     if unverified_due_to_upstream_failure:
@@ -288,30 +324,54 @@ def classify_assay_modality_and_eligibility(
     if has_high_target_conflict:
         return ("off_target_selectivity", "conflicting_target", False, "high_target_annotation_conflict")
 
-    # Organism check: block parasite/non-human targets (e.g., Plasmodium falciparum LDH under human LDHA),
-    # while allowing human recombinant proteins expressed in E. coli / yeast / Sf9 hosts!
+    # Organism/tissue check: block parasite and native non-human tissue/homogenate assays
+    # (e.g., bovine hippocampus, rat striatum, porcine receptor, PfLDH) while allowing
+    # cloned/recombinant human proteins expressed in E. coli / yeast / Sf9 / CHO / HEK / LtK- hosts!
     if req_org == "homo sapiens":
         a_org = str(assay_organism or "").strip().lower()
         if a_org and a_org not in ("homo sapiens", "human"):
             return ("off_target_selectivity", "non_human", False, f"non_human_assay_organism:{assay_organism}")
         text_no_host = _EXPRESSION_HOST_RE.sub("", text)
         if _NON_HUMAN_DESC_RE.search(text_no_host) and "human" not in low:
-            return ("off_target_selectivity", "non_human", False, "non_human_assay_organism")
+            return ("off_target_selectivity", "non_human", False, "non_human_assay_organism_or_tissue")
 
     if _VIABILITY_COUNTERSCREEN_RE.search(text):
         return ("counterscreen_viability_toxicity", "viability", False, "viability_or_counterscreen_assay")
 
-    is_displacement_binding = (
-        stype in ("KI", "KD", "IC50", "EC50", "AC50")
-        and bool(_DISPLACEMENT_BINDING_RE.search(text))
-        and not bool(_FUNCTIONAL_ENZYME_RE.search(text))
+    has_gtps_signaling = bool(_GTPS_RE.search(text))
+    has_functional_signaling = has_gtps_signaling or bool(_FUNCTIONAL_SIGNALING_RE.search(text))
+    has_functional_enzyme = bool(_FUNCTIONAL_ENZYME_RE.search(text))
+    has_radioligand_tracer = (
+        bool(_RADIOLIGAND_ISOTOPE_RE.search(text))
+        and not has_gtps_signaling
+        and not has_functional_signaling
+        and not has_functional_enzyme
     )
-    # Detect explicit point-mutant constructs (e.g. ABL1 T315I, PIN1 C113A)
+    is_tracer_or_competition_binding = (
+        (has_radioligand_tracer or bool(_TRACER_BINDING_RE.search(text)))
+        and not has_functional_signaling
+        and not has_functional_enzyme
+    )
+    is_biophysical_binding = (
+        stype == "KD" or bool(_BIOPHYSICAL_RE.search(text)) or is_tracer_or_competition_binding
+    )
+    is_ambiguous_receptor_binding_type = (
+        atype == "B"
+        and bool(_RECEPTOR_TARGET_RE.search(text))
+        and not bool(_NUCLEAR_RECEPTOR_RE.search(text))
+        and not has_functional_signaling
+        and not has_functional_enzyme
+    )
+
+    # Detect explicit point-mutant constructs (e.g. ABL1 T315I, PIN1 C113A) while evaluating
+    # biophysical / radioligand binding BEFORE generic agonist/antagonist or cellular keywords!
     mut_match = _MUTANT_TOKEN_RE.search(text)
     if mut_match and mut_match.group(1) not in {"H2O2", "IC50", "EC50", "AC50"}:
         mech = f"mutant:{mut_match.group(1)}"
     elif "mutant" in low:
         mech = "mutant"
+    elif is_biophysical_binding:
+        mech = "biophysical_binding"
     elif "antagonist" in low:
         mech = "antagonist"
     elif (
@@ -326,18 +386,24 @@ def classify_assay_modality_and_eligibility(
         mech = "redox"
     elif "endonuclease" in low or "nuclease" in low or "ap site" in low or "ape1" in low:
         mech = "endonuclease"
-    elif _BIOPHYSICAL_RE.search(text) or stype == "KD" or is_displacement_binding:
-        mech = "biophysical_binding"
     else:
         mech = "inhibition"
 
     # Preserve construct identity in mech while classifying the measured endpoint independently.
-    if stype == "KD" or mech == "biophysical_binding" or is_displacement_binding:
+    if is_biophysical_binding:
         modality: AssayModality = "direct_biophysical_binding"
+    elif is_ambiguous_receptor_binding_type:
+        modality = "unspecified"
     elif mech in ("agonist", "antagonist"):
         modality = "functional_agonist_antagonist"
-    elif str(assay_type or "").upper() == "F" or re.search(r"(?i)\b(?:cell|cells|cellular|hela|hek293|mcf-?7|mda-mb)\b", text):
+    elif (
+        atype == "F"
+        or has_functional_signaling
+        or re.search(r"(?i)\b(?:cell|cells|cellular|hela|hek293|mcf-?7|mda-mb)\b", text)
+    ):
         modality = "cellular_phenotypic"
+    elif not text:
+        modality = "unspecified"
     else:
         modality = "direct_biochemical_inhibition"
 
@@ -1309,7 +1375,12 @@ def _resolve_target_metadata(
             break
         raw_targets = chr_res.data.get("targets")
         page_meta = chr_res.data.get("page_meta")
-        if not isinstance(raw_targets, list) or not isinstance(page_meta, dict):
+        if (
+            not isinstance(raw_targets, list)
+            or not isinstance(page_meta, dict)
+            or "total_count" not in page_meta
+            or "next" not in page_meta
+        ):
             failed.append(
                 FailedQueryRecord(
                     source="chembl_target",
@@ -1319,29 +1390,27 @@ def _resolve_target_metadata(
             )
             break
         raw_tot = page_meta.get("total_count")
-        if raw_tot is not None:
-            try:
-                page_tot = int(raw_tot)
-            except (TypeError, ValueError):
-                failed.append(
-                    FailedQueryRecord(
-                        source="chembl_target",
-                        endpoint=f"{uid}:offset={t_offset}",
-                        error=f"invalid_total_count:{raw_tot!r}",
-                    )
+        page_tot = _parse_strict_nonneg_int(raw_tot)
+        if page_tot is None:
+            failed.append(
+                FailedQueryRecord(
+                    source="chembl_target",
+                    endpoint=f"{uid}:offset={t_offset}",
+                    error=f"invalid_total_count:{raw_tot!r}",
                 )
-                break
-            if t_expected_total is None:
-                t_expected_total = page_tot
-            elif t_expected_total != page_tot:
-                failed.append(
-                    FailedQueryRecord(
-                        source="chembl_target",
-                        endpoint=f"{uid}:offset={t_offset}",
-                        error=f"total_count_drift:{t_expected_total}_to_{page_tot}",
-                    )
+            )
+            break
+        if t_expected_total is None:
+            t_expected_total = page_tot
+        elif t_expected_total != page_tot:
+            failed.append(
+                FailedQueryRecord(
+                    source="chembl_target",
+                    endpoint=f"{uid}:offset={t_offset}",
+                    error=f"total_count_drift:{t_expected_total}_to_{page_tot}",
                 )
-                break
+            )
+            break
 
         new_in_page = 0
         for t in raw_targets:
@@ -1538,8 +1607,7 @@ def _resolve_target_metadata(
                         )
                     )
 
-            primary_large: list[tuple[int, int]] = []
-            primary_medium: list[tuple[int, int]] = []
+            primary_pool: list[tuple[int, int]] = []
             confirmatory_cands: list[tuple[int, int, int, str]] = []
 
             gene_tokens_low = {g.lower() for g in all_gene_names if len(g) >= 3}
@@ -1571,18 +1639,16 @@ def _resolve_target_metadata(
                 is_bio_kw = bool(_BIOPHYSICAL_RE.search(text_low))
                 is_summary_only = "summary" in name_low and "primary" not in name_low
 
-                if cid_all >= 1000 and not is_summary_only:
-                    primary_large.append((cid_all, aid_int))
-                elif cid_all >= 200 and not is_conf_kw and not is_summary_only:
-                    primary_medium.append((cid_all, aid_int))
+                if (cid_all >= 1000 and not is_summary_only) or (
+                    cid_all >= 200 and not is_conf_kw and not is_summary_only
+                ):
+                    primary_pool.append((cid_all, aid_int))
 
                 if cid_all >= 10 and (is_conf_kw or is_bio_kw):
                     role = "biophysical_dsf" if is_bio_kw else "confirmatory"
                     confirmatory_cands.append((1 if is_bio_kw else 0, cid_all, aid_int, role))
 
-            primary_large.sort(reverse=True)
-            primary_medium.sort(reverse=True)
-            primary_pool = primary_large if primary_large else primary_medium
+            primary_pool.sort(key=lambda x: (-x[0], x[1]))
             chosen_primary = primary_pool[:3]
             if len(primary_pool) > 3:
                 omitted_aids_count += len(primary_pool) - 3
@@ -1592,7 +1658,7 @@ def _resolve_target_metadata(
             for _, aid_int in chosen_primary:
                 dynamic_aids.append((aid_int, "primary_qhts"))
 
-            confirmatory_cands.sort(key=lambda x: (x[0], x[1]), reverse=True)
+            confirmatory_cands.sort(key=lambda x: (-x[0], -x[1], x[2]))
             rem_conf = [c for c in confirmatory_cands if c[2] not in chosen_set]
             for _, _, aid_int, role in rem_conf[:5]:
                 dynamic_aids.append((aid_int, role))
@@ -2739,18 +2805,28 @@ def audit_compound_target(
                         )
                     )
 
-        # 2. ChEMBL bioactivities across FULL single-API molecule hierarchy with FULL pagination!
+        # 2. ChEMBL bioactivities across FULL single-API molecule hierarchy AND verified parent
+        #    hierarchy (`parent_molecule_chembl_id`) with FULL pagination and activity_id dedup!
         qhts_mirrors: dict[str, int] = dict(curated.get("qhts_mirror_chembl_assays") or {})
         chembl_mols_to_query = list(
             dict.fromkeys([m for m in ([identity.chembl_id, *identity.related_chembl_ids]) if m])
         )
+        chembl_parents_to_query = list(
+            dict.fromkeys([m for m in identity.parent_chembl_ids if m])
+        )
+        chembl_mols_checked = list(dict.fromkeys([*chembl_mols_to_query, *chembl_parents_to_query]))
         chembl_targets_queried: list[str] = []
 
-        if chembl_mols_to_query and chembl_tids:
+        if (chembl_mols_to_query or chembl_parents_to_query) and chembl_tids:
+            query_specs: list[tuple[str, list[str]]] = []
+            for i in range(0, len(chembl_mols_to_query), 20):
+                query_specs.append(("molecule_chembl_id", chembl_mols_to_query[i : i + 20]))
+            for i in range(0, len(chembl_parents_to_query), 20):
+                query_specs.append(("parent_molecule_chembl_id", chembl_parents_to_query[i : i + 20]))
+
             for tid in chembl_tids:
                 tid_ok = False
-                for i in range(0, len(chembl_mols_to_query), 20):
-                    m_chunk = chembl_mols_to_query[i : i + 20]
+                for filter_field, m_chunk in query_specs:
                     offset = 0
                     chunk_expected_total: int | None = None
                     chunk_unique_keys: set[str] = set()
@@ -2761,9 +2837,9 @@ def audit_compound_target(
                             "offset": offset,
                         }
                         if len(m_chunk) == 1:
-                            params["molecule_chembl_id"] = m_chunk[0]
+                            params[filter_field] = m_chunk[0]
                         else:
-                            params["molecule_chembl_id__in"] = ",".join(m_chunk)
+                            params[f"{filter_field}__in"] = ",".join(m_chunk)
                         res = http_get_json_resilient(sess, f"{CHEMBL_BASE}/activity.json", params=params, retries=2)
                         if not res.ok or not res.data:
                             failed.append(
@@ -3142,7 +3218,7 @@ def audit_compound_target(
             sources_searched=sources_searched,
             pubchem_aids_checked=sorted(set(aids_checked)),
             chembl_targets_checked=chembl_targets_queried,
-            chembl_molecules_checked=chembl_mols_to_query,
+            chembl_molecules_checked=chembl_mols_checked,
             pdb_entries_checked=pdb_entries_cnt,
             related_cids_checked=len(rel_by_cid) if aids_checked else 0,
             candidate_records=candidate_records,
@@ -3349,18 +3425,33 @@ def triage_compound_batch(
                     structure_warnings = [str(w) for w in raw_sw if w]
                 elif isinstance(raw_sw, str) and raw_sw.strip():
                     structure_warnings = [s.strip() for s in raw_sw.split(" | ") if s.strip()]
-                query_val = str(
-                    entry.get("compound")
-                    or entry.get("smiles")
-                    or entry.get("query")
-                    or entry.get("inchikey")
-                    or entry.get("chembl_id")
-                    or entry.get("cid")
+                low_entry = {str(k).strip().lower(): v for k, v in entry.items()}
+                compound_raw = str(low_entry.get("compound") or "").strip()
+                smiles_raw = str(
+                    low_entry.get("smiles")
+                    or low_entry.get("canonical_smiles")
+                    or low_entry.get("litmus_smiles")
+                    or low_entry.get("isomeric_smiles")
                     or ""
                 ).strip()
+                if compound_raw:
+                    query_val = compound_raw
+                elif smiles_raw:
+                    query_val = (
+                        smiles_raw if smiles_raw.lower().startswith("smiles:") else f"smiles:{smiles_raw}"
+                    )
+                else:
+                    query_val = str(
+                        low_entry.get("query")
+                        or low_entry.get("inchikey")
+                        or low_entry.get("litmus_inchikey")
+                        or low_entry.get("chembl_id")
+                        or low_entry.get("cid")
+                        or ""
+                    ).strip()
                 # A sample label belongs in the report, not in a public synonym lookup.
-                lookup_name = str(entry.get("supplied_name") or entry.get("name") or "").strip() or None
-                label = entry.get("_local_label") or entry.get("id")
+                lookup_name = str(low_entry.get("supplied_name") or low_entry.get("name") or "").strip() or None
+                label = entry.get("_local_label") or low_entry.get("id")
                 supplied_name = lookup_name or (str(label).strip() if label is not None else None) or None
                 source = entry.get("_source_fields")
                 for k, v in (source if isinstance(source, dict) else entry).items():

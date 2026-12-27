@@ -29,7 +29,14 @@ from litmus_bio.benchmark.swap_workflow import (
     compute_manifest_sha256,
     evaluate_paired_swap,
 )
-from litmus_bio.chem.io import is_parquet_path, is_sdf_path, read_tabular_records
+from litmus_bio.chem.io import (
+    SWAP_ID_ALIASES,
+    SWAP_SMILES_ALIASES,
+    is_parquet_path,
+    is_sdf_path,
+    read_tabular_records,
+    validate_unique_case_insensitive_keys,
+)
 from litmus_bio.config import resolve_benchmarks_dir
 
 app = typer.Typer(
@@ -79,20 +86,10 @@ def _interactive_spinner(message: str, *, as_json: bool) -> Iterator[None]:
 
 def _validate_unique_headers(headers: list[str], source_label: str) -> None:
     """Reject case-insensitive duplicate headers (e.g., both `inchikey` and `InChIKey`) fail-closed."""
-    seen: dict[str, str] = {}
-    dups: list[str] = []
-    for h in headers:
-        low = h.strip().lower()
-        if not low:
-            continue
-        if low in seen:
-            dups.append(f"{seen[low]!r} vs {h!r}")
-        else:
-            seen[low] = h
-    if dups:
-        raise typer.BadParameter(
-            f"Ambiguous duplicate column header(s) in {source_label}: {', '.join(dups)}."
-        )
+    try:
+        validate_unique_case_insensitive_keys(headers, source_label)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
 
 
 def _match_column(headers: list[str], explicit: str | None, aliases: tuple[str, ...]) -> str | None:
@@ -783,13 +780,13 @@ def swap_plan_cmd(
         # 3D/molblock SMILES is always authoritative for SDF/SDF.GZ inputs!
         s_col = "smiles"
     else:
-        s_col = _match_column(headers, smiles_col, ("smiles", "canonical_smiles", "isomeric_smiles"))
+        s_col = _match_column(headers, smiles_col, SWAP_SMILES_ALIASES)
     l_col = _match_column(headers, label_col, _LABEL_COL_ALIASES)
     if s_col is None:
         raise typer.BadParameter(f"Could not find SMILES column in {headers}; pass --smiles-col.")
     if l_col is None:
         raise typer.BadParameter(f"Could not find label column in {headers}; pass --label-col.")
-    i_col = _match_column(headers, id_col, ("id", "_Name", "compound_id", "mol_id", "name", "cid"))
+    i_col = _match_column(headers, id_col, SWAP_ID_ALIASES)
     g_col = _match_column(headers, group_col, ("group", "sub_arm", "cluster", "source")) if group_col else None
     if group_col is not None and g_col is None:
         raise typer.BadParameter(f"Specified --group-col {group_col!r} not found in {headers}.")
@@ -883,24 +880,18 @@ def score_swap_cmd(
         raise typer.BadParameter(
             f"Predictions file must contain {score_intended_col!r} and {score_control_col!r} (found: {headers})."
         )
-    id_col = _match_column(headers, None, ("id", "_Name", "name", "compound_id", "mol_id"))
-    ik_col = _match_column(headers, None, ("inchikey", "parent_inchikey", "inchi_key"))
-    smi_col = (
-        "smiles"
-        if is_sdf_path(predictions_file)
-        else _match_column(headers, None, ("smiles", "canonical_smiles", "isomeric_smiles"))
-    )
     preds: list[dict[str, Any]] = []
     for raw_row in raw_preds:
-        preds.append(
-            {
-                "id": raw_row.get(id_col) if id_col else None,
-                "inchikey": raw_row.get(ik_col) if ik_col else None,
-                "smiles": raw_row.get(smi_col) if smi_col else None,
-                "score_intended": raw_row.get(si_col),
-                "score_control": raw_row.get(sc_col),
-            }
-        )
+        # Preserve ALL recognized identifier & structure columns verbatim so CLI `score-swap`
+        # enforces the exact same shared schema and contradiction checks as SDK `evaluate_paired_swap`!
+        norm_row: dict[str, Any] = {
+            k: v
+            for k, v in raw_row.items()
+            if k.strip().lower() not in ("score_intended", "score_control")
+        }
+        norm_row["score_intended"] = raw_row.get(si_col)
+        norm_row["score_control"] = raw_row.get(sc_col)
+        preds.append(norm_row)
 
     try:
         report = evaluate_paired_swap(
