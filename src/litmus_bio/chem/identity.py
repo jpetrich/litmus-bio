@@ -330,6 +330,34 @@ class UnresolvedIdentityError(ValueError):
     """No structure was recovered, so chemical hygiene could not be evaluated."""
 
 
+def _recover_missing_hierarchy(
+    client: httpx.Client, molecule: dict[str, Any], mid: str, smiles: str, tier: RelationshipTier
+) -> dict[str, Any]:
+    """Fill only an omitted hierarchy from a matching ChEMBL detail record."""
+    if not re.fullmatch(r"CHEMBL[0-9]+", mid):
+        return molecule
+    detail = http_get_json_resilient(client, f"{CHEMBL_BASE}/molecule/{mid}.json", retries=1)
+    row = detail.data if detail.ok and isinstance(detail.data, dict) else {}
+    structures = row.get("molecule_structures")
+    if (
+        row.get("molecule_chembl_id") != mid
+        or not isinstance(structures, dict)
+        or structures.get("canonical_smiles") != smiles
+        or "molecule_hierarchy" not in row
+    ):
+        return molecule
+    hierarchy = row["molecule_hierarchy"]
+    if hierarchy is None and tier == "EXACT_STEREO":
+        return {**molecule, "molecule_hierarchy": None}
+    if (
+        isinstance(hierarchy, dict)
+        and hierarchy.get("molecule_chembl_id", mid) == mid
+        and re.fullmatch(r"CHEMBL[0-9]+", str(hierarchy.get("parent_chembl_id")))
+    ):
+        return {**molecule, "molecule_hierarchy": hierarchy}
+    return molecule
+
+
 def resolve_chemical_identity(
     query: str,
     *,
@@ -495,7 +523,7 @@ def resolve_chemical_identity(
         # CRITICAL invariants:
         # 1. Primary `chembl_id` and `authoritative_name` MUST ONLY populate from EXACT_STEREO or
         #    same-stereo SINGLE_API_SALT_OR_SOLVATE (never from opposite enantiomers!).
-        # 2. The cached connectivity hierarchy (`chembl_hier_v4`) MUST be 100% order-invariant:
+        # 2. The cached connectivity hierarchy (`chembl_hier_v5`) MUST be 100% order-invariant:
         #    never fold `submitted_chembl_id` (e.g. a queried HCl salt CHEMBL2368625) into the shared
         #    connectivity cache for `conn:parent_ik`.
         # 3. Paginate `/molecule.json` across ALL pages (`page_meta["next"]`), validating `page_meta`
@@ -647,6 +675,8 @@ def resolve_chemical_identity(
                     # Distinguish explicit null (`"molecule_hierarchy": None`, valid parent-is-self)
                     # from blank/damaged dicts (`{}`) or omitted `"molecule_hierarchy"` fields!
                     if tier != "QUARANTINED_MULTI_API_MIXTURE":
+                        if "molecule_hierarchy" not in m and tier in ("EXACT_STEREO", "SINGLE_API_SALT_OR_SOLVATE"):
+                            m = _recover_missing_hierarchy(sess, m, mid, msmi, tier)
                         has_hier_field = "molecule_hierarchy" in m
                         hier_obj = m.get("molecule_hierarchy")
                         if has_hier_field and isinstance(hier_obj, dict):

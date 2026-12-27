@@ -304,6 +304,7 @@ def triage_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
                         "molecules": [
                             {
                                 "molecule_chembl_id": "CHEMBL4211692",
+                                "molecule_hierarchy": None,
                                 "molecule_structures": {"canonical_smiles": _APEX1_Q},
                             }
                         ],

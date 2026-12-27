@@ -248,8 +248,13 @@ def _parse_strict_nonneg_int(val: Any) -> int | None:
 _GTPS_RE = re.compile(
     r"(?i)(?:\[\s*35s\s*\]\s*-?\s*gtp|gtp\s*(?:gamma|γ|g)?\s*s\b|gtp\[s\]|gtp-gamma-s)"
 )
+_RADIOLIGAND_RE = re.compile(r"(?i)\bradioligand\b")
+_MITOGENIC_READOUT_RE = re.compile(
+    r"(?i)\b(?:mitogenesis|mitogenic\s+(?:activity|response)|thymidine\s+incorporation|"
+    r"incorporation\s+of\s+(?:\[3h\][- ]*)?thymidine)\b"
+)
 _TRACER_BINDING_RE = re.compile(
-    r"(?i)(?:\b(?:radioligand|displac(?:e|ed|es|ing|ement)|competition\s+binding|competitive\s+binding|"
+    r"(?i)(?:\b(?:displac(?:e|ed|es|ing|ement)|competition\s+binding|competitive\s+binding|"
     r"ligand\s+binding|receptor\s+binding|binding\s+affinity|binding\s+constant|binding\s+activity|"
     r"binding\s+potency|specific\s+binding|affinity\s+(?:for|at|to|towards))\b|"
     r"\b(?:inhibit\w*|antagonis\w*|block\w*)\s+(?:of\s+)?(?:the\s+)?binding\b|"
@@ -305,8 +310,7 @@ def classify_assay_modality_and_eligibility(
     5. Radioligand / tracer / competition binding is evaluated BEFORE cellular or agonist/antagonist
        keyword rules: a `[3H]`/`[125I]`/`[14C]` displacement or binding experiment in whole CHO/HEK/LtK-
        cells or mentioning a tracer antagonist measures physical binding (`direct_biophysical_binding`),
-       NEVER downstream receptor function (except `[35S]GTPgammaS`, which IS a functional G-protein
-       activation readout).
+       with separate handling for functional GTPγS and thymidine incorporation endpoints.
     6. Separate orthogonal mechanism classes (agonist vs antagonist, endonuclease vs redox vs binding,
        and mutant constructs like T315I / C113A vs WT) with word-boundary biophysical regexes
        (preventing `FITC` from matching `ITC`!).
@@ -340,10 +344,13 @@ def classify_assay_modality_and_eligibility(
     has_gtps_signaling = bool(_GTPS_RE.search(text))
     has_functional_signaling = has_gtps_signaling or bool(_FUNCTIONAL_SIGNALING_RE.search(text))
     has_functional_enzyme = bool(_FUNCTIONAL_ENZYME_RE.search(text))
-    # Require explicit binding/displacement/radioligand wording (NEVER isotope notation alone,
-    # since [3H] also labels functional uptake, transport, DNA synthesis, and IP release assays!).
+    # In functional mitogenesis assays the label can describe a DNA synthesis
+    # tracer. Only discount the generic term. Explicit binding evidence still wins.
+    radioligand = bool(_RADIOLIGAND_RE.search(text))
+    if radioligand and atype == "F" and _MITOGENIC_READOUT_RE.search(text) and re.search(r"\bthymidine\b", low):
+        radioligand = False
     is_tracer_or_competition_binding = (
-        bool(_TRACER_BINDING_RE.search(text))
+        (radioligand or bool(_TRACER_BINDING_RE.search(text)))
         and not has_functional_signaling
         and not has_functional_enzyme
     )
@@ -2811,7 +2818,6 @@ def audit_compound_target(
         )
         chembl_mols_checked = list(dict.fromkeys([*chembl_mols_to_query, *chembl_parents_to_query]))
         chembl_targets_queried: list[str] = []
-        chembl_records_found = 0
 
         if (chembl_mols_to_query or chembl_parents_to_query) and chembl_tids:
             query_specs: list[tuple[str, list[str]]] = []
@@ -2928,7 +2934,6 @@ def audit_compound_target(
                                 continue
                             seen_ev.add(k)
                             succeeded_records += 1
-                            chembl_records_found += 1
 
                             val = _parse_float(a.get("standard_value"))
                             units = str(a.get("standard_units") or "")
@@ -3083,18 +3088,14 @@ def audit_compound_target(
                 if tid_ok:
                     chembl_targets_queried.append(tid)
 
-            # If ChEMBL /molecule.json omitted `molecule_hierarchy`, parent_molecule_chembl_id could
-            # not be queried; never certify complete absence when zero ChEMBL activities were found!
-            if (
-                identity.chembl_hierarchy_unverified
-                and not chembl_parents_to_query
-                and chembl_records_found == 0
-            ):
+            # A direct hit or a different verified parent cannot establish that
+            # every matching salt was covered. Retain rows, but abstain on gaps.
+            if identity.chembl_hierarchy_unverified:
                 failed.append(
                     FailedQueryRecord(
                         source="chembl_hierarchy",
                         endpoint=f"{','.join(chembl_mols_to_query)}:{','.join(chembl_tids)}",
-                        error="missing_molecule_hierarchy_cannot_verify_salt_absence",
+                        error="missing_molecule_hierarchy_cannot_verify_salt_coverage",
                     )
                 )
 

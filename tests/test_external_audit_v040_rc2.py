@@ -134,6 +134,7 @@ def test_rc2_smiles_discovery_recovers(tmp_path: Path, scenario: str) -> None:
     def molecule(n: int) -> dict:
         return {
             "molecule_chembl_id": f"CHEMBL{900000 + n}",
+            "molecule_hierarchy": None,
             "molecule_structures": {"canonical_smiles": stereos[n]},
         }
 
