@@ -17,7 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -208,6 +208,22 @@ def _max_pre_cutoff_pdb_tanimoto(
     return round(max_t, 4), max_pdb
 
 
+def _typed_identifiers(fields: Iterable[tuple[str, str]], row_label: str) -> dict[str, str]:
+    """Use one PubChem CID namespace. Keep sample, lab and other IDs distinct."""
+    result: dict[str, str] = {}
+    for column, raw in fields:
+        key = str(column).strip().lower()
+        if key == "pubchem_cid":
+            key = "cid"
+        value = "" if raw is None else str(raw).strip()
+        if not key or not value:
+            continue
+        if key in result and result[key] != value:
+            raise ValueError(f"{row_label} has contradictory identifiers for {key!r}.")
+        result[key] = value
+    return result
+
+
 def build_swap_manifest(
     candidates: Sequence[dict[str, Any]],
     *,
@@ -260,11 +276,17 @@ def build_swap_manifest(
         structure_conflicts: list[str] = []
         seen_typed_ids: dict[str, dict[str, str]] = {}
         duplicate_typed_ids: list[str] = []
+        identifier_conflicts: list[str] = []
 
         for idx, raw in enumerate(candidates):
             primary_id_hint = raw.get("_primary_id_col")
             clean_raw = {k: v for k, v in raw.items() if k != "_primary_id_col"}
             extracted = extract_swap_identifiers(clean_raw, row_label=f"Candidate row {idx + 1}")
+            try:
+                ident_map = _typed_identifiers(extracted["ids"], f"Candidate row {idx + 1}")
+            except ValueError as exc:
+                identifier_conflicts.append(str(exc))
+                continue
             _, smi = select_first_alias_value(clean_raw, SWAP_SMILES_ALIASES)
             if isinstance(primary_id_hint, str) and primary_id_hint:
                 _, cid_label = select_first_alias_value(
@@ -339,13 +361,10 @@ def build_swap_manifest(
             seen_parent_ik.add(p_ik)
 
             # Preserve ALL recognized identifiers under their normalized column type in the hashed manifest
-            ident_map: dict[str, str] = {}
-            for col_k, id_val in extracted["ids"]:
-                col_low = col_k.strip().lower()
-                ident_map[col_low] = id_val
+            for col_low, id_val in ident_map.items():
                 prev_ik = seen_typed_ids.setdefault(col_low, {}).get(id_val)
                 if prev_ik is not None and prev_ik != p_ik:
-                    duplicate_typed_ids.append(f"{col_k}={id_val!r}")
+                    duplicate_typed_ids.append(f"{col_low}={id_val!r}")
                 else:
                     seen_typed_ids[col_low][id_val] = p_ik
 
@@ -372,6 +391,10 @@ def build_swap_manifest(
         if structure_conflicts:
             hold_reasons.append(
                 f"{len(structure_conflicts)} candidate structural column conflict(s): {'; '.join(structure_conflicts[:3])}."
+            )
+        if identifier_conflicts:
+            hold_reasons.append(
+                f"{len(identifier_conflicts)} candidate ID conflict(s). {' '.join(identifier_conflicts[:3])}"
             )
         if duplicate_typed_ids:
             hold_reasons.append(
@@ -695,6 +718,7 @@ def evaluate_paired_swap(
     cand_by_smi: dict[str, int] = {}
     cand_by_typed_id: dict[str, dict[str, int]] = {}
     ambiguous_typed_vals: dict[str, set[str]] = {}
+    identifiers_by_idx: list[dict[str, str]] = []
     for idx, cand in enumerate(cands):
         ik = str(cand.get("inchikey") or "").strip().upper()
         cid = str(cand.get("id") or "").strip()
@@ -705,18 +729,19 @@ def evaluate_paired_swap(
             cand_by_id[cid] = idx
         if smi:
             cand_by_smi[smi] = idx
+        # Normalize a view of legacy manifests without modifying the original.
         raw_idents = cand.get("identifiers")
-        if isinstance(raw_idents, dict):
-            for k_raw, v_raw in raw_idents.items():
-                k_low = str(k_raw).strip().lower()
-                v_str = str(v_raw or "").strip()
-                if not k_low or not v_str:
-                    continue
-                bucket = cand_by_typed_id.setdefault(k_low, {})
-                if v_str in bucket and bucket[v_str] != idx:
-                    ambiguous_typed_vals.setdefault(k_low, set()).add(v_str)
-                else:
-                    bucket[v_str] = idx
+        ids = _typed_identifiers(
+            raw_idents.items() if isinstance(raw_idents, dict) else (),
+            f"Manifest candidate {idx + 1}",
+        )
+        identifiers_by_idx.append(ids)
+        for k_low, v_str in ids.items():
+            bucket = cand_by_typed_id.setdefault(k_low, {})
+            if v_str in bucket and bucket[v_str] != idx:
+                ambiguous_typed_vals.setdefault(k_low, set()).add(v_str)
+            else:
+                bucket[v_str] = idx
     for k_low, bad_vals in ambiguous_typed_vals.items():
         for bv in bad_vals:
             cand_by_typed_id.get(k_low, {}).pop(bv, None)
@@ -738,7 +763,7 @@ def evaluate_paired_swap(
         if not (math.isfinite(fi) and math.isfinite(fc)):
             continue
 
-        id_fields = extracted["ids"]
+        id_fields = _typed_identifiers(extracted["ids"], f"Prediction row {row_num}").items()
         ik_fields = extracted["inchikeys"]
         smi_fields = extracted["smiles"]
 
@@ -802,7 +827,7 @@ def evaluate_paired_swap(
         # Verify EVERY supplied recognized identifier/structure column against the matched candidate!
         cand_ik = str(cand.get("inchikey") or "").strip().upper()
         cand_id = str(cand.get("id") or "").strip()
-        cand_idents = cand.get("identifiers") if isinstance(cand.get("identifiers"), dict) else {}
+        cand_idents = identifiers_by_idx[cand_idx]
         for col_k, ik_val in ik_fields:
             if cand_ik and ik_val != cand_ik:
                 raise ValueError(

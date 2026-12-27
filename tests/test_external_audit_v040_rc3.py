@@ -659,14 +659,17 @@ def rc3_paired_dir(tmp_path_factory: pytest.TempPathFactory, rc3_panel) -> Path:
     return path
 
 
+@pytest.mark.parametrize("cid_column", ["CID", "pubchem_cid"])
 @pytest.mark.parametrize("mode", ["clean", "cid", "shift", "keys"])
-def test_rc3_multi_id_swap_reconciliation(rc3_panel, rc3_paired_dir: Path, mode: str) -> None:
+def test_rc3_multi_id_swap_reconciliation(
+    rc3_panel, rc3_paired_dir: Path, mode: str, cid_column: str
+) -> None:
     rows = []
     for i, r in enumerate(rc3_panel):
         j = (i + 15) % 30 if mode in ("shift", "keys") else i
         item = {
             "id": f"S{j + 1:03}",
-            "CID": r["cid"],
+            cid_column: r["cid"],
             "score_intended": r["prob_intended"],
             "score_control": r["prob_control_15pgdh"],
         }
@@ -701,3 +704,43 @@ def test_rc3_plan_validates_all_structure_columns(rc3_panel, tmp_path: Path, bad
         assert m is not None and m["status"] == "APPROVED_FOR_FOLDING"
     else:
         assert m is None or m["status"] != "APPROVED_FOR_FOLDING"
+
+
+def test_disagreeing_pubchem_aliases_hold_plan(rc3_panel, tmp_path: Path) -> None:
+    rows = [
+        {
+            "id": f"S{i + 1:03}",
+            "CID": r["cid"],
+            "pubchem_cid": r["cid"],
+            "smiles": r["smiles"],
+            "label": r["label"],
+        }
+        for i, r in enumerate(rc3_panel)
+    ]
+    rows[0]["pubchem_cid"] = "999999999"
+    result = _plan_cli(tmp_path, rows)
+    assert result is not None and result["status"] == "ON_HOLD_FAILED_PREFLIGHT"
+    assert any("contradictory identifiers" in msg for msg in result["hold_reasons"])
+
+
+def test_legacy_pubchem_cid_manifest_is_checked(rc3_panel, rc3_paired_dir: Path) -> None:
+    m = json.loads((rc3_paired_dir / "plan.json").read_text(encoding="utf-8"))
+    for candidate in m["candidates"]:
+        ids = candidate["identifiers"]
+        ids["pubchem_cid"] = ids.pop("cid")
+    m["manifest_sha256"] = sw.compute_manifest_sha256(m)
+    rows = [
+        {
+            "id": f"S{i + 1:03}",
+            "CID": str(r["cid"]),
+            "score_intended": r["prob_intended"],
+            "score_control": r["prob_control_15pgdh"],
+        }
+        for i, r in enumerate(rc3_panel)
+    ]
+    clean = sw.evaluate_paired_swap(m, rows, n_boot=5, n_perm=5)
+    assert clean["paired_delta_auc"]["delta_a_minus_b"] == 0.3111
+    rows[0]["CID"], rows[1]["CID"] = rows[1]["CID"], rows[0]["CID"]
+    with pytest.raises(ValueError, match="contradictory identifiers"):
+        sw.evaluate_paired_swap(m, rows, n_boot=5, n_perm=5)
+    assert sw.verify_manifest_signature(m)
