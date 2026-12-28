@@ -34,3 +34,4 @@ build/
 *.zip
 audit_drop/
 Litmus-v*-audit.md
+AUTONOMOUS_STATE.md
