@@ -1,0 +1,1404 @@
+{
+  "register_name": "Cellosaurus Problematic (Misidentified/Contaminated) Cell Lines Snapshot",
+  "source_database": "Cellosaurus (SIB Swiss Institute of Bioinformatics)",
+  "register_version": "Cellosaurus-57.0",
+  "cellosaurus_release": "57.0",
+  "snapshot_date": "2026-10-22",
+  "license": "CC-BY-4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "source_url": "https://www.cellosaurus.org/",
+  "entries": [
+    {
+      "cellosaurus_id": "CVCL_0007",
+      "iclac_id": "ICLAC-00168",
+      "canonical_name": "U-937",
+      "synonyms": [
+        "U937",
+        "U 937"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308006"
+      ],
+      "problem_category": "Partially contaminated",
+      "contamination_note": "Partially contaminated. Some ATCC stocks were cross-contaminated by K-562 initially (PubMed=7759961). The problem was corrected and subsequent stocks have been confirmed to carry only U-937."
+    },
+    {
+      "cellosaurus_id": "CVCL_0022",
+      "iclac_id": "ICLAC-00535",
+      "canonical_name": "U-87MG ATCC",
+      "synonyms": [
+        "U-87MG",
+        "U-87 MG",
+        "U87 MG",
+        "U-87-MG",
+        "U87-MG",
+        "U87MG",
+        "U-87",
+        "U87",
+        "87 MG",
+        "87MG"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307575"
+      ],
+      "problem_category": "Misidentified",
+      "contamination_note": "Misidentified. This cell line is not the original glioblastoma cell line established in 1968 at the University of Uppsala. As described in PubMed=27582061 it is most probably also a glioblastoma cell line but whose origin is unknow. See U-87MG Uppsala (Cellosaurus=CVCL_GP63) for the original U-87MG cell line."
+    },
+    {
+      "cellosaurus_id": "CVCL_0114",
+      "iclac_id": "ICLAC-00522",
+      "canonical_name": "2008/C13*5.25",
+      "synonyms": [
+        "2008/C13_5_25",
+        "2008/c13*5.25",
+        "OV 2008/C13*5.25",
+        "OV2008/C13",
+        "2008C13",
+        "2008 C-13",
+        "C13",
+        "2008/C13.R",
+        "ME180C13"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308686"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Parent cell line (OV-2008) has been shown to be a ME-180 derivative (PubMed=22710073)."
+    },
+    {
+      "cellosaurus_id": "CVCL_0144",
+      "iclac_id": "ICLAC-00177",
+      "canonical_name": "ARO",
+      "synonyms": [
+        "ARO 81-1",
+        "ARO81-1",
+        "ARO-81",
+        "ARO81",
+        "UCLA-RO 81",
+        "UCLA RO-81-A-1",
+        "UCLA RO-81A-1"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307996"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HT-29 derivative (PubMed=18713817; PubMed=20143388; PubMed=21868764). Originally thought to originate from a thyroid gland anaplastic carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_0164",
+      "iclac_id": "ICLAC-00625",
+      "canonical_name": "BCaP-37",
+      "synonyms": [
+        "BCap-37",
+        "Bcap-37",
+        "BCaP 37",
+        "BCap 37",
+        "Bcap 37",
+        "BCAP37",
+        "Bcap37"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308069"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=26116706). Originally thought to originate from a breast squamous cell carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_0238",
+      "iclac_id": "ICLAC-00002",
+      "canonical_name": "Chang Liver",
+      "synonyms": [
+        "Chang liver",
+        "Chang Liver (HeLa derivative)",
+        "Chang Cells",
+        "Chang",
+        "CHL"
+      ],
+      "cell_chembl_ids": [],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=4864103; PubMed=5641128; PubMed=1246601; PubMed=20143388; PubMed=21656536). Originally thought to originate from normal hepatic cells obtained from a liver biopsy of an adult."
+    },
+    {
+      "cellosaurus_id": "CVCL_0372",
+      "iclac_id": "ICLAC-00010",
+      "canonical_name": "KB",
+      "synonyms": [
+        "KB (HeLa derivative)",
+        "HeLa-KB",
+        "Strain KB"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307959"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=4864103; PubMed=5641128; PubMed=1246601; PubMed=20143388). Originally thought to originate from an epidermal carcinoma of the mouth."
+    },
+    {
+      "cellosaurus_id": "CVCL_0417",
+      "iclac_id": "ICLAC-00235",
+      "canonical_name": "MDA-MB-435",
+      "synonyms": [
+        "MDA-MB435",
+        "MDAMB435",
+        "MDA.MB.435",
+        "MDA-435",
+        "MDA 435",
+        "MDA435",
+        "MD Anderson-Metastatic Breast-435"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307686"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a M14 derivative (PubMed=17004106; PubMed=18304946; PubMed=20143388; PubMed=28940260). Originally thought to originate from the pleural effusion of a breast carcinoma from a 31 year old patient. See also PubMed=19549886 for a dissenting but incorrect view that states that M14 is a breast cancer cell line."
+    },
+    {
+      "cellosaurus_id": "CVCL_0461",
+      "iclac_id": "ICLAC-00012",
+      "canonical_name": "NCTC 2544",
+      "synonyms": [
+        "NCTC-2544",
+        "NCTC2544",
+        "NCTC strain 2544"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL4295406"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=4864103; PubMed=5641128; PubMed=566722; PubMed=1246601; PubMed=20143388). Originally thought to be a normal skin epithelium cell line."
+    },
+    {
+      "cellosaurus_id": "CVCL_0463",
+      "iclac_id": "ICLAC-00412",
+      "canonical_name": "NCI-H157",
+      "synonyms": [
+        "NCl-H157",
+        "NCI H157",
+        "H157",
+        "H-157",
+        "NCI-157",
+        "NCIH157DM",
+        "H157DM"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307706"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. NCI-H157 and NCI-H1264 have been shown to be identical."
+    },
+    {
+      "cellosaurus_id": "CVCL_0473",
+      "iclac_id": "ICLAC-00466",
+      "canonical_name": "OV-2008",
+      "synonyms": [
+        "OV2008",
+        "Ov2008",
+        "OV 2008",
+        "2008",
+        "A2008"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308015"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a ME-180 derivative (PubMed=22710073). Originally thought to originate from a female patient with an ovarian serous carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_0520",
+      "iclac_id": "ICLAC-00577",
+      "canonical_name": "SGC-7901",
+      "synonyms": [
+        "SGC 7901",
+        "SGC7901"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307739"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=26116706; PubMed=28851942). Originally thought to originate from the lymph node of a 56 year old female patient with a gastric carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_0530",
+      "iclac_id": "ICLAC-00267",
+      "canonical_name": "SK-N-MC",
+      "synonyms": [
+        "SKNMC",
+        "SK-NM-C",
+        "SK-NMC"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307551"
+      ],
+      "problem_category": "Misclassified",
+      "contamination_note": "Misclassified. Originally thought to be a neuroblastoma cell line but shown to be from an Askin tumor (PubMed=20143388)."
+    },
+    {
+      "cellosaurus_id": "CVCL_0534",
+      "iclac_id": "ICLAC-00554",
+      "canonical_name": "SMMC-7721",
+      "synonyms": [
+        "SMMC 7721",
+        "SMMC7721",
+        "H7721",
+        "H-7721"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308059"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=26116706; PubMed=28807831). Originally thought to originate from a hepatocellular carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_0535",
+      "iclac_id": "ICLAC-00268",
+      "canonical_name": "SNB-19",
+      "synonyms": [
+        "SNB.19",
+        "SNB19",
+        "Surgical Neurology Branch-19"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307552"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a U-251MG derivative (PubMed=18304946; PubMed=20143388; PubMed=22570425). Originally thought to originate from a 47 year old patient with a left parieto-occipital glioblastoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_0581",
+      "iclac_id": "ICLAC-00351",
+      "canonical_name": "WRL 68",
+      "synonyms": [
+        "WRL-68",
+        "WRL68"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307993"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=20143388). Originally thought to be a hepatic fetal epithelial cell line."
+    },
+    {
+      "cellosaurus_id": "CVCL_0622",
+      "iclac_id": "ICLAC-00565",
+      "canonical_name": "MDA-MB-435S",
+      "synonyms": [
+        "MDA-MB-435s",
+        "MDA-MB-435 S",
+        "MDA-MB-435-S",
+        "MDAMB435S",
+        "BrCL15"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL4483174"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Parent cell line (MDA-MB-435) has been shown to be a M14 derivative."
+    },
+    {
+      "cellosaurus_id": "CVCL_0633",
+      "iclac_id": "ICLAC-00350",
+      "canonical_name": "U-118MG",
+      "synonyms": [
+        "U-118 MG",
+        "U-118-MG",
+        "U118-MG",
+        "U118MG",
+        "U118",
+        "118 MG",
+        "118MG"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308793"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a U-138MG derivative (PubMed=20143388)."
+    },
+    {
+      "cellosaurus_id": "CVCL_1068",
+      "iclac_id": "ICLAC-00623",
+      "canonical_name": "ACN",
+      "synonyms": [],
+      "cell_chembl_ids": [
+        "CHEMBL3308148"
+      ],
+      "problem_category": "Probably contaminated",
+      "contamination_note": "Probably contaminated. The STR profile of ACN and LN-464 are identical. SNP analysis (DepMap) also shows identity of both cell lines. We believe this is a melanoma cell line based on the presence of the BRAF V600E mutation as well as the RNASeq expression profile of LN-464 (DepMap) which clusters with that of melanoma patient samples. Originally thought to originate from the bone marrow of a 36-month old boy with a metastatic adrenal stage-IV neuroblastoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_1081",
+      "iclac_id": "ICLAC-00178",
+      "canonical_name": "BE-13",
+      "synonyms": [
+        "Be-13",
+        "BE13",
+        "Be13"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308184"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a Peer derivative (PubMed=12592342; PubMed=20143388). Originally thought to originate from the bone marrow of a 11 year old patient with T-ALL."
+    },
+    {
+      "cellosaurus_id": "CVCL_1102",
+      "iclac_id": "ICLAC-00437",
+      "canonical_name": "Ca9-22",
+      "synonyms": [
+        "CA9-22",
+        "Ca 9-22",
+        "CA922",
+        "Ca922"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308714"
+      ],
+      "problem_category": "Partially contaminated",
+      "contamination_note": "Partially contaminated. Some stocks of Ca9-22 are contaminated with MSK-922 (PubMed=21868764)."
+    },
+    {
+      "cellosaurus_id": "CVCL_1120",
+      "iclac_id": "ICLAC-00536",
+      "canonical_name": "CGTH-W-1",
+      "synonyms": [
+        "CGTH-W1",
+        "CGTH W-1",
+        "CGTHW1"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308849"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a SW579 derivative (PubMed=25877200; DSMZ). Originally thought to originate from a thyroid gland follicular carcinoma metastasizing to the sternum of a 70 year old Chinese female patient."
+    },
+    {
+      "cellosaurus_id": "CVCL_1185",
+      "iclac_id": "ICLAC-00380",
+      "canonical_name": "EB3 [Human Burkitt lymphoma]",
+      "synonyms": [
+        "EB-3",
+        "Epstein-Barr-3",
+        "GM04679"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308824"
+      ],
+      "problem_category": "Partially contaminated",
+      "contamination_note": "Partially contaminated. Some stocks (such as IFO50028) were contaminated by Daudi."
+    },
+    {
+      "cellosaurus_id": "CVCL_1237",
+      "iclac_id": "ICLAC-00202",
+      "canonical_name": "GT3TKB",
+      "synonyms": [],
+      "cell_chembl_ids": [
+        "CHEMBL3308840"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a RERF-LC-A1 derivative (PubMed=16643607; PubMed=20143388)."
+    },
+    {
+      "cellosaurus_id": "CVCL_1322",
+      "iclac_id": "ICLAC-00590",
+      "canonical_name": "K5",
+      "synonyms": [],
+      "cell_chembl_ids": [
+        "CHEMBL3308144"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a GLAG-66 derivative (STR profile and somatic mutations from Cosmic-CLP)."
+    },
+    {
+      "cellosaurus_id": "CVCL_1402",
+      "iclac_id": "ICLAC-00144",
+      "canonical_name": "Mel Ho",
+      "synonyms": [
+        "MEL HO",
+        "MEL-HO",
+        "MEL-Ho",
+        "Mel-HO",
+        "MelHo",
+        "MELHO",
+        "Ho"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308798"
+      ],
+      "problem_category": "Misidentified/contaminated",
+      "contamination_note": "Misidentified/contaminated. Shown to be identical to MEL-Wei. This cell line was reported to be isogenic with LCL-Ho (Cellosaurus=CVCL_1868) but it does not have the same STR profile (PubMed=10508494; PubMed=20143388). According to DSMZ ACC-62 it is a human female cell line."
+    },
+    {
+      "cellosaurus_id": "CVCL_1416",
+      "iclac_id": "ICLAC-00328",
+      "canonical_name": "MKN28",
+      "synonyms": [
+        "MKN-28",
+        "MKN 28"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307602"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a MKN74 derivative (PubMed=20143388)."
+    },
+    {
+      "cellosaurus_id": "CVCL_1452",
+      "iclac_id": "ICLAC-00234",
+      "canonical_name": "NCI-ADR-RES",
+      "synonyms": [
+        "NCI/ADR-RES",
+        "NCI.ADR.RES",
+        "NCIADR.RES",
+        "NCI/ADRRES",
+        "NCIADRRES",
+        "ADR-RES",
+        "MCF-7/ADR",
+        "MCF-7/ADR-RES",
+        "MCF-7/AdrR",
+        "MCF-7/Adr",
+        "MCF-7/adr",
+        "MCF-7ADR",
+        "MCF7-ADR",
+        "MCF7ADR",
+        "OVCAR-8/ADR",
+        "OVCAR8/ADR"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308057"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a OVCAR-8 derivative (PubMed=16504380; PubMed=18304946; PubMed=20143388). Originally thought to be a derivative of MCF-7."
+    },
+    {
+      "cellosaurus_id": "CVCL_1462",
+      "iclac_id": "ICLAC-00411",
+      "canonical_name": "NCI-H1304",
+      "synonyms": [
+        "H1304",
+        "H-1304",
+        "NCIH1304"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308554"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. NCI-H1304 and NCI-H1870 have been shown to be identical."
+    },
+    {
+      "cellosaurus_id": "CVCL_1572",
+      "iclac_id": "ICLAC-00417",
+      "canonical_name": "NCI-H630",
+      "synonyms": [
+        "H630",
+        "H-630",
+        "NCIH630"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307966"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. The contaminant is not known. Seems to be a mixture of cell lines. Originally said to originate from a 60 year old male patient with a rectal carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_1665",
+      "iclac_id": "ICLAC-00263",
+      "canonical_name": "RPMI-6666",
+      "synonyms": [
+        "RPMI 6666",
+        "RPMI6666",
+        "Roswell Park Memorial Institute 6666"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308884"
+      ],
+      "problem_category": "Misclassified",
+      "contamination_note": "Misclassified. Originally thought to be a Hodgkin lymphoma cell line but is a B-lymphoblastoid cell line (PubMed=12592342; PubMed=20143388; PubMed=29533902)."
+    },
+    {
+      "cellosaurus_id": "CVCL_1698",
+      "iclac_id": "ICLAC-00345",
+      "canonical_name": "SK-MG-1",
+      "synonyms": [
+        "SKMG1",
+        "SKMG",
+        "AJ"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308547"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a Marcus derivative (PubMed=20143388)."
+    },
+    {
+      "cellosaurus_id": "CVCL_1707",
+      "iclac_id": "ICLAC-00632",
+      "canonical_name": "SNG-M",
+      "synonyms": [
+        "SNGM"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308466"
+      ],
+      "problem_category": "Possibly contaminated",
+      "contamination_note": "Possibly contaminated. HHUA (distributed by RCB) and SNG-M (distributed by JCRB) share similar STR profiles and have been established by the same research group. While HHUA was described in 1984 and SNG-M in 1977 it has not been possible to establish which of the two cell lines are derived from each other. Thus it has been decided to consider them as being sister cell lines originating from the same donor."
+    },
+    {
+      "cellosaurus_id": "CVCL_1756",
+      "iclac_id": "ICLAC-00101",
+      "canonical_name": "TE 671",
+      "synonyms": [
+        "TE-671",
+        "TE671",
+        "TE671/RD"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307468"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a RD derivative (PubMed=2650908; PubMed=2739733; PubMed=2911385; PubMed=20143388). Originally thought to originate from a 6 year old female patient with a medulloblastoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_1762",
+      "iclac_id": "ICLAC-00273",
+      "canonical_name": "TE-12",
+      "synonyms": [
+        "TE12"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308220"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. TE-2, TE-3, TE-7, TE-12 and TE-13 have been shown to be identical (PubMed=17804709; PubMed=20143388)."
+    },
+    {
+      "cellosaurus_id": "CVCL_1904",
+      "iclac_id": "ICLAC-00001",
+      "canonical_name": "AV3",
+      "synonyms": [
+        "AV 3",
+        "AV-3"
+      ],
+      "cell_chembl_ids": [],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=4864103; PubMed=5641128; PubMed=1246601; PubMed=20143388). Originally thought to originate from a normal amnion."
+    },
+    {
+      "cellosaurus_id": "CVCL_1905",
+      "iclac_id": "ICLAC-00046",
+      "canonical_name": "FL",
+      "synonyms": [
+        "FL*",
+        "FL (HeLa derivative)"
+      ],
+      "cell_chembl_ids": [],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=1246601; PubMed=20143388). Originally thought to originate from a normal amnion."
+    },
+    {
+      "cellosaurus_id": "CVCL_1906",
+      "iclac_id": "ICLAC-00007",
+      "canonical_name": "HEp-2",
+      "synonyms": [
+        "Hep-2",
+        "HEP-2",
+        "Hep2 (HeLa derivative)",
+        "HEp-2/HeLa",
+        "Hep 2",
+        "Hep2",
+        "HEp2",
+        "HEP2",
+        "H.Ep.-2",
+        "H.Ep. #2",
+        "H.Ep. No. 2",
+        "Hep II",
+        "Human Epidermoid carcinoma #2",
+        "Human Epithelioma-2"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307694"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=4864103; PubMed=5641128; PubMed=566722; PubMed=1246601; PubMed=20143388). Originally thought to originate from a 56 year old male patient with a laryngeal carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_1907",
+      "iclac_id": "ICLAC-00008",
+      "canonical_name": "Intestine 407",
+      "synonyms": [
+        "intestine 407",
+        "Intestine-407",
+        "intestine-407",
+        "INT 407",
+        "Int 407",
+        "INT-407",
+        "Int-407",
+        "Int407",
+        "INT407",
+        "INT 407(HeLa derivative)",
+        "HI407",
+        "Henle-407",
+        "407",
+        "HEI"
+      ],
+      "cell_chembl_ids": [],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=4864103; PubMed=5641128; PubMed=566722; PubMed=1246601; PubMed=20143388). Originally thought to originate from embryonic intestinal cells (jejunum/ileum)."
+    },
+    {
+      "cellosaurus_id": "CVCL_1908",
+      "iclac_id": "ICLAC-00025",
+      "canonical_name": "L-132",
+      "synonyms": [
+        "L132",
+        "L 132"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307504"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=5641128; PubMed=566722; PubMed=1246601; PubMed=20143388). Originally thought to be a lung embryonic cell line."
+    },
+    {
+      "cellosaurus_id": "CVCL_1909",
+      "iclac_id": "ICLAC-00013",
+      "canonical_name": "WISH",
+      "synonyms": [
+        "Wish",
+        "WISH (HeLa derivative)",
+        "Wistar Institute, Susan Hayflick"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308013"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=4864103; PubMed=5641128; PubMed=566722; PubMed=1246601; PubMed=6451928; PubMed=20143388). Originally thought to originate from cells of the amniotic sac of Susan Hayflick, the daughter of Leonard Hayflick."
+    },
+    {
+      "cellosaurus_id": "CVCL_1910",
+      "iclac_id": "ICLAC-00236",
+      "canonical_name": "MDA-N",
+      "synonyms": [
+        "MDAN"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307532"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Parent cell line (MDA-MB-435) has been shown to be a M14 derivative (PubMed=20143388)."
+    },
+    {
+      "cellosaurus_id": "CVCL_2029",
+      "iclac_id": "ICLAC-00117",
+      "canonical_name": "ECV-304",
+      "synonyms": [
+        "ECV 304",
+        "ECV304",
+        "ECV",
+        "E304",
+        "T24(ECV304)"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307513"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a T24 derivative (DOI=10.11418/jtca1981.18.4_329; PubMed=10508494; PubMed=10614862; PubMed=12197766; PubMed=20143388). Originally thought to originate from endothelial cells obtained from the umbilical vein of a healthy donor."
+    },
+    {
+      "cellosaurus_id": "CVCL_2088",
+      "iclac_id": "ICLAC-00372",
+      "canonical_name": "KB-3-1",
+      "synonyms": [
+        "KB 3-1",
+        "KB3-1",
+        "KB31"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307659"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Parent cell line (KB) has been shown to be a HeLa derivative."
+    },
+    {
+      "cellosaurus_id": "CVCL_2089",
+      "iclac_id": "ICLAC-00373",
+      "canonical_name": "KB-V1",
+      "synonyms": [
+        "KB-v1",
+        "KB-V-1",
+        "KBV1"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL4295414"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Grand-parent cell line (KB) has been shown to be a HeLa derivative."
+    },
+    {
+      "cellosaurus_id": "CVCL_2094",
+      "iclac_id": "ICLAC-00325",
+      "canonical_name": "KPL-1",
+      "synonyms": [
+        "KPL.1",
+        "KPL1"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL5483200"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a MCF-7 derivative (PubMed=18304946; PubMed=20143388)."
+    },
+    {
+      "cellosaurus_id": "CVCL_2219",
+      "iclac_id": "ICLAC-00295",
+      "canonical_name": "U-373MG ATCC",
+      "synonyms": [
+        "U-373MG",
+        "U373 MG",
+        "U-373-MG",
+        "U-373 MG",
+        "U373-MG",
+        "U373MG",
+        "U373",
+        "373 MG",
+        "373MG"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307474"
+      ],
+      "problem_category": "Misidentified/contaminated",
+      "contamination_note": "Misidentified/contaminated. Shown to be a U-251MG derivative. This cell line is not the original astrocytoma cell line established in 1973 at the University of Uppsala. See U-373MG Uppsala (Cellosaurus=CVCL_2818) for the original U-373MG cell line."
+    },
+    {
+      "cellosaurus_id": "CVCL_2254",
+      "iclac_id": "ICLAC-00006",
+      "canonical_name": "Girardi Heart",
+      "synonyms": [
+        "Girardi heart",
+        "GIRARDI HEART"
+      ],
+      "cell_chembl_ids": [],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=4864103; PubMed=5641128; PubMed=566722; PubMed=1246601; PubMed=20143388). Originally thought to originate from normal heart cells."
+    },
+    {
+      "cellosaurus_id": "CVCL_2436",
+      "iclac_id": "ICLAC-00004",
+      "canonical_name": "Detroit 6",
+      "synonyms": [
+        "Detroit-6",
+        "Det-6",
+        "Det6"
+      ],
+      "cell_chembl_ids": [],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=4864103; PubMed=5641128; PubMed=1246601; PubMed=20143388). Originally thought to originate from the bone marrow of a 58 year old male lung carcinoma patient."
+    },
+    {
+      "cellosaurus_id": "CVCL_2443",
+      "iclac_id": "ICLAC-00195",
+      "canonical_name": "Ej138",
+      "synonyms": [
+        "EJ138",
+        "EJ 138",
+        "MGH-U1",
+        "MGHU1",
+        "MGH-UI",
+        "MGH-U1 (EJ)",
+        "EJ",
+        "EJ/T24"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307583"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a T24 derivative (PubMed=3708594; PubMed=6823318; PubMed=20143388)."
+    },
+    {
+      "cellosaurus_id": "CVCL_2517",
+      "iclac_id": "ICLAC-00313",
+      "canonical_name": "HSG",
+      "synonyms": [
+        "Human Salivary Gland"
+      ],
+      "cell_chembl_ids": [],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=20143388; PubMed=29923277; CelloPub=CLPUB00653). Originally thought to originate from a 54 year old male irradiated submandibular salivary gland."
+    },
+    {
+      "cellosaurus_id": "CVCL_2760",
+      "iclac_id": "ICLAC-00103",
+      "canonical_name": "WiDr",
+      "synonyms": [
+        "WiDR",
+        "WIDR",
+        "WiDr/S",
+        "WiDr-TC",
+        "WiDrTC",
+        "LED-WiDr",
+        "Led-WiDr"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307674"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HT-29 derivative (PubMed=3472642; PubMed=20143388). Originally thought to originate from a 78 year old female patient with a primary adenocarcinoma of the rectosigmoid colon."
+    },
+    {
+      "cellosaurus_id": "CVCL_2815",
+      "iclac_id": "ICLAC-00392",
+      "canonical_name": "YMB-1-E",
+      "synonyms": [
+        "YMB1-E",
+        "YMB1E"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307353"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Parent cell line (YMB-1) has been shown to be a ZR-75-1 derivative (PubMed=23136038)."
+    },
+    {
+      "cellosaurus_id": "CVCL_2862",
+      "iclac_id": "ICLAC-00369",
+      "canonical_name": "AZ-521",
+      "synonyms": [
+        "AZ 521",
+        "AZ521"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307904"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a Hutu 80 derivative (see JCRB web site)."
+    },
+    {
+      "cellosaurus_id": "CVCL_3042",
+      "iclac_id": "ICLAC-00330",
+      "canonical_name": "NC-37",
+      "synonyms": [
+        "NC 37",
+        "NC37",
+        "Nc37"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307322"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a Raji derivative (PubMed=20143388). Originally thought to originate from the peripheral blood of a human donor not suffering from a disease."
+    },
+    {
+      "cellosaurus_id": "CVCL_3179",
+      "iclac_id": "ICLAC-00272",
+      "canonical_name": "TCO-1 [Human cervical carcinoma]",
+      "synonyms": [],
+      "cell_chembl_ids": [
+        "CHEMBL3308791"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a TCS derivative (PubMed=16643607; PubMed=20143388). Originally thought to originate from a 34 year old patient with an uterine cervical adenocarcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_3360",
+      "iclac_id": "ICLAC-00570",
+      "canonical_name": "BGC-823",
+      "synonyms": [
+        "BGC823"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307635"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (CCRID; PubMed=26116706; PubMed=28851942). Originally thought to be a gastric adenocarcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_3796",
+      "iclac_id": "ICLAC-00617",
+      "canonical_name": "SKW 6.4",
+      "synonyms": [
+        "SKW6.4",
+        "Skw6.4",
+        "SKW 6-4",
+        "SKW6-Cl4",
+        "SKW6-CL4",
+        "SKW6 clone 4",
+        "SKW6-4"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307453"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a WIL2-A3 derivative (ICLAC). Based on the STR profile. The exact WIL2 derivative has been arbitrarily chosen to be WIL2-A3 because this cell line was used in the lab where SKW 6.4 was derived (PubMed=305004). Originally thought to originate from the Daudi cell line."
+    },
+    {
+      "cellosaurus_id": "CVCL_4014",
+      "iclac_id": "ICLAC-00280",
+      "canonical_name": "TSU-Pr1",
+      "synonyms": [
+        "Tsu-Pr1",
+        "TSU-PR1",
+        "TSUpr1",
+        "TSU"
+      ],
+      "cell_chembl_ids": [],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a T24 derivative (PubMed=11304728; PubMed=11522622; PubMed=20143388; CelloPub=CLPUB00698). Originally thought to originate from a 73 year old male patient with a prostate carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_4015",
+      "iclac_id": "ICLAC-00216",
+      "canonical_name": "JCA-1",
+      "synonyms": [
+        "JCA1"
+      ],
+      "cell_chembl_ids": [],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a T24 derivative (PubMed=11304728; PubMed=11522622; PubMed=20143388; CelloPub=CLPUB00698). Originally thought to originate from a 67 year old male patient with prostate carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_4059",
+      "iclac_id": "ICLAC-00472",
+      "canonical_name": "RGC-5",
+      "synonyms": [
+        "RGC5"
+      ],
+      "cell_chembl_ids": [],
+      "problem_category": "Misidentified",
+      "contamination_note": "Misidentified. Originally thought to be of rat origin but found to be from mouse (PubMed=19443730; PubMed=24664692). Is probably identical to 661W (PubMed=23975727; PubMed=24021353). But the originator of the 661W cell is partially contesting this claim (PubMed=24472671)."
+    },
+    {
+      "cellosaurus_id": "CVCL_4362",
+      "iclac_id": "ICLAC-00207",
+      "canonical_name": "HBL-100",
+      "synonyms": [
+        "HBL 100",
+        "HBL100"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307713"
+      ],
+      "problem_category": "Misidentified",
+      "contamination_note": "Misidentified. Presence of a Y chromosome in cell line that was thought to be of female origin (PubMed=16643607; PubMed=20143388). Originally thought to originate from a casein-producing breast cell line from a 27 year old Caucasian woman. In addition contains SV40 genomic sequence while the cell line was deemed to be spontaneously immortalized."
+    },
+    {
+      "cellosaurus_id": "CVCL_4366",
+      "iclac_id": "ICLAC-00340",
+      "canonical_name": "OV-1063",
+      "synonyms": [
+        "Ov-1063",
+        "OV 1063",
+        "OV1063",
+        "0V-1063"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308411"
+      ],
+      "problem_category": "Partially misidentified",
+      "contamination_note": "Partially misidentified. The stock formerly distributed by ATCC and CCRID was misidentified and was actually DU145 (Cellosaurus=CVCL_0105). This is not the case of the original stock from Hadassah Medical Center."
+    },
+    {
+      "cellosaurus_id": "CVCL_4455",
+      "iclac_id": "ICLAC-00275",
+      "canonical_name": "TE-2",
+      "synonyms": [
+        "TE2"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307467"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. TE-2, TE-3, TE-7, TE-12 and TE-13 have been shown to be identical (PubMed=17804709; PubMed=20143388). TE-2 was originally thought to originate from the primary tumor of the intrathoracic esophagus of a 57 year old Japanese male."
+    },
+    {
+      "cellosaurus_id": "CVCL_4714",
+      "iclac_id": "ICLAC-00480",
+      "canonical_name": "KU-7",
+      "synonyms": [
+        "KU7",
+        "Keio University-7"
+      ],
+      "cell_chembl_ids": [],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=23500642). Was thought to originate from an urinary bladder papillary carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_4737",
+      "iclac_id": "ICLAC-00173",
+      "canonical_name": "ALVA-31",
+      "synonyms": [
+        "ALVA 31",
+        "ALVA31",
+        "American Lake VA-31"
+      ],
+      "cell_chembl_ids": [],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a PC-3 derivative (PubMed=11304728; PubMed=20143388; CelloPub=CLPUB00698). Originally thought to originate from the tumor mass removed during a radical prostatectomy in a patient with well differentiated, stage B2, adenocarcinoma of the prostate."
+    },
+    {
+      "cellosaurus_id": "CVCL_4738",
+      "iclac_id": "ICLAC-00189",
+      "canonical_name": "DuPro-1",
+      "synonyms": [
+        "DuPro",
+        "DUPRO"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307488"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a PC-3 derivative (PubMed=14518029; PubMed=20143388). Originally thought to originate from the metastasis in the left supraclavicular lymph node of a 58 year old patient with advanced prostate adenocarcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_4778",
+      "iclac_id": "ICLAC-00153",
+      "canonical_name": "PPC-1",
+      "synonyms": [
+        "Primary Prostate Carcinoma-1",
+        "Specimen P-3"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307780"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a PC-3 derivative (PubMed=11304728; PubMed=20143388; CelloPub=CLPUB00698). Originally thought to originate from a 67 year old male patient with prostate carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_4888",
+      "iclac_id": "ICLAC-00256",
+      "canonical_name": "PC-93",
+      "synonyms": [],
+      "cell_chembl_ids": [],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=14518029; PubMed=20143388). Originally thought to originate from a moderately differentiated primary adenocarcinoma of the prostate."
+    },
+    {
+      "cellosaurus_id": "CVCL_4992",
+      "iclac_id": "ICLAC-00459",
+      "canonical_name": "CH1 [Human ovarian carcinoma]",
+      "synonyms": [],
+      "cell_chembl_ids": [
+        "CHEMBL3307620"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a PA-1 derivative (PubMed=22710073)."
+    },
+    {
+      "cellosaurus_id": "CVCL_4993",
+      "iclac_id": "ICLAC-00110",
+      "canonical_name": "41M",
+      "synonyms": [
+        "41-M",
+        "OAW41M",
+        "041M",
+        "41 M"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307631"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a OAW28 derivative (PubMed=20143388)."
+    },
+    {
+      "cellosaurus_id": "CVCL_5334",
+      "iclac_id": "ICLAC-00588",
+      "canonical_name": "MGC-803",
+      "synonyms": [
+        "MGC803",
+        "MGc80-3"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3706567"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Seems to be an hybrid of HeLa and probably of a gastric cancer cell from an Asian individual. The STR profile is highly similar to that of HeLa yet shows some specific differences that suggest it is an hybrid cell line (PubMed=37543987; PubMed=38079103). Was originally thought to originate from a 53 year old male patient suffering from a poorly differentiated gastric mucinous adenocarcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_5492",
+      "iclac_id": "ICLAC-00549",
+      "canonical_name": "BEL-7402",
+      "synonyms": [
+        "Bel-7402",
+        "BEL 7402",
+        "Bel 7402",
+        "BEL7402",
+        "Bel7402"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307770"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=28807831). Originally thought to originate from a 53 year old male patient with a hepatocellular carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_5735",
+      "iclac_id": "ICLAC-00505",
+      "canonical_name": "D-54MG",
+      "synonyms": [
+        "D-54 MG",
+        "D54-MG",
+        "D54MG",
+        "D54Mg",
+        "D54",
+        "H54"
+      ],
+      "cell_chembl_ids": [],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a A-172 derivative (ICLAC; personal communication of Bigner, Darell Doty). Originally thought to originate from a 39 year old female patient with a glioblastoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_6304",
+      "iclac_id": "ICLAC-00222",
+      "canonical_name": "KAT-4",
+      "synonyms": [
+        "KAT 4",
+        "KAT4"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307845"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HT-29 derivative (PubMed=18713817; PubMed=20143388; PubMed=21868764). Originally thought to originate from a thyroid gland anaplastic carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_6568",
+      "iclac_id": "ICLAC-00550",
+      "canonical_name": "BEL-7404",
+      "synonyms": [
+        "Bel-7404",
+        "BEL 7404",
+        "Bel 7404",
+        "BEL7404",
+        "Bel7404",
+        "7404"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307908"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=28807831). Originally thought to originate from a 69 year old male patient with a hepatocellular carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_6570",
+      "iclac_id": "ICLAC-00456",
+      "canonical_name": "BG1",
+      "synonyms": [
+        "BG-1",
+        "BG-I",
+        "Bowman Gray-1",
+        "BG-1 FR"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307815"
+      ],
+      "problem_category": "Partially contaminated",
+      "contamination_note": "Partially contaminated. Some stocks are contaminated by MCF-7 (PubMed=22710073; PubMed=25321415)."
+    },
+    {
+      "cellosaurus_id": "CVCL_6715",
+      "iclac_id": "ICLAC-00552",
+      "canonical_name": "QGY-7703",
+      "synonyms": [
+        "QGY7703",
+        "QGY"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL4295478"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=28807831). Originally thought to originate from a 35 year old female patient with hepatocellular carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_6888",
+      "iclac_id": "ICLAC-00473",
+      "canonical_name": "CNE-1",
+      "synonyms": [
+        "CNE1",
+        "CNE"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308055"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. On the basis of the STR profile (PubMed=18196576) it is identical to CNE-2 and seems to be a hybrid of HeLa and of cell line of unknown origin. This is also confirmed by RNASeq data from PubMed=24991015. Originally thought to originate from a 58 year old female patient with a nasopharyngeal carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_6889",
+      "iclac_id": "ICLAC-00474",
+      "canonical_name": "CNE-2",
+      "synonyms": [
+        "CNE2"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL4295476"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. On the basis of the STR profile (PubMed=18196576) it is identical to CNE-1 and seems to be a hybrid of HeLa and of cell line of unknown origin. Originally thought to originate from a 68 year old male patient with a nasopharyngeal carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_6898",
+      "iclac_id": "ICLAC-00611",
+      "canonical_name": "Eca-109",
+      "synonyms": [
+        "Eca109",
+        "Eca 109",
+        "EC-109",
+        "EC109"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308477"
+      ],
+      "problem_category": "Partially contaminated",
+      "contamination_note": "Partially contaminated. Some stocks of this cell line are contaminated with HeLa (ICLAC)."
+    },
+    {
+      "cellosaurus_id": "CVCL_6926",
+      "iclac_id": "ICLAC-00575",
+      "canonical_name": "L-02",
+      "synonyms": [
+        "L02",
+        "LO2",
+        "HL-7702",
+        "HL7702",
+        "Liver-02",
+        "Human Liver-7702"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL4295475"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=26116706). Originally thought to originate from a normal fetal liver."
+    },
+    {
+      "cellosaurus_id": "CVCL_6946",
+      "iclac_id": "ICLAC-00595",
+      "canonical_name": "SUNE1",
+      "synonyms": [
+        "SUNE-1",
+        "SUNE 1"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL4483126"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. On the basis of the STR profile (PubMed=26116706) it seems to be a hybrid of HeLa and of cell line of unknown origin. Originally thought to originate from a patient with a nasopharyngeal carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_8188",
+      "iclac_id": "ICLAC-00005",
+      "canonical_name": "Detroit 98",
+      "synonyms": [
+        "Detroit-98",
+        "Det-98",
+        "Det98",
+        "D98"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307294"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=4864103; PubMed=5641128; PubMed=566722; PubMed=1246601; PubMed=20143388). Originally thought to originate from the bone marrow of a non cancerous individual."
+    },
+    {
+      "cellosaurus_id": "CVCL_8233",
+      "iclac_id": "ICLAC-00126",
+      "canonical_name": "HMV-I",
+      "synonyms": [
+        "HMV-1"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308666"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=10508494; PubMed=20143388). Originally thought to originate from female 65 year old patient with vaginal melanoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_8399",
+      "iclac_id": "ICLAC-00339",
+      "canonical_name": "OST",
+      "synonyms": [
+        "Ost",
+        "OST-1",
+        "Osteogenic Sarcoma Takase"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307563"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=20143388). Originally thought to originate from a 15 year old female patient with an osteosarcoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_8706",
+      "iclac_id": "ICLAC-00496",
+      "canonical_name": "HONE-1",
+      "synonyms": [
+        "Hone-1",
+        "HONE1",
+        "Hone1"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3308670"
+      ],
+      "problem_category": "Uncategorized",
+      "contamination_note": "Seems to bear part of the HeLa genomic sequence; may be a derivative of HeLa and another cell of unknown origin (PubMed=24991015)."
+    },
+    {
+      "cellosaurus_id": "CVCL_A590",
+      "iclac_id": "ICLAC-00415",
+      "canonical_name": "NCI-N592",
+      "synonyms": [
+        "N592",
+        "N-592",
+        "NCI-H592",
+        "H592",
+        "H-592",
+        "NCIN592"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307825"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a NCI-H69 derivative."
+    },
+    {
+      "cellosaurus_id": "CVCL_D889",
+      "iclac_id": "ICLAC-00514",
+      "canonical_name": "KM20L2",
+      "synonyms": [
+        "KM-20L2",
+        "KM 20L2",
+        "KM 2012"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307782"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HT-29 derivative (PubMed=15703300; resulting in a decision not to include the cell line in the NCI-60 panel)."
+    },
+    {
+      "cellosaurus_id": "CVCL_E307",
+      "iclac_id": "ICLAC-00633",
+      "canonical_name": "EC9706",
+      "synonyms": [
+        "Ec9706",
+        "EC-9706"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL4295473"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a HeLa derivative (PubMed=28807831). Originally thought to originate from a 65 year old male patient with a esophagal squamous cell carcinoma."
+    },
+    {
+      "cellosaurus_id": "CVCL_F650",
+      "iclac_id": "ICLAC-00092",
+      "canonical_name": "SW613",
+      "synonyms": [
+        "SW-613",
+        "SW 613"
+      ],
+      "cell_chembl_ids": [
+        "CHEMBL3307463"
+      ],
+      "problem_category": "Contaminated",
+      "contamination_note": "Contaminated. Shown to be a SW480 (or SW620) derivative (PubMed=288927; PubMed=20143388). Originally thought to originate from a 86 year old female patient with a breast adenocarcinoma."
+    }
+  ]
+}

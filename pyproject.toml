@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "litmus-bio"
-version = "0.4.0"
+version = "0.5.0"
 description = "Standalone experimental provenance, contextual assay-interference, and 3-regime model-discrimination platform for small-molecule drug discovery."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -63,6 +63,14 @@ Issues = "https://github.com/jpetrich/litmus-bio/issues"
 [project.scripts]
 litmus = "litmus_bio.cli:app"
 litmus-mcp = "litmus_bio.mcp_server:main"
+
+[project.entry-points."litmus_bio.backends"]
+boltz2 = "litmus_bio.benchmark.backends.boltz2:Boltz2Backend"
+external = "litmus_bio.benchmark.backends.external:ExternalImportBackend"
+chai1 = "litmus_bio.benchmark.backends.chai1:Chai1Backend"
+protenix = "litmus_bio.benchmark.backends.protenix:ProtenixBackend"
+vina = "litmus_bio.benchmark.backends.docking:VinaBackend"
+gnina = "litmus_bio.benchmark.backends.docking:GninaBackend"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/litmus_bio"]

@@ -306,7 +306,7 @@ def test_rc_discovery_reconciles_sources_and_recovers(tmp_path: Path, scenario: 
         if path.endswith("/aids/JSON"):
             if scenario == "pubchem_message" and not recovered:
                 return httpx.Response(200, json={"Message": "Temporarily unavailable"})
-            return httpx.Response(404, json={})
+            return httpx.Response(404, json={"Fault": {"Code": "PUGREST.NotFound", "Message": "No AIDs found"}})
         if path.endswith("esearch.fcgi"):
             return httpx.Response(200, json={"esearchresult": {"idlist": [], "count": "0"}})
         raise AssertionError(req.url)

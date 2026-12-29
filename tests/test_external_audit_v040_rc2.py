@@ -166,7 +166,9 @@ def test_rc2_smiles_discovery_recovers(tmp_path: Path, scenario: str) -> None:
     def respond(req: httpx.Request) -> httpx.Response:
         path = req.url.path
         if path.endswith("/cids/JSON"):
-            return httpx.Response(404, json={})
+            return httpx.Response(
+                404, json={"Fault": {"Code": "PUGREST.NotFound", "Message": "No CID found"}}
+            )
         if path.endswith("/molecule.json"):
             if not alive and scenario == "molecule_message":
                 return httpx.Response(200, json={"Message": "Temporarily unavailable"})
@@ -443,7 +445,9 @@ def test_rc2_d2_parent_and_salt_order_invariant(tmp_path: Path) -> None:
             )
 
         if path.endswith("/cids/JSON"):
-            return httpx.Response(404, json={})
+            return httpx.Response(
+                404, json={"Fault": {"Code": "PUGREST.NotFound", "Message": "No CID found"}}
+            )
         if path.endswith("/molecule.json"):
             prefix = params.get("molecule_structures__standard_inchi_key__istartswith", "")
             return page(

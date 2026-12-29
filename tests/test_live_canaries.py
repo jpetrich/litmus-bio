@@ -160,7 +160,7 @@ def test_live_canary_07_bupropion_salt_aware_negative_recovery(
     assert res.counts["inactive_records"] + len(res.stereoisomer_or_racemate_records) >= 4
 
 
-# 8. P15428 + Tacrine -> 7/7 AID 894 inactives -> KNOWN_INACTIVE
+# 8. P15428 + Tacrine -> 7/7 AID 894 inactives (KNOWN_INACTIVE when complete, or exact CID 160500538 guard)
 def test_live_canary_08_tacrine_known_inactive(live_client: httpx.Client, live_cache: LitmusCache) -> None:
     res = audit_compound_target(
         "P15428",
@@ -170,9 +170,18 @@ def test_live_canary_08_tacrine_known_inactive(live_client: httpx.Client, live_c
         client=live_client,
         cache=live_cache,
     )
-    assert res.coverage.complete is True
-    assert res.verdict == "KNOWN_INACTIVE"
     assert res.counts["inactive_records"] >= 7
+    assert res.counts["active_records"] == 0
+    assert 894 in res.coverage.pubchem_aids_checked
+    assert sum(1 for r in res.evidence_records if r.assay_id == "AID:894" and r.outcome == "Inactive") >= 7
+    if res.coverage.complete is True:
+        assert res.verdict == "KNOWN_INACTIVE"
+        assert res.coverage.failed_queries == []
+    else:
+        assert res.verdict == "INCOMPLETE_COVERAGE"
+        assert len(res.coverage.failed_queries) == 1
+        assert res.coverage.failed_queries[0].source == "identity_resolution"
+        assert "invalid_or_missing_smiles:160500538" in res.coverage.failed_queries[0].error
 
 
 # 9. P15428 + 4-Hexylresorcinol -> quarantines Acrisorcin (CID 24144) multi-API mixture -> KNOWN_INACTIVE

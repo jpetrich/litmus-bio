@@ -1,4 +1,4 @@
-"""Programmatically generate `README.md` for `litmus-bio` directly from benchmark JSONs (zero hardcoded numbers)."""
+"""Generate the legacy benchmark snapshot without overwriting the project README."""
 
 from __future__ import annotations
 
@@ -30,7 +30,10 @@ def _fmt_prop(prop: dict[str, Any] | None) -> str:
     return f"`{prop['k']}/{prop['n']}` ({prop['rate']*100:.1f}%, [{prop['ci_low']*100:.1f}%, {prop['ci_high']*100:.1f}%])"
 
 
-def generate_readme(bench_dir: Path = BENCH_DIR, out_path: Path = PROJECT_ROOT / "README.md") -> Path:
+def generate_readme(
+    bench_dir: Path = BENCH_DIR,
+    out_path: Path = PROJECT_ROOT / "artifacts" / "legacy_benchmark_snapshot.md",
+) -> Path:
     target_files = sorted(
         p for p in bench_dir.glob("*.json") if _UNIPROT_STEM_RE.fullmatch(p.stem)
     )
@@ -44,7 +47,9 @@ def generate_readme(bench_dir: Path = BENCH_DIR, out_path: Path = PROJECT_ROOT /
     swap_analyses = [json.loads(p.read_text(encoding="utf-8")) for p in swap_files]
 
     lines: list[str] = [
-        "# `litmus-bio`",
+        "# Litmus Bio legacy benchmark snapshot",
+        "",
+        "Historical output. See the [current README](../README.md) for installation and usage.",
         "",
         "An open-source experimental provenance, contextual assay-interference, and 3-regime model-discrimination platform for AI-driven small-molecule drug discovery.",
         "",
@@ -83,7 +88,7 @@ def generate_readme(bench_dir: Path = BENCH_DIR, out_path: Path = PROJECT_ROOT /
         "",
         f"## Multi-Target Discrimination Scoreboard ({len(targets)} Target(s) Benchmarked)",
         "",
-        "All metrics below are generated programmatically from `data/benchmarks/litmus_benchmarks/*.json` (full tables and per-target breakdowns in [`docs/discrimination_benchmark.md`](docs/discrimination_benchmark.md); interactive 3D complexes in [`viewer/litmus_explorer.html`](viewer/litmus_explorer.html)):",
+        "All metrics below are generated programmatically from `data/benchmarks/litmus_benchmarks/*.json` (full tables and per-target breakdowns in [`docs/discrimination_benchmark.md`](../docs/discrimination_benchmark.md); interactive 3D complexes in [`viewer/litmus_explorer.html`](../viewer/litmus_explorer.html)):",
         "",
     ]
 
@@ -178,11 +183,11 @@ def generate_readme(bench_dir: Path = BENCH_DIR, out_path: Path = PROJECT_ROOT /
             "",
             "## Key Deliverables & Documentation",
             "",
-            f"- [`docs/litmus_gold_validation.md`](docs/litmus_gold_validation.md) — `Litmus-Gold` contract regression suite (`{n_gold_cases}/{n_gold_cases}` curated cases + `{n_hpgd_replay}/{n_hpgd_replay}` real ChEMBL `HPGD` `\"Not Active\"` replay + `14` external v0.2.1 audit regressions + `15` unmocked `@pytest.mark.live` network canaries).",
-            "- [`docs/case_study_15pgdh.md`](docs/case_study_15pgdh.md) — Programmatic re-audit of archived `15-PGDH` (`P15428`) clinical repurposing candidates (`Tacrine`, `Bupropion`, `4-Hexylresorcinol` / `Acrisorcin CID 24144` mixture quarantine, `Pirfenidone` with tested-clean UV `AID 589/590`, `Toloxatone`, `(R)-(+)-SW033291`).",
-            "- [`docs/cro_rfq_pirfenidone_15pgdh.md`](docs/cro_rfq_pirfenidone_15pgdh.md) — 1-page orthogonal LC-MS/MS `15-keto-PGE2` wet-lab RFQ for resolving `Pirfenidone` (`CHEMBL1256391`) and `Toloxatone` (`CHEMBL18116`).",
-            "- [`docs/discrimination_benchmark.md`](docs/discrimination_benchmark.md) — Complete 3-regime discrimination report with 95% CIs, mandatory protein-blind LOTO shortcut audit, source-deconfounded `PIN1` pilot, Pocket-Swap mismatched-protein control, scaffold-split `ECFP4` baselines, and full PDB pre-cutoff overlap stratification.",
-            "- [`viewer/litmus_explorer.html`](viewer/litmus_explorer.html) — Standalone 3Dmol.js WebGL explorer embedding key true actives, hard Curve-Class-4 false positives, and experimental activity cliffs.",
+            f"- [`docs/litmus_gold_validation.md`](../docs/litmus_gold_validation.md) — `Litmus-Gold` contract regression suite (`{n_gold_cases}/{n_gold_cases}` curated cases + `{n_hpgd_replay}/{n_hpgd_replay}` real ChEMBL `HPGD` `\"Not Active\"` replay + `14` external v0.2.1 audit regressions + `15` unmocked `@pytest.mark.live` network canaries).",
+            "- [`docs/case_study_15pgdh.md`](../docs/case_study_15pgdh.md) — Programmatic re-audit of archived `15-PGDH` (`P15428`) clinical repurposing candidates (`Tacrine`, `Bupropion`, `4-Hexylresorcinol` / `Acrisorcin CID 24144` mixture quarantine, `Pirfenidone` with tested-clean UV `AID 589/590`, `Toloxatone`, `(R)-(+)-SW033291`).",
+            "- [`docs/cro_rfq_pirfenidone_15pgdh.md`](../docs/cro_rfq_pirfenidone_15pgdh.md) — 1-page orthogonal LC-MS/MS `15-keto-PGE2` wet-lab RFQ for resolving `Pirfenidone` (`CHEMBL1256391`) and `Toloxatone` (`CHEMBL18116`).",
+            "- [`docs/discrimination_benchmark.md`](../docs/discrimination_benchmark.md) — Complete 3-regime discrimination report with 95% CIs, mandatory protein-blind LOTO shortcut audit, source-deconfounded `PIN1` pilot, Pocket-Swap mismatched-protein control, scaffold-split `ECFP4` baselines, and full PDB pre-cutoff overlap stratification.",
+            "- [`viewer/litmus_explorer.html`](../viewer/litmus_explorer.html) — Standalone 3Dmol.js WebGL explorer embedding key true actives, hard Curve-Class-4 false positives, and experimental activity cliffs.",
             "",
             "## Repository Layout",
             "",
@@ -203,6 +208,7 @@ def generate_readme(bench_dir: Path = BENCH_DIR, out_path: Path = PROJECT_ROOT /
         ]
     )
 
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(lines), encoding="utf-8")
     return out_path
 

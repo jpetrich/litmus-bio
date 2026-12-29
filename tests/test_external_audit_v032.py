@@ -170,7 +170,19 @@ def test_v032_02_rcsb_v4_cache_ignores_poisoned_v3_and_rejects_partial_schema(tm
         if "graphql" in str(req.url):
             return httpx.Response(
                 200,
-                json={"data": {"entries": [{"rcsb_id": "2ITY", "nonpolymer_entities": []}]}},
+                json={
+                    "data": {
+                        "entries": [
+                            {
+                                "rcsb_id": "2ITY",
+                                "rcsb_accession_info": {
+                                    "initial_release_date": "2006-05-02T00:00:00Z"
+                                },
+                                "nonpolymer_entities": [],
+                            }
+                        ]
+                    }
+                },
             )
         return httpx.Response(200, json={"total_count": 1, "result_set": [{"identifier": "2ITY"}]})
 
@@ -198,7 +210,7 @@ def test_v032_02_rcsb_v4_cache_ignores_poisoned_v3_and_rejects_partial_schema(tm
         with httpx.Client(transport=httpx.MockTransport(bad_reply)) as client:
             _, _, errs = prov.fetch_pdb_cocrystals_for_uniprot("P00533", client=client, cache=c2)
         assert errs
-        assert c2.get_json("rcsb_cocrystals_v4", "P00533:all") is None
+        assert c2.get_json("rcsb_cocrystals_v6", "P00533:all") is None
 
 
 # =============================================================================

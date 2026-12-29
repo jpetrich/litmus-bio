@@ -223,7 +223,7 @@ def test_v031_02_stereospecific_name_vs_smiles_collision_and_display_name(tmp_pa
                 {
                     "molecules": [
                         {
-                            "molecule_chembl_id": "CHEMBL_ARK",
+                            "molecule_chembl_id": "CHEMBL999002",
                             "pref_name": "ARKETAMINE",
                             "molecule_structures": {
                                 "canonical_smiles": arketamine_smi,
@@ -356,7 +356,7 @@ def test_v031_06_pagination_dedup_and_schema_validation(tmp_path: Path) -> None:
 
     # 6a. RCSB duplicate PDB IDs (2 rows returning same 1IVO) must fail and NOT cache
     dup_resp = HttpResult(True, 200, {"total_count": 2, "result_set": [{"identifier": "1IVO"}, {"identifier": "1IVO"}]}, None, "s")
-    gql_resp = HttpResult(True, 200, {"data": {"entries": [{"rcsb_id": "1IVO", "nonpolymer_entities": []}]}}, None, "g")
+    gql_resp = HttpResult(True, 200, {"data": {"entries": [{"rcsb_id": "1IVO", "rcsb_accession_info": {"initial_release_date": "2002-09-25"}, "nonpolymer_entities": []}]}}, None, "g")
     with patch.object(prov, "http_post_json_resilient", side_effect=[dup_resp, gql_resp, dup_resp, gql_resp]) as post_mock:
         _, _, f1 = prov.fetch_pdb_cocrystals_for_uniprot("P00533", client=object(), cache=cache)  # type: ignore[arg-type]
         _, _, f2 = prov.fetch_pdb_cocrystals_for_uniprot("P00533", client=object(), cache=cache)  # type: ignore[arg-type]

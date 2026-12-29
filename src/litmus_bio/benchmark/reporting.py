@@ -12,11 +12,40 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from litmus_bio.benchmark.stats import ScoreDirection, orient_scores_higher_is_better
 from litmus_bio.config import DATA_DIR, PROJECT_ROOT
 
 BENCH_DIR = DATA_DIR / "benchmarks" / "litmus_benchmarks"
 OUT_MD = PROJECT_ROOT / "docs" / "discrimination_benchmark.md"
 _UNIPROT_STEM_RE = re.compile(r"^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})$")
+
+
+def format_raw_score_with_direction(
+    score: float | None,
+    direction: ScoreDirection = "higher_is_better",
+    *,
+    unit: str | None = None,
+    digits: int = 3,
+) -> str:
+    """Format a raw model score without negating lower-is-better physical energies (e.g. ``-9.4 kcal/mol``)."""
+    if direction not in ("higher_is_better", "lower_is_better"):
+        raise ValueError(f"Invalid score_direction {direction!r}.")
+    if score is None:
+        return "—"
+    unit_suffix = f" {unit}" if unit else ""
+    return f"`{float(score):.{digits}f}{unit_suffix}` ({direction})"
+
+
+def format_sar_regime_advisory(advisory_block: dict[str, Any] | str | None) -> str:
+    """Render a concise Markdown summary line for SAR probability saturation regime advisories."""
+    if not advisory_block:
+        return "—"
+    if isinstance(advisory_block, str):
+        return f"`{advisory_block}`"
+    code = advisory_block.get("advisory") or "—"
+    med = advisory_block.get("median_active_prob")
+    med_txt = f" (median active prob `{med:.3f}`)" if isinstance(med, (int, float)) else ""
+    return f"`{code}`{med_txt}"
 
 
 def _fmt_ci(ci: dict[str, Any] | None, digits: int = 3) -> str:
@@ -58,6 +87,16 @@ def _fmt_delta(delta: dict[str, Any] | None) -> str:
     p_s = _fmt_p(p)
     p_disp = f"p {p_s}" if p_s.startswith("<") else f"p={p_s}"
     return f"`{sign}{d:.3f}` [{lo:+.3f}, {hi:+.3f}] ({p_disp})"
+
+
+__all__ = [
+    "BENCH_DIR",
+    "OUT_MD",
+    "format_raw_score_with_direction",
+    "format_sar_regime_advisory",
+    "generate_discrimination_report",
+    "orient_scores_higher_is_better",
+]
 
 
 def generate_discrimination_report(

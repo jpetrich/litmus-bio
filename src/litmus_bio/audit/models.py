@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import sys
 from datetime import UTC, datetime
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field
 
 from litmus_bio.chem.identity import ChemicalIdentity, RelationshipTier, SynonymMismatchWarning
 from litmus_bio.chem.reactivity import ReactivityProfile, ReactivityTier
+
+if TYPE_CHECKING:
+    from litmus_bio.audit.patents import PatentPriorArtReport
+    from litmus_bio.audit.selectivity import SelectivityProfile
+    from litmus_bio.chem.catalog import BuyabilityReport
+    from litmus_bio.chem.medchem import MedChemProfile
 
 ProvenanceVerdict = Literal[
     "CONFIRMED_ACTIVE",
@@ -144,6 +151,9 @@ class AssayEvidenceItem(BaseModel):
     is_mirror_duplicate: bool = False
     mirror_of_assay_id: str | None = None
     url: str
+    chembl_document_id: str | None = None
+    cell_name: str | None = None
+    cell_chembl_id: str | None = None
 
 
 class PdbCoCrystalHit(BaseModel):
@@ -161,6 +171,8 @@ class PdbCoCrystalHit(BaseModel):
     eligible_for_target_activity: bool = False
     ineligibility_reason: str | None = None
     url: str
+    primary_citation_doi: str | None = None
+    primary_citation_pmid: str | None = None
 
 
 class TestedAnalogHit(BaseModel):
@@ -232,6 +244,93 @@ class ReadoutInterferenceAdvisory(BaseModel):
     message: str = ""
 
 
+IntegrityStatus = Literal[
+    "CLEAN_NO_FLAGS",
+    "RETRACTED",
+    "EXPRESSION_OF_CONCERN",
+    "CORRECTED",
+    "PUBPEER_FLAGGED",
+    "MISIDENTIFIED_CELL_LINE",
+    "FORENSIC_ANOMALY_NEEDS_REVIEW",
+    "INCOMPLETE_COVERAGE",
+]
+
+
+class CellLineFlag(BaseModel):
+    """Problematic/misidentified cell-line match requiring lineage verification."""
+
+    assay_id: str | None = None
+    observed_cell_name: str
+    iclac_id: str | None = None
+    cellosaurus_id: str | None = None
+    canonical_name: str
+    matched_alias: str
+    problem_category: str | None = None
+    contamination_note: str
+    iclac_register_version: str
+    confidence: Literal["EXACT_FIELD_MATCH", "TEXT_MENTION_NEEDS_CONFIRMATION"]
+
+
+class ForensicAnomalyFlag(BaseModel):
+    """Automated statistical or figure-duplication signal requiring primary-data review."""
+
+    tool: Literal["rngdetect", "figure_screen"]
+    tool_version: str | None = None
+    location: str
+    signal_summary: str
+    raw_score: float | None = None
+    caveat: str = (
+        "Automated statistical/image anomaly only — not a finding of misconduct. "
+        "Verify against primary source data, captions, and legitimate control reuse."
+    )
+
+
+class PaperIntegrityRecord(BaseModel):
+    """Bibliographic status, community commentary, and forensic signals for one source paper."""
+
+    doi: str | None = None
+    pmid: str | None = None
+    chembl_document_id: str | None = None
+    title: str | None = None
+    journal: str | None = None
+    year: int | None = None
+    referenced_by_assay_ids: list[str] = Field(default_factory=list)
+    referenced_by_pdb_ids: list[str] = Field(default_factory=list)
+    status: IntegrityStatus
+    flags: list[IntegrityStatus] = Field(default_factory=list)
+    is_retracted: bool = False
+    has_expression_of_concern: bool = False
+    is_corrected: bool = False
+    retraction_date: str | None = None
+    retraction_reasons: list[str] = Field(default_factory=list)
+    retraction_source: str | None = None
+    pubpeer_comment_count: int | None = None
+    pubpeer_url: str | None = None
+    forensic_anomalies: list[ForensicAnomalyFlag] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+
+
+class LiteratureIntegrityReport(BaseModel):
+    """Aggregated upstream literature and cell-line provenance integrity report."""
+
+    uniprot_id: str | None = None
+    total_unique_papers: int = 0
+    retracted_count: int = 0
+    expression_of_concern_count: int = 0
+    pubpeer_flagged_count: int = 0
+    misidentified_cell_line_count: int = 0
+    forensic_anomaly_count: int = 0
+    papers: list[PaperIntegrityRecord] = Field(default_factory=list)
+    cell_line_flags: list[CellLineFlag] = Field(default_factory=list)
+    deep_forensics_ran: bool = False
+    disclaimer: str = (
+        "Flags indicate bibliographic notices, community commentary, cell-line registry matches, "
+        "or automated anomalies requiring human review of primary data; they are never verdicts of "
+        "fraud."
+    )
+    coverage: CoverageManifest
+
+
 class ProvenanceAuditResult(BaseModel):
     uniprot_id: str
     target_name: str | None = None
@@ -252,6 +351,14 @@ class ProvenanceAuditResult(BaseModel):
     reactivity: ReactivityProfile | None = None
     counts: dict[str, int] = Field(default_factory=dict)
     coverage: CoverageManifest
+    # Literature & cell-line provenance integrity (optional)
+    literature_audit: LiteratureIntegrityReport | None = None
+    # Patent prior-art signal (optional)
+    patent_prior_art: PatentPriorArtReport | None = None
+    # Medicinal-chemistry liabilities, cross-target selectivity, and buyability enrichments
+    medchem_profile: MedChemProfile | None = None
+    selectivity_profile: SelectivityProfile | None = None
+    buyability: BuyabilityReport | None = None
 
 
 class TriageItemResult(BaseModel):
@@ -286,6 +393,15 @@ class TriageItemResult(BaseModel):
     verdict_rationale: str = ""
     error: str | None = None
     audit: ProvenanceAuditResult | None = None
+    # Literature & cell-line provenance integrity (optional)
+    flagged_source_papers: int | None = None
+    # Patent prior-art summary fields (optional)
+    patent_hits_count: int | None = None
+    patent_status: str | None = None
+    # Medicinal-chemistry complexity, buyability, and selectivity summary fields
+    sa_score: float | None = None
+    buyability_class: str | None = None
+    off_target_actives: int | None = None
 
 
 class BatchTriageResult(BaseModel):
@@ -296,3 +412,45 @@ class BatchTriageResult(BaseModel):
     total: int
     rollup: dict[str, int] = Field(default_factory=dict)
     items: list[TriageItemResult] = Field(default_factory=list)
+
+
+def _ensure_provenance_audit_rebuilt() -> None:
+    if (
+        ProvenanceAuditResult.__pydantic_complete__
+        and TriageItemResult.__pydantic_complete__
+        and BatchTriageResult.__pydantic_complete__
+    ):
+        return
+    pat_mod = sys.modules.get("litmus_bio.audit.patents")
+    if pat_mod is not None and not hasattr(pat_mod, "PatentPriorArtReport"):
+        return
+    sel_mod = sys.modules.get("litmus_bio.audit.selectivity")
+    if sel_mod is not None and not hasattr(sel_mod, "SelectivityProfile"):
+        return
+    cat_mod = sys.modules.get("litmus_bio.chem.catalog")
+    if cat_mod is not None and not hasattr(cat_mod, "BuyabilityReport"):
+        return
+    med_mod = sys.modules.get("litmus_bio.chem.medchem")
+    if med_mod is not None and not hasattr(med_mod, "MedChemProfile"):
+        return
+    from litmus_bio.audit.patents import PatentPriorArtReport
+    from litmus_bio.audit.selectivity import SelectivityProfile
+    from litmus_bio.chem.catalog import BuyabilityReport
+    from litmus_bio.chem.medchem import MedChemProfile
+
+    PatentPriorArtReport.model_rebuild(_types_namespace={"CoverageManifest": CoverageManifest})
+    ns = {
+        "CoverageManifest": CoverageManifest,
+        "PatentPriorArtReport": PatentPriorArtReport,
+        "MedChemProfile": MedChemProfile,
+        "SelectivityProfile": SelectivityProfile,
+        "BuyabilityReport": BuyabilityReport,
+        "ProvenanceAuditResult": ProvenanceAuditResult,
+        "TriageItemResult": TriageItemResult,
+    }
+    ProvenanceAuditResult.model_rebuild(_types_namespace=ns)
+    TriageItemResult.model_rebuild(_types_namespace=ns)
+    BatchTriageResult.model_rebuild(_types_namespace=ns)
+
+
+_ensure_provenance_audit_rebuilt()

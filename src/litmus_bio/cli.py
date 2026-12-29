@@ -7,23 +7,31 @@ import csv
 import json
 import re
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Annotated, Any
 
 import typer
 from rich.console import Console
+from rich.markup import escape as escape_markup
 from rich.panel import Panel
 from rich.table import Table
 
 from litmus_bio.audit.html_report import render_triage_html_report
 from litmus_bio.audit.interference import profile_assay_interference
+from litmus_bio.audit.literature import (
+    audit_lit_cmd,
+    audit_literature,
+    render_literature_report_rich,
+)
 from litmus_bio.audit.provenance import (
     audit_compound_target,
     find_tested_analogs,
     triage_compound_batch,
 )
 from litmus_bio.benchmark.baselines import check_benchmark_shortcuts
+from litmus_bio.benchmark.leakage import check_leakage_cmd
+from litmus_bio.benchmark.runner import make_benchmark_command_group
 from litmus_bio.benchmark.swap_workflow import (
     build_swap_manifest,
     compute_manifest_sha256,
@@ -31,12 +39,13 @@ from litmus_bio.benchmark.swap_workflow import (
 )
 from litmus_bio.chem.io import (
     SWAP_ID_ALIASES,
+    SWAP_INCHIKEY_ALIASES,
     SWAP_SMILES_ALIASES,
-    is_parquet_path,
     is_sdf_path,
     read_tabular_records,
     validate_unique_case_insensitive_keys,
 )
+from litmus_bio.chem.pose_checks import check_pose_cmd
 from litmus_bio.config import resolve_benchmarks_dir
 
 app = typer.Typer(
@@ -71,6 +80,36 @@ _NAME_COL_ALIASES: tuple[str, ...] = (
     "title",
 )
 _LABEL_COL_ALIASES: tuple[str, ...] = ("label", "active", "y", "is_active", "activity", "class", "outcome")
+_RESERVED_SWAP_ID_COLS: frozenset[str] = frozenset(
+    {
+        *(a.lower() for a in SWAP_SMILES_ALIASES),
+        *(a.lower() for a in SWAP_INCHIKEY_ALIASES),
+        "label",
+        "group",
+        "cluster",
+        "score_intended",
+        "score_control",
+        "pose_intended",
+        "pose_control",
+        "affinity_intended",
+        "affinity_control",
+        "source_row_intended",
+        "source_row_control",
+        "_structure_warnings",
+        "_primary_id_col",
+        "_primary_smiles_col",
+    }
+)
+_RESERVED_SWAP_SMILES_COLS: frozenset[str] = frozenset(
+    {
+        "label",
+        "group",
+        "cluster",
+        "_structure_warnings",
+        "_primary_id_col",
+        "_primary_smiles_col",
+    }
+)
 
 
 @contextlib.contextmanager
@@ -109,6 +148,15 @@ def _match_column(headers: list[str], explicit: str | None, aliases: tuple[str, 
     return None
 
 
+def _match_label_column(headers: list[str], label_col: str | None, s_col: str | None) -> str | None:
+    if label_col is not None:
+        return _match_column(headers, label_col, _LABEL_COL_ALIASES)
+    candidates = [h for h in headers if h != s_col and h.strip().lower() in _LABEL_COL_ALIASES]
+    if len(candidates) > 1:
+        raise typer.BadParameter(f"Multiple possible label columns {candidates}. Pass --label-col.")
+    return candidates[0] if candidates else None
+
+
 def _parse_binary_label(raw: Any) -> int:
     s = str(raw if raw is not None else "").strip().lower()
     if s in ("1", "1.0", "true", "t", "yes", "y", "active", "pos", "positive"):
@@ -121,6 +169,18 @@ def _parse_binary_label(raw: Any) -> int:
 def _structure_query(value: str) -> str:
     # A structure like CCC is also a PubChem synonym for an unrelated compound.
     return value if not value or value.lower().startswith("smiles:") else f"smiles:{value}"
+
+
+def _format_ac50_um(ac50_um: float | None, standard_relation: str | None = None) -> str:
+    """Format potency in uM while preserving inequality qualifiers and sub-nM precision."""
+    if ac50_um is None:
+        return "-"
+    if ac50_um != 0.0 and abs(ac50_um) < 0.001:
+        val_str = f"{ac50_um:.4g}"
+    else:
+        val_str = f"{ac50_um:.3f}"
+    rel = str(standard_relation or "").strip()
+    return f"{rel}{val_str}" if rel else val_str
 
 
 def _read_triage_input_file(
@@ -160,90 +220,60 @@ def _read_triage_input_file(
             rows.append(entry)
         return rows, ["smiles", "name"]
 
-    if is_sdf_path(input_path) or is_parquet_path(input_path):
-        try:
-            raw_rows, headers = read_tabular_records(input_path)
-        except (FileNotFoundError, ValueError) as exc:
-            raise typer.BadParameter(str(exc)) from exc
-        if is_sdf_path(input_path):
-            n_col = _match_column(headers, name_col, ("_Name", *_NAME_COL_ALIASES))
-            if name_col is not None and n_col is None:
-                raise typer.BadParameter(f"Specified --name-col {name_col!r} not found in {headers}.")
-            rows = []
-            for raw_row in raw_rows:
-                q_val = str(raw_row.get("smiles") or "").strip()
-                nm_val = str(raw_row.get(n_col) or "").strip() if n_col else ""
-                src_fields: dict[str, str] = {}
-                for k, v in raw_row.items():
-                    if k == "_structure_warnings":
-                        continue
-                    src_fields[k] = str(v or "")
-                entry = {
-                    "compound": _structure_query(q_val),
-                    "_source_fields": src_fields,
-                }
-                if raw_row.get("_structure_warnings"):
-                    entry["_structure_warnings"] = str(raw_row["_structure_warnings"])
-                if nm_val:
-                    # Privacy-by-default: SDF _Name stays strictly local unless --name-col explicitly opted in!
-                    entry["supplied_name" if name_col else "_local_label"] = nm_val
-                rows.append(entry)
-            return rows, headers
-
-        _validate_unique_headers(headers, str(input_path))
-        q_col = _match_column(headers, smiles_col, _QUERY_COL_ALIASES)
-        if q_col is None:
-            raise typer.BadParameter(
-                f"Could not locate compound/SMILES column in {input_path} (headers={headers}; pass --smiles-col)."
-            )
-        n_col = _match_column(headers, name_col, _NAME_COL_ALIASES)
+    try:
+        raw_rows, headers = read_tabular_records(input_path)
+    except (FileNotFoundError, ValueError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    if is_sdf_path(input_path):
+        n_col = _match_column(headers, name_col, ("_Name", *_NAME_COL_ALIASES))
         if name_col is not None and n_col is None:
             raise typer.BadParameter(f"Specified --name-col {name_col!r} not found in {headers}.")
-        structural = smiles_col is not None or q_col.strip().lower() in {
-            "smiles", "canonical_smiles", "isomeric_smiles"
-        }
         rows = []
         for raw_row in raw_rows:
-            q_val = str(raw_row.get(q_col) or "").strip()
+            q_val = str(raw_row.get("smiles") or "").strip()
             nm_val = str(raw_row.get(n_col) or "").strip() if n_col else ""
+            src_fields: dict[str, str] = {}
+            for k, v in raw_row.items():
+                if k == "_structure_warnings":
+                    continue
+                src_fields[k] = str(v or "")
             entry = {
-                "compound": _structure_query(q_val) if structural else q_val,
-                "_source_fields": {k: str(v or "") for k, v in raw_row.items()},
+                "compound": _structure_query(q_val),
+                "_source_fields": src_fields,
             }
+            if raw_row.get("_structure_warnings"):
+                entry["_structure_warnings"] = str(raw_row["_structure_warnings"])
             if nm_val:
+                # Privacy-by-default: SDF _Name stays strictly local unless --name-col explicitly opted in!
                 entry["supplied_name" if name_col else "_local_label"] = nm_val
             rows.append(entry)
         return rows, headers
 
-    delimiter = "\t" if suffix == ".tsv" else ","
-    with input_path.open("r", encoding="utf-8-sig", newline="") as fh:
-        reader = csv.DictReader(fh, delimiter=delimiter)
-        headers = list(reader.fieldnames or [])
-        if not headers:
-            raise typer.BadParameter(f"Input file {input_path} has no header row.")
-        _validate_unique_headers(headers, str(input_path))
-        q_col = _match_column(headers, smiles_col, _QUERY_COL_ALIASES)
-        if q_col is None:
-            raise typer.BadParameter(
-                f"Could not locate compound/SMILES column in {input_path} (headers={headers}; pass --smiles-col)."
-            )
-        n_col = _match_column(headers, name_col, _NAME_COL_ALIASES)
-        if name_col is not None and n_col is None:
-            raise typer.BadParameter(f"Specified --name-col {name_col!r} not found in {headers}.")
-        structural = smiles_col is not None or q_col.strip().lower() in {
-            "smiles", "canonical_smiles", "isomeric_smiles"
+    _validate_unique_headers(headers, str(input_path))
+    q_col = _match_column(headers, smiles_col, _QUERY_COL_ALIASES)
+    if q_col is None:
+        if smiles_col is not None:
+            raise typer.BadParameter(f"Specified --smiles-col {smiles_col!r} not found in {headers}.")
+        raise typer.BadParameter(
+            f"Could not locate compound/SMILES column in {input_path} (headers={headers}; pass --smiles-col)."
+        )
+    n_col = _match_column(headers, name_col, _NAME_COL_ALIASES)
+    if name_col is not None and n_col is None:
+        raise typer.BadParameter(f"Specified --name-col {name_col!r} not found in {headers}.")
+    structural = smiles_col is not None or q_col.strip().lower() in {
+        "smiles", "canonical_smiles", "isomeric_smiles"
+    }
+    rows = []
+    for raw_row in raw_rows:
+        q_val = str(raw_row.get(q_col) or "").strip()
+        nm_val = str(raw_row.get(n_col) or "").strip() if n_col else ""
+        entry = {
+            "compound": _structure_query(q_val) if structural else q_val,
+            "_source_fields": {k: str(v or "") for k, v in raw_row.items()},
         }
-        rows = []
-        for raw_row in reader:
-            q_val = str(raw_row.get(q_col) or "").strip()
-            nm_val = str(raw_row.get(n_col) or "").strip() if n_col else ""
-            entry = {
-                "compound": _structure_query(q_val) if structural else q_val,
-                "_source_fields": {k: v or "" for k, v in raw_row.items() if k is not None},
-            }
-            if nm_val:
-                entry["supplied_name" if name_col else "_local_label"] = nm_val
-            rows.append(entry)
+        if nm_val:
+            entry["supplied_name" if name_col else "_local_label"] = nm_val
+        rows.append(entry)
     return rows, headers
 
 
@@ -298,6 +328,14 @@ def audit_cmd(
     no_interference: Annotated[bool, typer.Option("--no-interference", help="Skip NIH counter-screen profiling.")] = False,
     no_analogs: Annotated[bool, typer.Option("--no-analogs", help="Skip tested analog neighborhood search.")] = False,
     no_bindingdb: Annotated[bool, typer.Option("--no-bindingdb", help="Skip target-centric BindingDB / US Patent SAR lookup.")] = False,
+    audit_lit: Annotated[
+        bool,
+        typer.Option(
+            "--audit-lit",
+            help="Audit backing paper retractions, PubPeer commentary, and ICLAC cell lines.",
+        ),
+    ] = False,
+    check_patents: Annotated[bool, typer.Option("--check-patents", help="Query SureChEMBL (sends full SMILES incl. salt) and PubChem Patent XRefs (InChIKey) for patent prior art.")] = False,
 ) -> None:
     """Audit experimental provenance and contextual interference for (UniProt_ID, compound)."""
     with _interactive_spinner(
@@ -312,6 +350,30 @@ def audit_cmd(
             include_analogs=not no_analogs,
             include_bindingdb=not no_bindingdb,
         )
+        if audit_lit:
+            lit_report = audit_literature(
+                uniprot_id=result.uniprot_id,
+                evidence_items=[
+                    *result.evidence_records,
+                    *result.stereoisomer_or_racemate_records,
+                ],
+                pdb_hits=[
+                    *result.pdb_cocrystals,
+                    *result.stereoisomer_or_racemate_pdb_cocrystals,
+                ],
+            )
+            result = result.model_copy(update={"literature_audit": lit_report})
+        if check_patents:
+            from litmus_bio.audit.patents import check_patent_prior_art
+
+            result.patent_prior_art = check_patent_prior_art(
+                result.identity,
+                include_analogs=not no_analogs,
+                existing_evidence=[
+                    *result.evidence_records,
+                    *result.stereoisomer_or_racemate_records,
+                ],
+            )
     if as_json:
         typer.echo(result.model_dump_json(indent=2))
         return
@@ -363,7 +425,7 @@ def audit_cmd(
         tbl.add_column("Role")
         tbl.add_column("Relationship")
         tbl.add_column("Outcome")
-        tbl.add_column("AC50 (uM)")
+        tbl.add_column("AC50 (uM)", no_wrap=True)
         tbl.add_column("URL")
         for r in result.evidence_records[:25]:
             tbl.add_row(
@@ -372,7 +434,7 @@ def audit_cmd(
                 r.assay_role,
                 r.relationship,
                 r.outcome,
-                f"{r.ac50_um:.3f}" if r.ac50_um is not None else "-",
+                _format_ac50_um(r.ac50_um, r.standard_relation),
                 r.url,
             )
         console.print(tbl)
@@ -402,12 +464,160 @@ def audit_cmd(
             )
         console.print(itbl)
 
+    if result.literature_audit is not None:
+        render_literature_report_rich(result.literature_audit, console)
+    if result.patent_prior_art is not None:
+        from litmus_bio.audit.patents import count_unique_pharma_patents
+
+        pa = result.patent_prior_art
+        pa_cnt = count_unique_pharma_patents(pa)
+        unk_str = (
+            f" | [bold]Unknown Relevance:[/bold] {pa.unknown_relevance_patent_count}"
+            if pa.unknown_relevance_patent_count
+            else ""
+        )
+        console.print(
+            Panel(
+                f"[bold]Status:[/bold] {pa.status} | "
+                f"[bold]Pharma Patents:[/bold] {pa_cnt} | "
+                f"[bold]Non-Pharma Patents:[/bold] {pa.non_pharma_patent_count}{unk_str}\n"
+                f"[bold]Earliest Priority Date:[/bold] {pa.earliest_pharma_priority_date or '-'} | "
+                f"[bold]Earliest Publication Date:[/bold] {pa.earliest_publication_date or '-'}\n"
+                f"[bold]Top Assignees:[/bold] {', '.join(pa.top_assignees) or '-'} | "
+                f"[bold]Complete:[/bold] {pa.coverage.complete}\n"
+                f"[dim]{pa.disclaimer}[/dim]",
+                title="Patent Prior-Art Signal (SureChEMBL & PubChem XRef)",
+            )
+        )
+
     cov = result.coverage
     console.print(
         f"[dim]CoverageManifest: complete={cov.complete} | direct_complete={cov.direct_evidence_complete} | "
         f"sources={cov.sources_searched} | AIDs={cov.pubchem_aids_checked} | ChEMBL={cov.chembl_targets_checked} | "
         f"PDB={cov.pdb_entries_checked} | failed_queries={len(cov.failed_queries)}[/dim]"
     )
+
+
+def _enrich_triage_report(
+    report: Any,
+    *,
+    include_medchem: bool,
+    include_buyability: bool,
+    include_selectivity: bool,
+    keep_full_audit: bool,
+) -> None:
+    if not (include_medchem or include_buyability or include_selectivity):
+        return
+    import httpx
+
+    from litmus_bio.audit.selectivity import profile_target_selectivity
+    from litmus_bio.cache import LitmusCache
+    from litmus_bio.chem.catalog import evaluate_buyability
+    from litmus_bio.chem.identity import _parse_typed_query, resolve_chemical_identity
+    from litmus_bio.chem.medchem import profile_medchem
+    from litmus_bio.config import USER_AGENT
+
+    local_cache = LitmusCache()
+    needs_http = include_buyability or include_selectivity
+    sess = (
+        httpx.Client(headers={"User-Agent": USER_AGENT}, follow_redirects=True)
+        if needs_http
+        else None
+    )
+    def _record_enrichment_error(target_item: Any, stage: str, exc: ValueError) -> None:
+        target_item.coverage_complete = False
+        note = f"[{stage}_error: {exc}]"
+        target_item.verdict_rationale = (
+            f"{target_item.verdict_rationale} {note}".strip()
+            if target_item.verdict_rationale
+            else note
+        )
+
+    try:
+        for item in report.items:
+            if item.error or not (item.audit is not None or item.parent_inchikey or item.input_query):
+                if not keep_full_audit:
+                    item.audit = None
+                continue
+
+            ident = item.audit.identity if item.audit is not None else None
+            query_str = item.input_query or item.parent_inchikey or ""
+
+            if include_medchem:
+                smi_for_mc: str | None = None
+                if ident is not None:
+                    smi_for_mc = ident.parent_canonical_smiles or ident.raw_smiles
+                elif query_str:
+                    qtype, qval = _parse_typed_query(query_str)
+                    if qtype == "smiles":
+                        smi_for_mc = qval
+                    else:
+                        if sess is None:
+                            sess = httpx.Client(headers={"User-Agent": USER_AGENT}, follow_redirects=True)
+                        try:
+                            ident = resolve_chemical_identity(
+                                query_str,
+                                expand_related_cids=False,
+                                client=sess,
+                                cache=local_cache,
+                            )
+                            smi_for_mc = ident.parent_canonical_smiles
+                        except ValueError as exc:
+                            _record_enrichment_error(item, "medchem", exc)
+                if smi_for_mc:
+                    try:
+                        mc = profile_medchem(smi_for_mc)
+                        item.sa_score = mc.sa_score
+                        if item.cns_mpo is None:
+                            item.cns_mpo = mc.cns_mpo.cns_mpo
+                            item.bbb_tier = mc.cns_mpo.bbb_tier
+                        if item.audit is not None:
+                            item.audit.medchem_profile = mc
+                    except ValueError as exc:
+                        _record_enrichment_error(item, "medchem", exc)
+
+            if include_buyability and (ident is not None or query_str):
+                assert sess is not None
+                target_q: Any = ident if ident is not None else query_str
+                try:
+                    buy = evaluate_buyability(target_q, client=sess, cache=local_cache)
+                    item.buyability_class = buy.classification
+                    if item.sa_score is None and buy.sa_score is not None:
+                        item.sa_score = buy.sa_score
+                    if not buy.coverage.complete:
+                        item.coverage_complete = False
+                    if item.audit is not None:
+                        item.audit.buyability = buy
+                except ValueError as exc:
+                    item.buyability_class = "UNKNOWN_AVAILABILITY"
+                    _record_enrichment_error(item, "buyability", exc)
+
+            if include_selectivity and (ident is not None or query_str):
+                assert sess is not None
+                target_s: Any = ident if ident is not None else query_str
+                try:
+                    sel = profile_target_selectivity(
+                        report.uniprot_id,
+                        target_s,
+                        client=sess,
+                        cache=local_cache,
+                    )
+                    if sel.coverage.complete:
+                        item.off_target_actives = sel.distinct_human_targets_active
+                    else:
+                        item.off_target_actives = None
+                        item.coverage_complete = False
+                    if item.audit is not None:
+                        item.audit.selectivity_profile = sel
+                except ValueError as exc:
+                    item.off_target_actives = None
+                    _record_enrichment_error(item, "selectivity", exc)
+
+            if not keep_full_audit:
+                item.audit = None
+    finally:
+        if sess is not None:
+            sess.close()
 
 
 @app.command("triage")
@@ -423,6 +633,10 @@ def triage_cmd(
     no_analogs: Annotated[bool, typer.Option("--no-analogs", help="Skip tested analog neighborhood search.")] = True,
     no_bindingdb: Annotated[bool, typer.Option("--no-bindingdb", help="Skip target-centric BindingDB / US Patent SAR lookup.")] = False,
     cns_mpo: Annotated[bool, typer.Option("--cns-mpo", help="Compute Pfizer Wager CNS MPO (0-6) and append litmus_cns_mpo / litmus_bbb_tier columns.")] = False,
+    check_patents: Annotated[bool, typer.Option("--check-patents", help="Query SureChEMBL (sends full SMILES incl. salt) and PubChem Patent XRefs (InChIKey) for per-compound patent prior art.")] = False,
+    medchem: Annotated[bool, typer.Option("--medchem", help="Compute local RDKit med-chem complexity / SA Score and secondary alerts.")] = False,
+    buyability: Annotated[bool, typer.Option("--buyability", help="Query PubChem Vendor XRefs and classify commercial buy-vs-make availability.")] = False,
+    selectivity: Annotated[bool, typer.Option("--selectivity", help="Query ChEMBL cross-target human single-protein off-target selectivity.")] = False,
 ) -> None:
     """Triage a CSV/TSV/SMI hit list using public services.
 
@@ -432,6 +646,7 @@ def triage_cmd(
     parsed_rows, orig_headers = _read_triage_input_file(
         input_file, smiles_col=smiles_col, name_col=name_col
     )
+    wants_enrichment = medchem or buyability or selectivity
 
     with _interactive_spinner(
         f"Prefetching {uniprot.upper()} target tables and triaging {len(parsed_rows)} compound(s)...",
@@ -443,10 +658,89 @@ def triage_cmd(
             include_interference=not no_interference,
             include_analogs=not no_analogs,
             include_bindingdb=not no_bindingdb,
-            include_cns_mpo=cns_mpo,
-            include_full_audit=(html_file is not None),
+            include_cns_mpo=(cns_mpo or medchem),
+            include_full_audit=(html_file is not None or wants_enrichment or check_patents),
         )
+        initially_complete_ids = (
+            {id(it) for it in report.items if it.coverage_complete}
+            if (wants_enrichment or check_patents)
+            else set()
+        )
+        if wants_enrichment:
+            _enrich_triage_report(
+                report,
+                include_medchem=medchem,
+                include_buyability=buyability,
+                include_selectivity=selectivity,
+                keep_full_audit=(html_file is not None or check_patents),
+            )
+        if check_patents:
+            from litmus_bio.audit.patents import (
+                check_patent_prior_art,
+                count_unique_pharma_patents,
+            )
 
+            patent_flagged = 0
+            for item in report.items:
+                if not item.input_query:
+                    item.patent_status = "INCOMPLETE_COVERAGE"
+                    item.patent_hits_count = None
+                    item.coverage_complete = False
+                    if html_file is None:
+                        item.audit = None
+                    continue
+                try:
+                    if item.audit is not None:
+                        pat_rep = check_patent_prior_art(
+                            item.audit.identity,
+                            include_analogs=not no_analogs,
+                            existing_evidence=[
+                                *item.audit.evidence_records,
+                                *item.audit.stereoisomer_or_racemate_records,
+                            ],
+                        )
+                        if html_file is not None:
+                            item.audit.patent_prior_art = pat_rep
+                    else:
+                        pat_rep = check_patent_prior_art(
+                            item.input_query,
+                            include_analogs=not no_analogs,
+                        )
+                    item.patent_status = pat_rep.status
+                    pat_cnt = count_unique_pharma_patents(pat_rep)
+                    pat_incomplete = (not pat_rep.coverage.complete) or (
+                        pat_rep.status == "INCOMPLETE_COVERAGE"
+                    )
+                    if pat_incomplete:
+                        item.coverage_complete = False
+                    if pat_incomplete and pat_cnt == 0:
+                        item.patent_hits_count = None
+                    else:
+                        item.patent_hits_count = pat_cnt
+                        if pat_cnt > 0:
+                            patent_flagged += 1
+                except ValueError:
+                    item.patent_status = "INCOMPLETE_COVERAGE"
+                    item.patent_hits_count = None
+                    item.coverage_complete = False
+                finally:
+                    if html_file is None:
+                        item.audit = None
+            report.rollup["patent_prior_art_flagged"] = patent_flagged
+
+        if wants_enrichment or check_patents:
+            newly_incomplete = sum(
+                1
+                for it in report.items
+                if id(it) in initially_complete_ids and not it.coverage_complete
+            )
+            if newly_incomplete:
+                report.rollup["incomplete_coverage"] = (
+                    int(report.rollup.get("incomplete_coverage", 0)) + newly_incomplete
+                )
+
+    show_cns_cols = cns_mpo or medchem
+    show_sa_col = medchem or buyability
     if output_file is not None:
         output_file.parent.mkdir(parents=True, exist_ok=True)
         audit_cols = [
@@ -466,7 +760,11 @@ def triage_cmd(
             "litmus_alphascreen_risk",
             "litmus_reactivity_tier",
             "litmus_warheads",
-            *(["litmus_cns_mpo", "litmus_bbb_tier"] if cns_mpo else []),
+            *(["litmus_cns_mpo", "litmus_bbb_tier"] if show_cns_cols else []),
+            *(["litmus_sa_score"] if show_sa_col else []),
+            *(["litmus_buyability_class"] if buyability else []),
+            *(["litmus_off_target_actives"] if selectivity else []),
+            *(["litmus_patent_status", "litmus_patent_hits_count"] if check_patents else []),
             "litmus_coverage_complete",
             "litmus_rationale",
         ]
@@ -496,9 +794,22 @@ def triage_cmd(
                     "litmus_coverage_complete": item.coverage_complete,
                     "litmus_rationale": item.verdict_rationale,
                 }
-                if cns_mpo:
+                if show_cns_cols:
                     row_updates["litmus_cns_mpo"] = "" if item.cns_mpo is None else f"{item.cns_mpo:.3f}"
                     row_updates["litmus_bbb_tier"] = item.bbb_tier or ""
+                if show_sa_col:
+                    row_updates["litmus_sa_score"] = "" if item.sa_score is None else f"{item.sa_score:.3f}"
+                if buyability:
+                    row_updates["litmus_buyability_class"] = item.buyability_class or ""
+                if selectivity:
+                    row_updates["litmus_off_target_actives"] = (
+                        "" if item.off_target_actives is None else item.off_target_actives
+                    )
+                if check_patents:
+                    row_updates["litmus_patent_status"] = item.patent_status or ""
+                    row_updates["litmus_patent_hits_count"] = (
+                        "" if item.patent_hits_count is None else item.patent_hits_count
+                    )
                 out_row.update(row_updates)
                 writer.writerow(out_row)
 
@@ -506,6 +817,8 @@ def triage_cmd(
         render_triage_html_report(report, output_path=html_file)
 
     if as_json:
+        for item in report.items:
+            item.audit = None
         typer.echo(report.model_dump_json(indent=2))
         return
 
@@ -523,6 +836,11 @@ def triage_cmd(
             f"[magenta]Incomplete Coverage:[/magenta] {r.get('incomplete_coverage', 0)}\n"
             f"[red]Hygiene Failed:[/red] {r.get('hygiene_failed', 0)} | "
             f"[yellow]Interference Flagged:[/yellow] {r.get('interference_flagged', 0)}"
+            + (
+                f" | [bold red]Patent Prior-Art Flagged:[/bold red] {r.get('patent_prior_art_flagged', 0)}"
+                if check_patents
+                else ""
+            )
             + (f"\n[dim]Wrote audited CSV: {output_file}[/dim]" if output_file is not None else ""),
             title="litmus-bio Batch Hit-List Triage",
         )
@@ -536,8 +854,16 @@ def triage_cmd(
     tbl.add_column("Act/Inact/Inc", justify="right")
     tbl.add_column("Interf", justify="right")
     tbl.add_column("AlphaScreen")
-    if cns_mpo:
+    if show_cns_cols:
         tbl.add_column("CNS MPO", justify="right")
+    if show_sa_col:
+        tbl.add_column("SA", justify="right")
+    if buyability:
+        tbl.add_column("Buyability")
+    if selectivity:
+        tbl.add_column("Off-Targets", justify="right")
+    if check_patents:
+        tbl.add_column("Patents", justify="right")
     tbl.add_column("Complete")
     for item in report.items[:50]:
         for warning in item.synonym_warnings:
@@ -553,9 +879,21 @@ def triage_cmd(
             str(item.direct_counter_screen_hits),
             item.alphascreen_risk,
         ]
-        if cns_mpo:
+        if show_cns_cols:
             row_cells.append(
                 f"{item.cns_mpo:.2f} ({item.bbb_tier})" if item.cns_mpo is not None and item.bbb_tier else "-"
+            )
+        if show_sa_col:
+            row_cells.append(f"{item.sa_score:.2f}" if item.sa_score is not None else "-")
+        if buyability:
+            row_cells.append(item.buyability_class or "-")
+        if selectivity:
+            row_cells.append(str(item.off_target_actives) if item.off_target_actives is not None else "-")
+        if check_patents:
+            row_cells.append(
+                f"{item.patent_hits_count} ({item.patent_status})"
+                if item.patent_hits_count is not None and item.patent_status
+                else (item.patent_status or "-")
             )
         row_cells.append("yes" if item.coverage_complete else "no")
         tbl.add_row(*row_cells)
@@ -569,6 +907,21 @@ def check_shortcut_cmd(
     label_col: Annotated[str | None, typer.Option("--label-col", help="Binary label column name (auto-detected if omitted).")] = None,
     target_col: Annotated[str | None, typer.Option("--target-col", help="Optional target column for multi-target LOTO shortcut check.")] = None,
     group_col: Annotated[str | None, typer.Option("--group-col", help="Optional sub-arm/source column to catch Simpson's Paradox shortcuts.")] = None,
+    doi_col: Annotated[
+        str | None,
+        typer.Option("--doi-col", help="Optional DOI column name for --check-lit (auto-detected if omitted)."),
+    ] = None,
+    pmid_col: Annotated[
+        str | None,
+        typer.Option("--pmid-col", help="Optional PMID column name for --check-lit (auto-detected if omitted)."),
+    ] = None,
+    check_lit: Annotated[
+        bool,
+        typer.Option(
+            "--check-lit",
+            help="Audit backing DOIs/PMIDs in benchmark rows for retractions and PubPeer commentary.",
+        ),
+    ] = False,
     as_json: Annotated[bool, typer.Option("--json", help="Emit strict JSON diagnostic report to stdout.")] = False,
 ) -> None:
     """Lint an active/inactive benchmark CSV for property imbalances and protein-blind ECFP4 shortcuts (zero GPU)."""
@@ -584,7 +937,7 @@ def check_shortcut_cmd(
         s_col = "smiles"
     else:
         s_col = _match_column(headers, smiles_col, ("smiles", "canonical_smiles", "isomeric_smiles"))
-    l_col = _match_column(headers, label_col, _LABEL_COL_ALIASES)
+    l_col = _match_label_column(headers, label_col, s_col)
     if s_col is None:
         raise typer.BadParameter(f"Could not find SMILES column in {headers}; pass --smiles-col.")
     if l_col is None:
@@ -595,6 +948,21 @@ def check_shortcut_cmd(
         raise typer.BadParameter(f"Specified --target-col {target_col!r} not found in {headers}.")
     if group_col and g_col is None:
         raise typer.BadParameter(f"Specified --group-col {group_col!r} not found in {headers}.")
+
+    d_col = (
+        _match_column(headers, doi_col, ("doi", "dois", "reference_doi", "paper_doi"))
+        if (check_lit or doi_col)
+        else None
+    )
+    p_col = (
+        _match_column(headers, pmid_col, ("pmid", "pmids", "pubmed_id"))
+        if (check_lit or pmid_col)
+        else None
+    )
+    if doi_col and d_col is None:
+        raise typer.BadParameter(f"Specified --doi-col {doi_col!r} not found in {headers}.")
+    if pmid_col and p_col is None:
+        raise typer.BadParameter(f"Specified --pmid-col {pmid_col!r} not found in {headers}.")
 
     rows: list[dict[str, Any]] = []
     for raw_row in raw_rows:
@@ -608,6 +976,10 @@ def check_shortcut_cmd(
             rec["target"] = str(raw_row.get(t_col) or "").strip()
         if g_col:
             rec["group"] = str(raw_row.get(g_col) or "").strip()
+        if d_col and str(raw_row.get(d_col) or "").strip():
+            rec["doi"] = str(raw_row.get(d_col) or "").strip()
+        if p_col and str(raw_row.get(p_col) or "").strip():
+            rec["pmid"] = str(raw_row.get(p_col) or "").strip()
         rows.append(rec)
 
     with _interactive_spinner(
@@ -615,7 +987,10 @@ def check_shortcut_cmd(
         as_json=as_json,
     ):
         try:
-            report = check_benchmark_shortcuts(rows)
+            if check_lit:
+                report = check_benchmark_shortcuts(rows, check_literature=True)
+            else:
+                report = check_benchmark_shortcuts(rows)
         except ValueError as exc:
             raise typer.BadParameter(str(exc)) from exc
 
@@ -740,12 +1115,20 @@ def analogs_cmd(
         console.print(f"  {h.identifier:16s} | Tanimoto={h.tanimoto:.3f} | {h.outcome} | AC50={h.ac50_um} uM | {h.url}")
 
 
-@app.command("benchmark")
+@app.command("benchmark", cls=make_benchmark_command_group())
 def benchmark_cmd(
-    uniprot: Annotated[str, typer.Option("--uniprot", "-u", help="Human UniProt accession.")],
+    ctx: typer.Context,
+    uniprot: Annotated[str | None, typer.Option("--uniprot", "-u", help="Human UniProt accession.")] = None,
     as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
 ) -> None:
-    """Inspect a stored 3-regime model-discrimination benchmark for a target."""
+    """Inspect a stored 3-regime benchmark, or run subcommands (`backends`, `run`, `compare`)."""
+    if ctx.invoked_subcommand is not None:
+        return
+    if not uniprot:
+        raise typer.BadParameter(
+            "Provide '--uniprot' / '-u' to inspect a stored target benchmark, "
+            "or invoke a subcommand (`backends`, `run`, `compare`)."
+        )
     data = load_target_benchmark_json(uniprot)
     if as_json:
         typer.echo(json.dumps(data, indent=2))
@@ -781,15 +1164,38 @@ def swap_plan_cmd(
         s_col = "smiles"
     else:
         s_col = _match_column(headers, smiles_col, SWAP_SMILES_ALIASES)
-    l_col = _match_column(headers, label_col, _LABEL_COL_ALIASES)
+    l_col = _match_label_column(headers, label_col, s_col)
     if s_col is None:
+        if smiles_col is not None:
+            raise typer.BadParameter(f"Specified --smiles-col {smiles_col!r} not found in {headers}.")
         raise typer.BadParameter(f"Could not find SMILES column in {headers}; pass --smiles-col.")
     if l_col is None:
+        if label_col is not None:
+            raise typer.BadParameter(f"Specified --label-col {label_col!r} not found in {headers}.")
         raise typer.BadParameter(f"Could not find label column in {headers}; pass --label-col.")
+    if s_col.strip().lower() == l_col.strip().lower():
+        raise typer.BadParameter(
+            f"SMILES column {s_col!r} and label column {l_col!r} must refer to distinct columns."
+        )
+    if smiles_col is not None and s_col.strip().lower() in _RESERVED_SWAP_SMILES_COLS:
+        raise typer.BadParameter(
+            f"Specified --smiles-col {smiles_col!r} refers to a reserved non-SMILES column."
+        )
     i_col = _match_column(headers, id_col, SWAP_ID_ALIASES)
+    if id_col is not None and i_col is None:
+        raise typer.BadParameter(f"Specified --id-col {id_col!r} not found in {headers}.")
+    if id_col is not None and i_col is not None and (
+        i_col.strip().lower() in _RESERVED_SWAP_ID_COLS
+        or i_col.strip().lower() == s_col.strip().lower()
+    ):
+        raise typer.BadParameter(
+            f"Specified --id-col {id_col!r} refers to a reserved non-identifier column."
+        )
     g_col = _match_column(headers, group_col, ("group", "sub_arm", "cluster", "source")) if group_col else None
     if group_col is not None and g_col is None:
         raise typer.BadParameter(f"Specified --group-col {group_col!r} not found in {headers}.")
+    if g_col is not None and not any(str(r.get(g_col) or "").strip() for r in raw_rows):
+        raise typer.BadParameter(f"Selected --group-col {g_col!r} has no populated rows.")
     rows: list[dict[str, Any]] = []
     sdf_structure_warnings: list[str] = []
     for idx, raw_row in enumerate(raw_rows, 1):
@@ -799,38 +1205,39 @@ def swap_plan_cmd(
             raise typer.BadParameter(str(exc)) from exc
         if raw_row.get("_structure_warnings"):
             sdf_structure_warnings.append(f"row_{idx}: {raw_row['_structure_warnings']}")
-        # Preserve ALL recognized identifier & structure columns so `build_swap_manifest`
-        # validates secondary InChIKey/SMILES columns and persists every ID type in the manifest!
+        # Preserve ALL recognized identifier & structure columns verbatim so `build_swap_manifest`
+        # validates secondary InChIKey/SMILES columns and persists every ID type without clobbering.
         rec: dict[str, Any] = {
             k: v
             for k, v in raw_row.items()
-            if k != "_structure_warnings" and k.strip().lower() not in ("label", "group", "cluster")
+            if k.strip().lower() not in _RESERVED_SWAP_SMILES_COLS
         }
         rec["label"] = lbl
-        if smiles_col is not None and s_col.strip().lower() not in {a.lower() for a in SWAP_SMILES_ALIASES}:
-            rec["smiles"] = str(raw_row.get(s_col) or "").strip()
+        if smiles_col is not None:
+            rec["_primary_smiles_col"] = s_col
         if id_col is not None and i_col is not None:
             rec["_primary_id_col"] = i_col
-            if i_col.strip().lower() not in {a.lower() for a in SWAP_ID_ALIASES}:
-                rec["id"] = str(raw_row.get(i_col) or f"row_{idx}").strip()
         if g_col and str(raw_row.get(g_col) or "").strip():
             rec["group"] = str(raw_row.get(g_col)).strip()
         rows.append(rec)
 
     with _interactive_spinner(
-        f"Running swap-plan preflight checks ({intended_uniprot.upper()} vs {control_uniprot.upper()})...",
+        f"Running swap-plan preflight checks ({escape_markup(intended_uniprot.upper())} vs {escape_markup(control_uniprot.upper())})...",
         as_json=as_json,
     ):
-        manifest = build_swap_manifest(
-            rows,
-            intended_uniprot=intended_uniprot,
-            control_uniprot=control_uniprot,
-            intended_cofactors=intended_cofactor,
-            control_cofactors=control_cofactor,
-            check_pdb_leakage=not skip_pdb_check,
-            check_reciprocal_provenance=not skip_reciprocal_check,
-            include_bindingdb=not no_bindingdb,
-        )
+        try:
+            manifest = build_swap_manifest(
+                rows,
+                intended_uniprot=intended_uniprot,
+                control_uniprot=control_uniprot,
+                intended_cofactors=intended_cofactor,
+                control_cofactors=control_cofactor,
+                check_pdb_leakage=not skip_pdb_check,
+                check_reciprocal_provenance=not skip_reciprocal_check,
+                include_bindingdb=not no_bindingdb,
+            )
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from exc
     if sdf_structure_warnings:
         manifest.setdefault("warnings", []).append(
             f"{len(sdf_structure_warnings)} SDF row(s) had SD structure tags disagreeing with molblock; "
@@ -849,21 +1256,30 @@ def swap_plan_cmd(
     status = manifest["status"]
     color = "green" if status == "APPROVED_FOR_FOLDING" else "bold red"
     c = manifest["counts"]
+    sc_runs = ", ".join(manifest.get("shortcut_checks_run") or []) or "none"
     console.print(
         Panel(
-            f"[bold]Status:[/bold] [{color}]{status}[/{color}]\n"
-            f"[bold]Intended:[/bold] {intended_uniprot.upper()} | [bold]Control:[/bold] {control_uniprot.upper()}\n"
+            f"[bold]Status:[/bold] [{color}]{escape_markup(str(status))}[/{color}]\n"
+            f"[bold]Intended:[/bold] {escape_markup(intended_uniprot.upper())} | "
+            f"[bold]Control:[/bold] {escape_markup(control_uniprot.upper())}\n"
             f"[bold]Candidates:[/bold] {c['n_clean']} clean ({c['n_pos']} pos / {c['n_neg']} neg) | "
             f"[bold]Close-Analog Pairs:[/bold] {c['n_close_analog_pairs']}\n"
             f"[bold]PDB Leakage Flagged:[/bold] {c['n_pdb_leakage_flagged']} | "
-            f"[bold]Dual-Actives:[/bold] {c['n_dual_actives']} | "
-            f"[bold]SHA-256:[/bold] {str(manifest.get('manifest_sha256') or '')[:16]}"
-            + (f"\n[dim]Wrote manifest: {output_file}[/dim]" if output_file else ""),
+            f"[bold]Dual-Actives:[/bold] {c['n_dual_actives']}\n"
+            f"[bold]Control Verdicts:[/bold] {c.get('n_control_confirmed_inactive', 0)} inactive / "
+            f"{c.get('n_control_untested', 0)} untested / "
+            f"{c.get('n_control_unresolved', 0)} unresolved\n"
+            f"[bold]Shortcut Checks Run:[/bold] {escape_markup(sc_runs)} | "
+            f"[bold]Missing Group:[/bold] {c.get('n_missing_group', 0)}\n"
+            f"[bold]SHA-256:[/bold] {escape_markup(str(manifest.get('manifest_sha256') or '')[:16])}"
+            + (f"\n[dim]Wrote manifest: {escape_markup(str(output_file))}[/dim]" if output_file else ""),
             title="litmus-bio Swap Plan Preflight",
         )
     )
+    for warn in manifest.get("warnings") or []:
+        console.print(f"[yellow]WARN:[/yellow] {escape_markup(str(warn))}", markup=True)
     for reason in manifest.get("hold_reasons") or []:
-        console.print(f"[red]HOLD:[/red] {reason}", markup=True)
+        console.print(f"[red]HOLD:[/red] {escape_markup(str(reason))}", markup=True)
 
 
 @app.command("score-swap")
@@ -873,11 +1289,18 @@ def score_swap_cmd(
     score_intended_col: Annotated[str, typer.Option("--score-intended-col", help="Intended target score column name.")] = "score_intended",
     score_control_col: Annotated[str, typer.Option("--score-control-col", help="Control target score column name.")] = "score_control",
     higher_is_better: Annotated[bool, typer.Option("--higher-is-better/--lower-is-better", help="Score direction (use --lower-is-better for Vina kcal/mol energies).")] = True,
+    calibration_decoys: Annotated[Path | None, typer.Option("--calibration-decoys", help="Independent out-of-sample decoy table (n >= 50 recommended) for Emp_p90/Emp_p95 and Z calibration.")] = None,
+    noise_floor_cutoff: Annotated[float, typer.Option("--noise-floor-cutoff", help="Noise-floor probability cutoff triggering paralog scale-invariance warnings.")] = 0.25,
+    affinity_intended_col: Annotated[str | None, typer.Option("--affinity-intended-col", help="Optional continuous affinity_pred_value column for intended target.")] = None,
+    affinity_control_col: Annotated[str | None, typer.Option("--affinity-control-col", help="Optional continuous affinity_pred_value column for control target.")] = None,
     allow_exploratory: Annotated[bool, typer.Option("--allow-exploratory", help="Allow scoring ON_HOLD manifests or partial prediction subsets (marks output EXPLORATORY).")] = False,
     output_file: Annotated[Path | None, typer.Option("--output", "-o", help="Optional JSON path to save swap evaluation report.")] = None,
     as_json: Annotated[bool, typer.Option("--json", help="Emit strict JSON evaluation report to stdout.")] = False,
 ) -> None:
     """Evaluate paired intended-vs-control 3D model predictions (Boltz-2, Chai-1, GNINA, Vina, AF3)."""
+    if (affinity_intended_col is None) != (affinity_control_col is None):
+        raise typer.BadParameter("Provide both --affinity-intended-col and --affinity-control-col together.")
+
     try:
         raw_preds, headers = read_tabular_records(predictions_file)
     except (FileNotFoundError, ValueError) as exc:
@@ -889,10 +1312,62 @@ def score_swap_cmd(
         raise typer.BadParameter(
             f"Predictions file must contain {score_intended_col!r} and {score_control_col!r} (found: {headers})."
         )
+    if si_col == sc_col:
+        raise typer.BadParameter("--score-intended-col and --score-control-col must refer to distinct columns.")
+    hib_int = hib_ctrl = higher_is_better
+    if (si_col, sc_col) == ("score_intended", "score_control"):
+        def read_direction(field: str) -> bool:
+            values = {str(r.get(field) or "").strip() for r in raw_preds}
+            if len(values) != 1 or not values <= {"higher_is_better", "lower_is_better"}:
+                raise typer.BadParameter(f"Missing or inconsistent exported direction in {field}.")
+            return values == {"higher_is_better"}
+
+        if "_litmus_direction_intended" in headers or "_litmus_direction_control" in headers:
+            hib_int = read_direction("_litmus_direction_intended")
+            hib_ctrl = read_direction("_litmus_direction_control")
+    ai_col: str | None = None
+    ac_col: str | None = None
+    if affinity_intended_col is not None and affinity_control_col is not None:
+        ai_col = _match_column(headers, affinity_intended_col, (affinity_intended_col,))
+        ac_col = _match_column(headers, affinity_control_col, (affinity_control_col,))
+        if ai_col is None or ac_col is None:
+            raise typer.BadParameter(
+                f"Predictions file must contain {affinity_intended_col!r} and "
+                f"{affinity_control_col!r} (found: {headers})."
+            )
+        if ai_col == ac_col:
+            raise typer.BadParameter(
+                "--affinity-intended-col and --affinity-control-col must refer to distinct columns."
+            )
+
+    eval_ai_col: str | None = ai_col
+    eval_ac_col: str | None = ac_col
+    remap_aff_cols: dict[str, str] = {}
+    if ai_col is not None and ac_col is not None:
+        used_lower = {h.strip().lower() for h in headers}
+
+        def _make_temp_col(base: str) -> str:
+            cand = base
+            idx = 1
+            while cand.lower() in used_lower:
+                idx += 1
+                cand = f"{base}_{idx}"
+            used_lower.add(cand.lower())
+            return cand
+
+        if ai_col.strip().lower() in ("score_intended", "score_control"):
+            eval_ai_col = _make_temp_col("__litmus_cli_affinity_intended__")
+            remap_aff_cols[eval_ai_col] = ai_col
+        if ac_col.strip().lower() in ("score_intended", "score_control"):
+            eval_ac_col = _make_temp_col("__litmus_cli_affinity_control__")
+            remap_aff_cols[eval_ac_col] = ac_col
+
     preds: list[dict[str, Any]] = []
     for raw_row in raw_preds:
         # Preserve ALL recognized identifier & structure columns verbatim so CLI `score-swap`
         # enforces the exact same shared schema and contradiction checks as SDK `evaluate_paired_swap`!
+        ai_val = raw_row.get(ai_col) if ai_col is not None else None
+        ac_val = raw_row.get(ac_col) if ac_col is not None else None
         norm_row: dict[str, Any] = {
             k: v
             for k, v in raw_row.items()
@@ -900,17 +1375,61 @@ def score_swap_cmd(
         }
         norm_row["score_intended"] = raw_row.get(si_col)
         norm_row["score_control"] = raw_row.get(sc_col)
+        if eval_ai_col is not None and eval_ai_col != ai_col:
+            norm_row[eval_ai_col] = ai_val
+        if eval_ac_col is not None and eval_ac_col != ac_col:
+            norm_row[eval_ac_col] = ac_val
         preds.append(norm_row)
+
+    decoy_rows: list[dict[str, Any]] | None = None
+    if calibration_decoys is not None:
+        try:
+            raw_decoys, dec_headers = read_tabular_records(calibration_decoys)
+        except (FileNotFoundError, ValueError) as exc:
+            raise typer.BadParameter(str(exc)) from exc
+        _validate_unique_headers(dec_headers, str(calibration_decoys))
+        dsi_col = _match_column(
+            dec_headers, None, (score_intended_col.strip(), "score_intended", "score")
+        )
+        dsc_col = _match_column(dec_headers, None, (score_control_col.strip(), "score_control"))
+        if dsc_col is not None and dsi_col is not None and dsc_col == dsi_col:
+            dsc_col = _match_column(
+                [h for h in dec_headers if h != dsi_col], None, ("score_control",)
+            )
+        decoy_rows = []
+        for d_raw in raw_decoys:
+            d_norm: dict[str, Any] = {
+                k: v
+                for k, v in d_raw.items()
+                if k.strip().lower() not in ("score_intended", "score_control")
+            }
+            if dsi_col is not None:
+                d_norm["score_intended"] = d_raw.get(dsi_col)
+            if dsc_col is not None:
+                d_norm["score_control"] = d_raw.get(dsc_col)
+            decoy_rows.append(d_norm)
 
     try:
         report = evaluate_paired_swap(
             manifest_file,
             preds,
-            higher_is_better=higher_is_better,
+            higher_is_better=hib_int,
+            higher_is_better_control=hib_ctrl,
+            calibration_decoys=decoy_rows,
+            noise_floor_cutoff=noise_floor_cutoff,
+            affinity_intended_col=eval_ai_col,
+            affinity_control_col=eval_ac_col,
             allow_exploratory=allow_exploratory,
         )
     except ValueError as exc:
-        raise typer.BadParameter(str(exc)) from exc
+        msg = str(exc)
+        for tmp_key, orig_key in remap_aff_cols.items():
+            msg = msg.replace(tmp_key, orig_key)
+        raise typer.BadParameter(msg) from exc
+
+    if remap_aff_cols and isinstance(report.get("continuous_affinity_comparison"), dict):
+        report["continuous_affinity_comparison"]["affinity_intended_col"] = ai_col
+        report["continuous_affinity_comparison"]["affinity_control_col"] = ac_col
 
     if output_file is not None:
         output_file.parent.mkdir(parents=True, exist_ok=True)
@@ -929,45 +1448,120 @@ def score_swap_cmd(
     expl_banner = ""
     if report.get("exploratory_only"):
         expl_banner = (
-            f"[bold yellow][EXPLORATORY / {report['manifest_status']} — Matched {n_matched}/{n_manifest}][/bold yellow]\n"
+            f"[bold yellow][EXPLORATORY / {escape_markup(str(report['manifest_status']))} — Matched {n_matched}/{n_manifest}][/bold yellow]\n"
         )
         for hr in report.get("hold_reasons") or []:
-            expl_banner += f"[yellow]HOLD: {hr}[/yellow]\n"
+            expl_banner += f"[yellow]HOLD: {escape_markup(str(hr))}[/yellow]\n"
     console.print(
         Panel(
             f"{expl_banner}"
-            f"[bold]Intended ({report['intended_uniprot']}) ROC-AUC:[/bold] {ia['estimate']} [{ia['ci_low']}, {ia['ci_high']}]\n"
-            f"[bold]Control ({report['control_uniprot']}) ROC-AUC:[/bold] {ca['estimate']} [{ca['ci_low']}, {ca['ci_high']}]\n"
+            f"[bold]Intended ({escape_markup(str(report['intended_uniprot']))}) ROC-AUC:[/bold] {ia['estimate']} [{ia['ci_low']}, {ia['ci_high']}]\n"
+            f"[bold]Control ({escape_markup(str(report['control_uniprot']))}) ROC-AUC:[/bold] {ca['estimate']} [{ca['ci_low']}, {ca['ci_high']}]\n"
             f"[bold]Paired ΔAUC:[/bold] {da['delta_a_minus_b']} [{da['ci_low']}, {da['ci_high']}] "
             f"(boot p={da['p_value_two_sided']}, perm p={report['paired_permutation_p_value']})\n"
-            f"[bold]Direction:[/bold] {report['score_direction']} | [bold]Matched:[/bold] {n_matched}/{n_manifest}",
+            f"[bold]Direction:[/bold] {escape_markup(str(report['score_direction']))} | [bold]Matched:[/bold] {n_matched}/{n_manifest} | "
+            f"[bold]SAR Regime:[/bold] {escape_markup(str(report.get('sar_regime_advisory')))}",
             title="litmus-bio Model-Agnostic Swap Score",
         )
     )
-    cal_tbl = Table(title="Target Score Calibration Table (Fixed vs In-Sample Inactive-Calibrated Z)")
+    cal = report["calibration_table"]
+    cal_mode = escape_markup(str(cal.get("calibration_mode", "in_sample_panel_diagnostic")))
+    cal_tbl = Table(title=f"Target Score Calibration Table ({cal_mode})")
     cal_tbl.add_column("Type")
     cal_tbl.add_column("Rule")
     cal_tbl.add_column("Raw Cutoff", justify="right")
     cal_tbl.add_column("TP / Pos", justify="right")
     cal_tbl.add_column("TPR [95% CI]", justify="right")
-    cal_tbl.add_column("FP / Neg", justify="right")
-    cal = report["calibration_table"]
-    for row in cal["fixed_thresholds"] + cal["z_calibrated_thresholds"]:
+    cal_tbl.add_column("FP / Ref", justify="right")
+    all_cal_rows = (
+        cal["fixed_thresholds"]
+        + cal["z_calibrated_thresholds"]
+        + list(cal.get("empirical_quantile_thresholds") or [])
+    )
+    for row in all_cal_rows:
         cutoff = row.get("raw_cutoff") if row["threshold_type"] == "fixed" else row.get("implied_raw_cutoff")
-        tpr = row["tpr"]
+        tpr = row.get("tpr")
+        tp_surv = row.get("tp_surviving")
+        fp_pass = row.get("fp_passing")
+        cutoff_str = "-" if cutoff is None else str(cutoff)
+        tp_str = "-" if tp_surv is None else f"{tp_surv}/{row['n_pos']}"
+        tpr_str = (
+            "-"
+            if not isinstance(tpr, dict) or tpr.get("rate") is None
+            else f"{tpr['rate']:.3f} [{tpr['ci_low']:.3f}, {tpr['ci_high']:.3f}]"
+        )
+        fp_str = "-" if fp_pass is None else f"{fp_pass}/{row['n_neg']}"
         cal_tbl.add_row(
-            row["threshold_type"],
-            row["rule"],
-            str(cutoff),
-            f"{row['tp_surviving']}/{row['n_pos']}",
-            f"{tpr['rate']:.3f} [{tpr['ci_low']:.3f}, {tpr['ci_high']:.3f}]",
-            f"{row['fp_passing']}/{row['n_neg']}",
+            escape_markup(str(row["threshold_type"])),
+            escape_markup(str(row["rule"])),
+            cutoff_str,
+            tp_str,
+            tpr_str,
+            fp_str,
         )
     console.print(cal_tbl)
     if cal.get("calibration_note"):
-        console.print(f"[dim]{cal['calibration_note']}[/dim]")
+        console.print(f"[dim]{escape_markup(str(cal['calibration_note']))}[/dim]")
+    for ew in report.get("evaluation_warnings") or []:
+        console.print(f"[yellow]ADVISORY:[/yellow] {escape_markup(str(ew))}", markup=True)
     for mw in report.get("manifest_warnings") or []:
-        console.print(f"[yellow]WARNING:[/yellow] {mw}", markup=True)
+        console.print(f"[yellow]WARNING:[/yellow] {escape_markup(str(mw))}", markup=True)
+
+
+def register_extension(
+    *,
+    name: str,
+    command: Callable[..., Any] | None = None,
+    sub_app: typer.Typer | None = None,
+    help: str | None = None,
+    target_app: typer.Typer = app,
+) -> None:
+    """Register a single command or Typer sub-app on the root CLI without shadowing."""
+    normalized = name.strip()
+    if not normalized:
+        raise ValueError("Extension command name must be non-empty.")
+    if (command is None) == (sub_app is None):
+        raise ValueError("Specify exactly one of `command` or `sub_app`.")
+
+    existing_commands = {
+        cmd.name or (cmd.callback.__name__.replace("_", "-") if cmd.callback else "")
+        for cmd in target_app.registered_commands
+    }
+    existing_groups = {grp.name or "" for grp in target_app.registered_groups}
+    if normalized in existing_commands or normalized in existing_groups:
+        raise ValueError(f"CLI command or group {normalized!r} is already registered.")
+
+    if sub_app is not None:
+        if help is not None:
+            target_app.add_typer(sub_app, name=normalized, help=help)
+        else:
+            target_app.add_typer(sub_app, name=normalized)
+        return
+    if help is not None:
+        target_app.command(name=normalized, help=help)(command)
+    else:
+        target_app.command(name=normalized)(command)
+
+
+# ---------------------------------------------------------------------------
+# Extension command & sub-app registrations (keep alphabetically sorted).
+# Example:
+#   from litmus_bio.module import example_cmd
+#   register_extension(name="example", command=example_cmd)
+#   register_extension(name="example-group", sub_app=example_app, help="...")
+# ---------------------------------------------------------------------------
+from litmus_bio.audit.patents import patents_cmd
+from litmus_bio.audit.selectivity import selectivity_cmd
+from litmus_bio.chem.catalog import buyability_cmd
+from litmus_bio.chem.medchem import medchem_cmd
+
+register_extension(name="audit-lit", command=audit_lit_cmd)
+register_extension(name="buyability", command=buyability_cmd)
+register_extension(name="check-leakage", command=check_leakage_cmd)
+register_extension(name="check-pose", command=check_pose_cmd)
+register_extension(name="medchem", command=medchem_cmd)
+register_extension(name="patents", command=patents_cmd)
+register_extension(name="selectivity", command=selectivity_cmd)
 
 
 if __name__ == "__main__":

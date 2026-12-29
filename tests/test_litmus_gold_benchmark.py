@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -113,7 +114,7 @@ def test_litmus_gold_class3_target_conflicts_and_synonyms(case: dict[str, Any], 
                 return HttpResult(
                     ok=True,
                     status_code=200,
-                    data={"PC_AssayContainer": [{"assay": {"descr": case["mock_descr"]}}]},
+                    data={"PC_AssayContainer": [{"assay": {"descr": {"aid": {"id": case["aid"]}, **case["mock_descr"]}}}]},
                     error=None,
                     url=url,
                 )
@@ -429,8 +430,12 @@ def test_litmus_gold_class8_outages_and_cache_immunity(case: dict[str, Any], tmp
         )
         if case["scenario"] == "no_pubchem_aids":
             cache.set_json("target_meta_v7", "P99999:homo sapiens", {"target_name": "Fake", "gene_symbol": "FAKE", "chembl_targets": ["CHEMBL9999"], "dynamic_pubchem_aids": [], "omitted_aids_count": 0, "pagination_caps": []})
-            cache.set_json("rcsb_cocrystals_v4", "P99999:all", {"ligands": [], "entries_checked": 0})
-            cache.set_json("bindingdb_uniprot_v2", "bdb:P99999:10000000", {"rows": []})
+            cache.set_json("rcsb_cocrystals_v6", "P99999:all", {"ligands": [], "common_nondrug_ligands": [], "entries_checked": 0})
+            cache.set_json(
+                "bindingdb_uniprot_v3",
+                "bdb:P99999:10000000",
+                {"rows": [], "cached_at_utc": datetime.now(UTC).isoformat()},
+            )
             ok_empty = HttpResult(ok=True, status_code=200, data={"activities": []}, error=None, url="https://chembl")
             with patch("litmus_bio.audit.provenance.http_get_json_resilient", return_value=ok_empty):
                 res = audit_compound_target("P99999", ident, include_interference=False, include_analogs=False, cache=cache)
@@ -438,7 +443,7 @@ def test_litmus_gold_class8_outages_and_cache_immunity(case: dict[str, Any], tmp
             assert "pubchem_bioassay" not in res.coverage.sources_searched
         elif case["scenario"] == "pagination_cap":
             cache.set_json("target_meta_v7", "P99999:homo sapiens", {"target_name": "Fake", "gene_symbol": "FAKE", "chembl_targets": ["CHEMBL9999"], "dynamic_pubchem_aids": [], "omitted_aids_count": 0, "pagination_caps": []})
-            cache.set_json("rcsb_cocrystals_v4", "P99999:all", {"ligands": [], "entries_checked": 0})
+            cache.set_json("rcsb_cocrystals_v6", "P99999:all", {"ligands": [], "common_nondrug_ligands": [], "entries_checked": 0})
             pages = [
                 HttpResult(
                     ok=True, status_code=200,
@@ -612,9 +617,9 @@ def test_litmus_gold_class10_mirror_deduplication(case: dict[str, Any], tmp_path
                 "pagination_caps": [],
             },
         )
-        cache.set_json("rcsb_cocrystals_v4", f"{uid}:all", {"ligands": [], "entries_checked": 0})
+        cache.set_json("rcsb_cocrystals_v6", f"{uid}:all", {"ligands": [], "common_nondrug_ligands": [], "entries_checked": 0})
         for aid in (894, 2427, 2429, 504891):
-            cache.set_json("pubchem_aid_descr_v2", f"aid_descr_v2:{aid}", {"name": f"AID {aid}", "protocol": [], "target": []})
+            cache.set_json("pubchem_aid_descr_v2", f"aid_descr_v2:{aid}", {"aid": {"id": aid}, "name": f"AID {aid}", "protocol": [], "target": []})
 
         def _mock_aid_load(aid: int, **kw: Any):
             if aid in case["aids_checked"]:
