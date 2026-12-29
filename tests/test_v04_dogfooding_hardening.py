@@ -45,6 +45,7 @@ def _run_conflict_check(
             {
                 "assay": {
                     "descr": {
+                        "aid": {"id": aid},
                         "name": title,
                         "target": dep_targets or [],
                     }

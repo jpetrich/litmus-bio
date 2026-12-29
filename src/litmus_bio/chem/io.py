@@ -241,12 +241,22 @@ def read_parquet_records(input_path: Path) -> tuple[list[dict[str, Any]], list[s
 
     table = pq.read_table(input_path)
     headers = [str(n) for n in table.column_names]
+    if not headers:
+        raise ValueError(f"Input file {input_path} has no header row.")
+    if any(not h.strip() for h in headers):
+        raise ValueError(
+            f"Input file {input_path} contains blank or empty column header(s): {headers!r}."
+        )
+    validate_unique_case_insensitive_keys(headers, str(input_path))
     raw_rows = table.to_pylist()
     rows: list[dict[str, Any]] = [
         {str(k): ("" if v is None else str(v)) for k, v in r.items()}
         for r in raw_rows
     ]
     return rows, headers
+
+
+_MISSING_CELL = object()
 
 
 def read_tabular_records(input_path: Path) -> tuple[list[dict[str, Any]], list[str]]:
@@ -259,12 +269,30 @@ def read_tabular_records(input_path: Path) -> tuple[list[dict[str, Any]], list[s
         return read_parquet_records(input_path)
     delimiter = "\t" if input_path.suffix.lower() == ".tsv" else ","
     with input_path.open("r", encoding="utf-8-sig", newline="") as fh:
-        reader = csv.DictReader(fh, delimiter=delimiter)
+        reader = csv.DictReader(fh, delimiter=delimiter, restval=_MISSING_CELL)
         headers = list(reader.fieldnames or [])
         if not headers:
             raise ValueError(f"Input file {input_path} has no header row.")
-        rows = [
-            {str(k): ("" if v is None else str(v)) for k, v in r.items() if k is not None}
-            for r in reader
-        ]
+        if any(not str(h).strip() for h in headers):
+            raise ValueError(
+                f"Input file {input_path} contains blank or empty column header(s): {headers!r}."
+            )
+        validate_unique_case_insensitive_keys(headers, str(input_path))
+        rows: list[dict[str, Any]] = []
+        for row_num, r in enumerate(reader, 1):
+            if None in r:
+                extra = r[None]
+                raise ValueError(
+                    f"Malformed tabular row {row_num} (line {reader.line_num}) in {input_path}: "
+                    f"found {len(headers) + len(extra)} column(s), expected {len(headers)} "
+                    f"({headers}); extra unheadered value(s): {extra!r}."
+                )
+            missing_cols = [str(k) for k, v in r.items() if v is _MISSING_CELL]
+            if missing_cols:
+                raise ValueError(
+                    f"Malformed tabular row {row_num} (line {reader.line_num}) in {input_path}: "
+                    f"found {len(headers) - len(missing_cols)} column(s), expected {len(headers)} "
+                    f"({headers}); missing column(s): {missing_cols!r}."
+                )
+            rows.append({str(k): ("" if v is None else str(v)) for k, v in r.items()})
     return rows, headers

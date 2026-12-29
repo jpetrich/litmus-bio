@@ -13,12 +13,13 @@ from __future__ import annotations
 import gzip
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
 import httpx
 import numpy as np
-from rdkit import DataStructs
+from rdkit import Chem, DataStructs
 
 from litmus_bio.benchmark.baselines import (
     compute_physchem_descriptors,
@@ -46,6 +47,8 @@ from litmus_bio.config import (
     PUBCHEM_BASE,
     http_get_json_resilient,
     http_post_form_json_resilient,
+    is_pubchem_not_found_fault,
+    validate_finite_float,
 )
 
 
@@ -79,12 +82,56 @@ def extract_confirmed_active_cids(
         act_recs = [r for r in recs if str(r.get("outcome") or "").strip().lower() == "active"]
         if not act_recs:
             continue
-        ac50s = [float(r["ac50_um"]) for r in act_recs if r.get("ac50_um") is not None and float(r["ac50_um"]) > 0]
+        ac50s: list[float] = []
+        for r in act_recs:
+            raw_v = r.get("ac50_um")
+            if raw_v is None or isinstance(raw_v, (bool, np.bool_)):
+                continue
+            try:
+                fv = float(raw_v)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(fv) and fv > 0.0:
+                ac50s.append(fv)
         med = float(np.median(ac50s)) if ac50s else None
         if med is not None and med > max_ac50_um:
             continue
         out[cid] = round(med, 4) if med is not None else None
     return out
+
+
+_INCHIKEY_RE = re.compile(r"\A[A-Z]{14}-[A-Z]{10}-[A-Z]\Z")
+
+
+def _is_finite_number(val: Any) -> bool:
+    return (
+        not isinstance(val, (bool, np.bool_))
+        and isinstance(val, (int, float, np.integer, np.floating))
+        and math.isfinite(float(val))
+    )
+
+
+def _is_valid_cached_compound_row(row: Any) -> bool:
+    """Validate SMILES, InChIKey, and required Regime-A descriptor fields on a cached compound row."""
+    if not isinstance(row, dict):
+        return False
+    smi = row.get("smiles")
+    ik = row.get("inchikey")
+    charge = row.get("charge")
+    mw = row.get("mw")
+    clogp = row.get("clogp")
+    return (
+        isinstance(smi, str)
+        and bool(smi.strip())
+        and Chem.MolFromSmiles(smi.strip()) is not None
+        and isinstance(ik, str)
+        and bool(_INCHIKEY_RE.fullmatch(ik.strip().upper()))
+        and isinstance(charge, str)
+        and bool(charge.strip())
+        and _is_finite_number(mw)
+        and float(mw) > 0.0
+        and _is_finite_number(clogp)
+    )
 
 
 def batch_fetch_pubchem_props(
@@ -94,14 +141,44 @@ def batch_fetch_pubchem_props(
     batch_size: int = 120,
 ) -> dict[int, dict[str, Any]]:
     """Fetch canonical SMILES, InChIKey, and clean chemical-hygiene metadata for a list of CIDs."""
+    if isinstance(batch_size, (bool, np.bool_)) or not isinstance(batch_size, (int, np.integer)) or int(batch_size) <= 0:
+        raise ValueError(f"batch_size must be a positive integer, got {batch_size!r}.")
+    batch_size = int(batch_size)
+    clean_cids: list[int] = []
+    for c in cids:
+        if isinstance(c, (bool, np.bool_, float, np.floating, np.ndarray)):
+            raise ValueError(f"CID must be a positive integer, got {c!r}.")  # noqa: TRY004
+        if isinstance(c, str):
+            sc = c.strip()
+            if not sc or not (sc.isascii() and sc.isdigit()):
+                raise ValueError(f"CID must be a positive integer, got {c!r}.")
+            ci = int(sc)
+        elif isinstance(c, (int, np.integer)):
+            ci = int(c)
+        else:
+            raise ValueError(f"CID must be a positive integer, got {c!r}.")  # noqa: TRY004
+        if ci <= 0:
+            raise ValueError(f"CID must be a positive integer, got {c!r}.")
+        clean_cids.append(ci)
+
     results: dict[int, dict[str, Any]] = {}
     missing: list[int] = []
 
-    for cid in dict.fromkeys(int(c) for c in cids):
+    for cid in dict.fromkeys(clean_cids):
         cached = cache.get_json("pubchem_cid_props_v1", str(cid))
-        if cached is not None:
-            if cached.get("valid"):
-                results[cid] = cached
+        if isinstance(cached, dict) and isinstance(cached.get("valid"), bool):
+            if cached["valid"] is True:
+                raw_cid = cached.get("cid")
+                if (
+                    not isinstance(raw_cid, (bool, np.bool_))
+                    and isinstance(raw_cid, int)
+                    and raw_cid == cid
+                    and _is_valid_cached_compound_row(cached)
+                ):
+                    results[cid] = cached
+                else:
+                    missing.append(cid)
+            # valid is False -> negative cache hit, do not refetch
         else:
             missing.append(cid)
 
@@ -117,12 +194,56 @@ def batch_fetch_pubchem_props(
                     retries=3,
                 )
                 found_cids: set[int] = set()
-                if res.ok and res.data:
-                    props = (res.data.get("PropertyTable") or {}).get("Properties") or []
+                if res.ok:
+                    pt = res.data.get("PropertyTable") if isinstance(res.data, dict) else None
+                    props = pt.get("Properties") if isinstance(pt, dict) else None
+                    if not isinstance(props, list):
+                        # Malformed HTTP 200 payload -> never cache {"valid": False}
+                        continue
+                    chunk_set = set(chunk)
+                    parsed_rows: list[tuple[int, dict[str, Any]]] = []
+                    malformed_row = False
                     for row in props:
-                        cid = int(row["CID"])
+                        if not isinstance(row, dict):
+                            malformed_row = True
+                            break
+                        raw_cid = row.get("CID")
+                        if raw_cid is None or isinstance(raw_cid, (bool, np.bool_, float, np.floating)):
+                            malformed_row = True
+                            break
+                        if isinstance(raw_cid, str):
+                            s_cid = raw_cid.strip()
+                            if not s_cid or not (s_cid.isascii() and s_cid.isdigit()):
+                                malformed_row = True
+                                break
+                            cid_int = int(s_cid)
+                        elif isinstance(raw_cid, (int, np.integer)):
+                            cid_int = int(raw_cid)
+                        else:
+                            malformed_row = True
+                            break
+                        if cid_int <= 0:
+                            malformed_row = True
+                            break
+                        if any(
+                            row.get(k) is not None and not isinstance(row.get(k), str)
+                            for k in ("SMILES", "CanonicalSMILES", "ConnectivitySMILES")
+                        ):
+                            malformed_row = True
+                            break
+                        if cid_int in chunk_set:
+                            parsed_rows.append((cid_int, row))
+                    if malformed_row:
+                        continue
+
+                    for cid, row in parsed_rows:
                         found_cids.add(cid)
-                        smi = row.get("SMILES") or row.get("CanonicalSMILES") or row.get("ConnectivitySMILES")
+                        smi_fields = (
+                            row.get("SMILES"),
+                            row.get("CanonicalSMILES"),
+                            row.get("ConnectivitySMILES"),
+                        )
+                        smi = next((v.strip() for v in smi_fields if isinstance(v, str) and v.strip()), None)
                         if not smi:
                             cache.set_json("pubchem_cid_props_v1", str(cid), {"valid": False})
                             continue
@@ -153,15 +274,18 @@ def batch_fetch_pubchem_props(
                         }
                         cache.set_json("pubchem_cid_props_v1", str(cid), entry)
                         results[cid] = entry
-                    # ONLY mark missing CIDs invalid on an actual HTTP 200 response (NEVER on HTTP 503/429/outage!)
+                    # ONLY mark missing CIDs invalid after a schema-validated HTTP 200 PropertyTable.Properties list
                     for cid in chunk:
                         if cid not in found_cids:
                             cache.set_json("pubchem_cid_props_v1", str(cid), {"valid": False})
-                elif res.status_code == 404:
+                elif is_pubchem_not_found_fault(res):
                     for cid in chunk:
                         cache.set_json("pubchem_cid_props_v1", str(cid), {"valid": False})
 
     return results
+
+
+_CHEMBL_ACTIVE_REL_RANK: dict[str, int] = {"=": 0, "<=": 1, "<": 2}
 
 
 def fetch_chembl_target_actives(
@@ -172,51 +296,128 @@ def fetch_chembl_target_actives(
     max_records: int = 400,
 ) -> list[dict[str, Any]]:
     """Fetch clean single-API confirmed biochemical actives from ChEMBL for a UniProt target."""
-    uid = uniprot_id.upper()
-    cache_key = f"chembl_actives_v2:{uid}:{max_ic50_um}"
+    uid = str(uniprot_id or "").strip().upper()
+    if not uid:
+        raise ValueError("uniprot_id must be a non-empty UniProt accession.")
+    max_ic50_um = validate_finite_float(
+        max_ic50_um, field_name="max_ic50_um", min_value=0.0, inclusive_min=False
+    )
+    max_nm = max_ic50_um * 1000.0
+    if not math.isfinite(max_nm):
+        raise ValueError(f"max_ic50_um {max_ic50_um!r} overflows when converted to nM.")
+    if isinstance(max_records, (bool, np.bool_)) or not isinstance(max_records, (int, np.integer)) or int(max_records) <= 0:
+        raise ValueError(f"max_records must be a positive integer, got {max_records!r}.")
+    max_records = int(max_records)
+
+    cache_key = f"chembl_actives_v3:{uid}:{max_ic50_um}:{max_records}"
     cached = cache.get_json("benchmark_chembl", cache_key)
-    if cached is not None:
+    if isinstance(cached, list) and all(
+        _is_valid_cached_compound_row(x)
+        and isinstance(x.get("standard_relation"), str)
+        and x["standard_relation"].strip() in _CHEMBL_ACTIVE_REL_RANK
+        and _is_finite_number(x.get("ac50_um"))
+        and 0.0 < float(x["ac50_um"]) <= max_ic50_um
+        for x in cached
+    ):
         return list(cached)
 
     actives_by_ik: dict[str, dict[str, Any]] = {}
+    rank_by_ik: dict[str, tuple[float, int, str, str, str, str, str]] = {}
+    fetch_failed = False
+
     with httpx.Client(headers=HTTP_HEADERS, timeout=HTTP_TIMEOUT_SEC) as client:
         t_url = f"{CHEMBL_BASE}/target.json?target_components__accession={uid}&limit=20"
         tr = http_get_json_resilient(client, t_url, retries=3)
-        if not tr.ok or not tr.data:
+        if not tr.ok or not isinstance(tr.data, dict) or not isinstance(tr.data.get("targets"), list):
             return []
-        target_ids = [
-            t["target_chembl_id"]
-            for t in tr.data.get("targets") or []
-            if t.get("target_type") == "SINGLE PROTEIN"
-        ]
+        target_ids_set: set[str] = set()
+        for t in tr.data["targets"]:
+            if not isinstance(t, dict):
+                return []
+            if t.get("target_type") == "SINGLE PROTEIN" and t.get("target_chembl_id"):
+                target_ids_set.add(str(t["target_chembl_id"]))
+        target_ids = sorted(target_ids_set)
+
+        max_nm_str = str(int(max_nm)) if max_nm.is_integer() else f"{max_nm:.12g}"
         for tid in target_ids:
             offset = 0
+            expected_total_count: int | None = None
             while offset < max_records:
+                remaining = max_records - offset
+                page_limit = min(100, remaining)
                 a_url = (
                     f"{CHEMBL_BASE}/activity.json?target_chembl_id={tid}"
                     f"&standard_type__in=IC50,Ki,Kd,EC50&standard_units=nM"
-                    f"&standard_value__lte={int(max_ic50_um * 1000)}&limit=100&offset={offset}"
+                    f"&standard_value__lte={max_nm_str}&limit={page_limit}&offset={offset}"
                 )
                 ar = http_get_json_resilient(client, a_url, retries=3)
-                if not ar.ok or not ar.data:
+                if not ar.ok or not isinstance(ar.data, dict):
+                    fetch_failed = True
                     break
-                acts = ar.data.get("activities") or []
-                if not acts:
+                raw_acts = ar.data.get("activities")
+                page_meta = ar.data.get("page_meta")
+                if not isinstance(raw_acts, list) or not isinstance(page_meta, dict):
+                    fetch_failed = True
                     break
-                for a in acts:
-                    if a.get("standard_relation") not in ("=", "<", "<="):
+                raw_tc = page_meta.get("total_count")
+                if raw_tc is not None:
+                    tc: int | None = None
+                    if isinstance(raw_tc, (bool, np.bool_, float, np.floating)):
+                        tc = None
+                    elif isinstance(raw_tc, str):
+                        s_tc = raw_tc.strip()
+                        if s_tc and s_tc.isascii() and s_tc.isdigit():
+                            tc = int(s_tc)
+                    elif isinstance(raw_tc, (int, np.integer)):
+                        iv = int(raw_tc)
+                        if iv >= 0:
+                            tc = iv
+                    if tc is None:
+                        fetch_failed = True
+                        break
+                    if expected_total_count is None:
+                        expected_total_count = tc
+                    elif tc != expected_total_count:
+                        fetch_failed = True
+                        break
+                if not raw_acts:
+                    if (
+                        offset > 0
+                        or bool(page_meta.get("next"))
+                        or (
+                            expected_total_count is not None
+                            and offset < min(max_records, expected_total_count)
+                        )
+                    ):
+                        fetch_failed = True
+                    break
+                if expected_total_count is not None and offset + len(raw_acts) > expected_total_count:
+                    fetch_failed = True
+                    break
+                raw_acts = raw_acts[:remaining]
+                for a in raw_acts:
+                    if not isinstance(a, dict):
+                        fetch_failed = True
+                        break
+                    std_rel = str(a.get("standard_relation") or "").strip()
+                    if std_rel not in _CHEMBL_ACTIVE_REL_RANK:
                         continue
                     if a.get("assay_type") not in ("B", "F"):
                         continue
                     smi = a.get("canonical_smiles")
                     val_nm = a.get("standard_value")
-                    if not smi or val_nm is None:
+                    if (
+                        not isinstance(smi, str)
+                        or not smi.strip()
+                        or val_nm is None
+                        or isinstance(val_nm, (bool, np.bool_))
+                    ):
                         continue
                     try:
                         ac50_um = float(val_nm) / 1000.0
-                    except (ValueError, TypeError):
+                    except (ValueError, TypeError, OverflowError):
                         continue
-                    if ac50_um <= 0 or ac50_um > max_ic50_um:
+                    if not math.isfinite(ac50_um) or ac50_um <= 0.0 or ac50_um > max_ic50_um:
                         continue
                     hyg = evaluate_chemical_hygiene(smi)
                     if not hyg.passed or not hyg.parent_canonical_smiles or not hyg.parent_inchikey:
@@ -230,8 +431,17 @@ def fetch_chembl_target_actives(
                         charge = estimate_charge_state_ph74(psmi)
                     except (ValueError, RuntimeError):
                         charge = "neutral"
-                    prev = actives_by_ik.get(ik)
-                    if prev is None or ac50_um < prev["ac50_um"]:
+                    cand_rank = (
+                        ac50_um,
+                        _CHEMBL_ACTIVE_REL_RANK[std_rel],
+                        str(a.get("standard_type") or ""),
+                        tid,
+                        str(a.get("assay_chembl_id") or ""),
+                        str(a.get("molecule_chembl_id") or ""),
+                        str(a.get("activity_id") or ""),
+                    )
+                    if ik not in rank_by_ik or cand_rank < rank_by_ik[ik]:
+                        rank_by_ik[ik] = cand_rank
                         actives_by_ik[ik] = {
                             "chembl_id": a.get("molecule_chembl_id"),
                             "cid": None,
@@ -241,18 +451,32 @@ def fetch_chembl_target_actives(
                             "conn": ik.split("-")[0],
                             "scaffold": murcko_scaffold_smiles(psmi),
                             "charge": charge,
-                            "ac50_um": round(ac50_um, 5),
+                            "ac50_um": ac50_um,
                             "standard_type": a.get("standard_type"),
+                            "standard_relation": std_rel,
                             "source_assay_id": str(a.get("assay_chembl_id") or tid),
                             "source": f"chembl:{tid}:{a.get('assay_chembl_id') or ''}",
                             **desc,
                         }
-                offset += len(acts)
-                if not (ar.data.get("page_meta") or {}).get("next"):
+                if fetch_failed:
                     break
+                offset += len(raw_acts)
+                if not page_meta.get("next"):
+                    if (
+                        expected_total_count is not None
+                        and offset < min(max_records, expected_total_count)
+                    ):
+                        fetch_failed = True
+                    break
+                if expected_total_count is not None and offset >= expected_total_count:
+                    fetch_failed = True
+                    break
+            if fetch_failed:
+                break
 
     out = sorted(actives_by_ik.values(), key=lambda x: (x["ac50_um"], x["inchikey"]))
-    cache.set_json("benchmark_chembl", cache_key, out)
+    if not fetch_failed:
+        cache.set_json("benchmark_chembl", cache_key, out)
     return out
 
 
@@ -264,10 +488,22 @@ def fetch_pubchem_similar_cids(
     max_records: int = 400,
 ) -> list[int]:
     """Query PubChem fastsimilarity_2d for structural neighbors of a CID (cached)."""
+    if isinstance(cid, (bool, np.bool_)) or not isinstance(cid, (int, np.integer)) or int(cid) <= 0:
+        raise ValueError(f"cid must be a positive integer, got {cid!r}.")
+    cid = int(cid)
+    if isinstance(threshold, (bool, np.bool_)) or not isinstance(threshold, (int, np.integer)) or not (0 <= int(threshold) <= 100):
+        raise ValueError(f"threshold must be an integer in [0, 100], got {threshold!r}.")
+    threshold = int(threshold)
+    if isinstance(max_records, (bool, np.bool_)) or not isinstance(max_records, (int, np.integer)) or int(max_records) <= 0:
+        raise ValueError(f"max_records must be a positive integer, got {max_records!r}.")
+    max_records = int(max_records)
+
     ck = f"sim2d:{cid}:{threshold}:{max_records}"
     cached = cache.get_json("pubchem_sim2d_v1", ck)
-    if cached is not None:
-        return [int(x) for x in cached]
+    if isinstance(cached, list) and all(
+        not isinstance(x, bool) and isinstance(x, int) and x > 0 for x in cached
+    ):
+        return list(cached)
 
     with httpx.Client(headers=HTTP_HEADERS, timeout=HTTP_TIMEOUT_SEC) as client:
         url = (
@@ -275,12 +511,33 @@ def fetch_pubchem_similar_cids(
             f"?Threshold={threshold}&MaxRecords={max_records}"
         )
         res = http_get_json_resilient(client, url, retries=2)
-        if res.ok and res.data:
-            cids = [int(x) for x in (res.data.get("IdentifierList") or {}).get("CID") or []]
-        else:
-            cids = []
-    cache.set_json("pubchem_sim2d_v1", ck, cids)
-    return cids
+        if res.ok:
+            id_list = res.data.get("IdentifierList") if isinstance(res.data, dict) else None
+            raw_cids = id_list.get("CID") if isinstance(id_list, dict) else None
+            if not isinstance(raw_cids, list):
+                return []
+            cids: list[int] = []
+            for x in raw_cids:
+                if isinstance(x, (bool, np.bool_, float, np.floating)):
+                    return []
+                if isinstance(x, str):
+                    sx = x.strip()
+                    if not sx or not (sx.isascii() and sx.isdigit()):
+                        return []
+                    xi = int(sx)
+                elif isinstance(x, (int, np.integer)):
+                    xi = int(x)
+                else:
+                    return []
+                if xi <= 0:
+                    return []
+                cids.append(xi)
+            cache.set_json("pubchem_sim2d_v1", ck, cids)
+            return cids
+        if is_pubchem_not_found_fault(res):
+            cache.set_json("pubchem_sim2d_v1", ck, [])
+            return []
+        return []
 
 
 def select_regime_a_property_matched(
@@ -510,7 +767,7 @@ def select_regime_b_activity_cliffs(
 
         props = batch_fetch_pubchem_props(inact_hits[:60], cache=cache)
         best_match: tuple[float, dict[str, Any]] | None = None
-        for d in props.values():
+        for d in sorted(props.values(), key=lambda x: str(x["inchikey"])):
             d_conn = d["inchikey"].split("-")[0]
             if d_conn == act_conn or d_conn in used_inact_conns or d_conn in all_active_conns:
                 continue
@@ -518,7 +775,11 @@ def select_regime_b_activity_cliffs(
             if fp_d is None:
                 continue
             tan = float(DataStructs.TanimotoSimilarity(fp_a, fp_d))
-            if tan >= min_tanimoto and (best_match is None or tan > best_match[0]):
+            if tan >= min_tanimoto and (
+                best_match is None
+                or tan > best_match[0]
+                or (tan == best_match[0] and str(d["inchikey"]) < str(best_match[1]["inchikey"]))
+            ):
                 best_match = (tan, d)
 
         if best_match is None:
@@ -565,7 +826,12 @@ def validate_target_design_invariants(
                     "is also marked Inactive in the primary qHTS screen!"
                 )
         ac50 = c.get("ac50_um")
-        if ac50 is None or not (0.0 < float(ac50) <= limit_um):
+        if (
+            ac50 is None
+            or isinstance(ac50, (bool, np.bool_))
+            or not math.isfinite(float(ac50))
+            or not (0.0 < float(ac50) <= limit_um)
+        ):
             raise AssertionError(
                 f"{ctx}: active {c['inchikey']} missing verified numeric potency <= {limit_um} uM (got {ac50!r})"
             )

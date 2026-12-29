@@ -122,14 +122,17 @@ def _safe_link(label: str, url: str | None) -> str:
 
 
 def _format_endpoint_value(rec: AssayEvidenceItem) -> str:
-    ep = rec.endpoint_type or ""
-    rel = rec.standard_relation or "="
-    if rec.ac50_um is not None:
-        if rec.ac50_um < 1.0:
+    ep = (rec.endpoint_type or "").strip()
+    rel = (rec.standard_relation or "").strip()
+    if rec.ac50_um is not None and not isinstance(rec.ac50_um, bool) and math.isfinite(rec.ac50_um):
+        if rec.ac50_um < 0.001:
+            val_s = f"{rec.ac50_um * 1000.0:.3g} nM"
+        elif rec.ac50_um < 1.0:
             val_s = f"{rec.ac50_um * 1000.0:.1f} nM"
         else:
             val_s = f"{rec.ac50_um:.3g} µM"
-        return f"{ep} {rel} {val_s}".strip()
+        parts = [p for p in (ep, rel, val_s) if p]
+        return " ".join(parts)
     return f"{ep} ({rec.outcome})".strip() if ep else rec.outcome
 
 
@@ -285,8 +288,11 @@ def _render_evidence_drawer(item: TriageItemResult) -> str:
             cs_html = f'<div class="cs-summary">{"".join(cs_bits)}</div>'
 
     cov = audit.coverage
+    overall_note = (
+        f"item_complete={item.coverage_complete} | " if item.coverage_complete != cov.complete else ""
+    )
     cov_line = (
-        f'<div class="drawer-muted">Coverage: complete={cov.complete} | direct_complete={cov.direct_evidence_complete} | '
+        f'<div class="drawer-muted">Coverage: {overall_note}complete={cov.complete} | direct_complete={cov.direct_evidence_complete} | '
         f"sources={esc(', '.join(cov.sources_searched) or 'none')} | failed={len(cov.failed_queries)}</div>"
     )
     return (
@@ -354,6 +360,52 @@ def render_triage_html_report(
             tier_txt = f" ({esc(item.bbb_tier)})" if item.bbb_tier else ""
             cns_mpo_badge = f'<span class="badge {mpo_cls}">CNS MPO: {item.cns_mpo:.2f}{tier_txt}</span>'
 
+        sa_badge = (
+            f'<span class="badge badge-muted">SA: {esc(item.sa_score)}</span>'
+            if item.sa_score is not None
+            else ""
+        )
+        buyability_badge = ""
+        if item.buyability_class:
+            buy_cls = {
+                "IN_STOCK_COMMERCIAL": "badge-ok",
+                "MAKE_ON_DEMAND_VIRTUAL": "badge-info",
+                "CUSTOM_SYNTHESIS_LIKELY": "badge-amber",
+                "UNKNOWN_AVAILABILITY": "badge-danger",
+            }.get(item.buyability_class, "badge-muted")
+            buyability_badge = f'<span class="badge {buy_cls}">Buyability: {esc(item.buyability_class)}</span>'
+
+        patent_badge = ""
+        if item.patent_status or item.patent_hits_count is not None:
+            if item.patent_status == "INCOMPLETE_COVERAGE":
+                pat_cls = "badge-danger"
+            elif item.patent_status == "PATENT_CROSS_REFERENCE_ONLY":
+                pat_cls = "badge-muted"
+            elif (item.patent_hits_count or 0) > 0 or (
+                item.patent_status
+                and (
+                    item.patent_status.startswith("PRIOR_PATENT")
+                    or item.patent_status == "EXACT_STRUCTURE_PATENT_MENTIONED"
+                )
+            ):
+                pat_cls = "badge-amber"
+            else:
+                pat_cls = "badge-ok"
+            if item.patent_status and item.patent_hits_count is not None:
+                pat_txt = f"{item.patent_status} ({item.patent_hits_count})"
+            elif item.patent_status:
+                pat_txt = item.patent_status
+            else:
+                pat_txt = str(item.patent_hits_count)
+            patent_badge = f'<span class="badge {pat_cls}">Patents: {esc(pat_txt)}</span>'
+
+        off_target_badge = ""
+        if item.off_target_actives is not None:
+            ot_cls = "badge-coral" if item.off_target_actives > 0 else "badge-ok"
+            off_target_badge = f'<span class="badge {ot_cls}">Off-targets: {item.off_target_actives}</span>'
+        elif item.audit is not None and item.audit.selectivity_profile is not None:
+            off_target_badge = '<span class="badge badge-danger">Off-targets: N/A</span>'
+
         warhead_html = (
             f'<div class="warheads">Alerts: {esc(", ".join(item.warheads))}</div>'
             if item.warheads
@@ -383,6 +435,8 @@ def render_triage_html_report(
                 str(item.parent_inchikey or ""),
                 str(item.verdict),
                 str(item.verdict_rationale),
+                str(item.buyability_class or ""),
+                str(item.patent_status or ""),
                 " ".join(item.warheads),
             ]
         ).lower()
@@ -422,6 +476,10 @@ def render_triage_html_report(
                   <span class="badge {'badge-amber' if alpha_flag else 'badge-muted'}">AlphaScreen: {esc(item.alphascreen_risk)}</span>
                   <span class="badge {'badge-ok' if item.coverage_complete else 'badge-danger'}">Complete: {'yes' if item.coverage_complete else 'NO'}</span>
                   {cns_mpo_badge}
+                  {sa_badge}
+                  {buyability_badge}
+                  {patent_badge}
+                  {off_target_badge}
                   {''.join(score_badges)}
                 </div>
                 {warhead_html}

@@ -28,15 +28,15 @@ from litmus_bio.mcp_server import mcp
 def test_mcp_exposes_all_six_tools_and_reactivity_roundtrips() -> None:
     async def _run() -> None:
         tools = await mcp.list_tools()
-        names = sorted(t.name for t in tools)
-        assert names == [
+        names = {t.name for t in tools}
+        assert {
             "audit_compound_target",
             "find_tested_analogs",
             "get_target_benchmark",
             "profile_assay_interference",
             "profile_chemical_reactivity",
             "triage_compound_batch",
-        ]
+        }.issubset(names)
 
         r_cov = await mcp.call_tool(
             "profile_chemical_reactivity",

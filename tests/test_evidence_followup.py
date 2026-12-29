@@ -157,7 +157,9 @@ def test_partial_hierarchy_with_direct_evidence(tmp_path, variant):
                 if ids:
                     return page("activities", [h for h in hits if h[key] in ids.split(",")])
             raise AssertionError(req.url)
-        return httpx.Response(404, json={})
+        return httpx.Response(
+            404, json={"Fault": {"Code": "PUGREST.NotFound", "Message": "No CID found"}}
+        )
 
     cache = LitmusCache(tmp_path / "db")
     with (

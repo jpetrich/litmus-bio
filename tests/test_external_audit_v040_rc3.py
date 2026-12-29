@@ -499,7 +499,9 @@ def test_rc3_degraded_chembl_hierarchy_rows(tmp_path: Path, variant: str) -> Non
             )
 
         if path.endswith("/cids/JSON"):
-            return httpx.Response(404, json={})
+            return httpx.Response(
+                404, json={"Fault": {"Code": "PUGREST.NotFound", "Message": "No CID found"}}
+            )
         if path.endswith("/molecule.json"):
             prefix = params.get("molecule_structures__standard_inchi_key__istartswith", "")
             rows = [

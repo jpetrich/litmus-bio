@@ -16,6 +16,7 @@ Codifies EVERY concrete failure mode uncovered by the independent v0.2.1 audit:
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -86,20 +87,24 @@ def test_ext01_viability_counterscreen_ineligible_cannot_confirm_active(tmp_path
     cache.set_json(
         "pubchem_aid_descr_v2",
         "aid_descr_v2:1259377",
-        {"name": "Tox21 ER-beta agonist primary qHTS", "target": []},
+        {"aid": {"id": 1259377}, "name": "Tox21 ER-beta agonist primary qHTS", "target": []},
     )
     cache.set_json(
         "pubchem_aid_descr_v2",
         "aid_descr_v2:1259378",
-        {"name": "Tox21 ER-beta antagonist primary qHTS", "target": []},
+        {"aid": {"id": 1259378}, "name": "Tox21 ER-beta antagonist primary qHTS", "target": []},
     )
     cache.set_json(
         "pubchem_aid_descr_v2",
         "aid_descr_v2:1259380",
-        {"name": "Tox21 ER-beta cell viability counterscreen", "target": []},
+        {"aid": {"id": 1259380}, "name": "Tox21 ER-beta cell viability counterscreen", "target": []},
     )
-    cache.set_json("rcsb_cocrystals_v4", "Q92731:all", {"ligands": [], "entries_checked": 0})
-    cache.set_json("bindingdb_uniprot_v2", "bdb:Q92731:10000000", {"rows": []})
+    cache.set_json("rcsb_cocrystals_v6", "Q92731:all", {"ligands": [], "common_nondrug_ligands": [], "entries_checked": 0})
+    cache.set_json(
+        "bindingdb_uniprot_v3",
+        "bdb:Q92731:10000000",
+        {"rows": [], "cached_at_utc": datetime.now(UTC).isoformat()},
+    )
 
     def _mock_aid(aid: int, **kw: Any):
         if aid == 1259380:
@@ -155,10 +160,14 @@ def test_ext02_high_conflict_assay_quarantined_to_ambiguous_attribution(tmp_path
     cache.set_json(
         "pubchem_aid_descr_v2",
         "aid_descr_v2:2061314",
-        {"name": "qHTS Assay for Inhibitors of ALDH1A2", "target": [{"mol_id": {"protein_accession": "O94788"}}]},
+        {"aid": {"id": 2061314}, "name": "qHTS Assay for Inhibitors of ALDH1A2", "target": [{"mol_id": {"protein_accession": "O94788"}}]},
     )
-    cache.set_json("rcsb_cocrystals_v4", "P00352:all", {"ligands": [], "entries_checked": 0})
-    cache.set_json("bindingdb_uniprot_v2", "bdb:P00352:10000000", {"rows": []})
+    cache.set_json("rcsb_cocrystals_v6", "P00352:all", {"ligands": [], "common_nondrug_ligands": [], "entries_checked": 0})
+    cache.set_json(
+        "bindingdb_uniprot_v3",
+        "bdb:P00352:10000000",
+        {"rows": [], "cached_at_utc": datetime.now(UTC).isoformat()},
+    )
     high_c = TargetAnnotationConflict(
         assay_id="AID:2061314",
         requested_uniprot="P00352",
@@ -401,7 +410,7 @@ def test_ext09_all_deposited_targets_and_chain_level_pdb_conflicts(tmp_path: Pat
     c.set_json(
         "pubchem_aid_descr_v2",
         "aid_descr_v2:1919972",
-        {"name": "CYP2D6", "target": [{"mol_id": {"gene_id": 1565}}, {"mol_id": {"protein_accession": "P10635"}}]},
+        {"aid": {"id": 1919972}, "name": "CYP2D6", "target": [{"mol_id": {"gene_id": 1565}}, {"mol_id": {"protein_accession": "P10635"}}]},
     )
     with (
         patch.object(prov, "_get_uniprot_crossrefs", return_value={}),
@@ -416,7 +425,7 @@ def test_ext09_all_deposited_targets_and_chain_level_pdb_conflicts(tmp_path: Pat
     c.set_json(
         "pubchem_aid_descr_v2",
         "aid_descr_v2:0",
-        {"name": "synthetic", "target": [{"mol_id": {"protein_accession": "1IVO_B"}}]},
+        {"aid": {"id": 0}, "name": "synthetic", "target": [{"mol_id": {"protein_accession": "1IVO_B"}}]},
     )
     with (
         patch.object(prov, "_get_uniprot_crossrefs", return_value={"pdb_ids": ["1IVO"]}),
@@ -435,11 +444,23 @@ def test_ext09b_missing_graphql_entry_fails_and_never_caches(tmp_path: Path) -> 
         "http_post_json_resilient",
         side_effect=[
             _ok({"total_count": 2, "result_set": [{"identifier": "1ABC"}, {"identifier": "2DEF"}]}),
-            _ok({"data": {"entries": [{"rcsb_id": "1ABC", "nonpolymer_entities": []}]}}),
+            _ok(
+                {
+                    "data": {
+                        "entries": [
+                            {
+                                "rcsb_id": "1ABC",
+                                "rcsb_accession_info": {"initial_release_date": "2020-01-01T00:00:00Z"},
+                                "nonpolymer_entities": [],
+                            }
+                        ]
+                    }
+                }
+            ),
         ],
     ):
         _, n, err = prov.fetch_pdb_cocrystals_for_uniprot("P00533", client=object(), cache=c)  # type: ignore[arg-type]
-    assert err and c.get_json("rcsb_cocrystals_v4", "P00533:all") is None
+    assert err and c.get_json("rcsb_cocrystals_v6", "P00533:all") is None
     assert n == 1
 
 

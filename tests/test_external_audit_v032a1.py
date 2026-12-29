@@ -318,6 +318,10 @@ def triage_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
             return HttpResult(False, 503, None, "HTTP 503", url)
         if url.endswith("/molecule/search.json"):
             return ok({"molecules": []})
+        if "/cids/JSON" in url:
+            return HttpResult(
+                False, 404, {"Fault": {"Code": "PUGREST.NotFound", "Message": "No CID found"}}, "HTTP 404 Not Found", url
+            )
         return HttpResult(False, 404, None, "not found", url)
 
     monkeypatch.setattr(p, "http_get_json_resilient", response)

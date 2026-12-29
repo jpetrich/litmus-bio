@@ -5,7 +5,7 @@ Recomputes on existing cached fold outputs:
 2. Automated `TargetAnnotationConflict` audit (surfacing AID 893 HSD17B4 vs HADH2/HSD17B10 conflict!).
 3. Out-of-sample subset analysis on P15428 stripping all v0.3/v0.4 calibration compounds by connectivity.
 4. Top-K (K=10, 15, 20) purchasing overlap comparison between Boltz-2 `prob` and scaffold-CV `ECFP4-LR`.
-5. Regenerates `docs/discrimination_benchmark.md`, `docs/case_study_15pgdh.md`, and `README.md`.
+5. Regenerates `docs/discrimination_benchmark.md`, `docs/case_study_15pgdh.md`, and `artifacts/legacy_benchmark_snapshot.md`.
 """
 
 from __future__ import annotations
@@ -246,7 +246,7 @@ def main() -> None:
     generate_litmus_explorer()
     subprocess.run([sys.executable, "scripts/generate_m2_case_study.py"], check=True)
     subprocess.run([sys.executable, "scripts/update_readme_metrics.py"], check=True)
-    print("[RECOMPUTE DONE] All v0.2.1 benchmark JSONs, reports, case study, viewer, and README refreshed.")
+    print("[RECOMPUTE DONE] All v0.2.1 benchmark JSONs, reports, case study, viewer, and legacy benchmark snapshot refreshed.")
 
 
 if __name__ == "__main__":

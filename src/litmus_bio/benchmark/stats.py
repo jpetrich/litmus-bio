@@ -10,11 +10,44 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from typing import Any, Literal
 
 import numpy as np
 from pydantic import BaseModel
 from scipy import stats as sp_stats
 from sklearn.metrics import average_precision_score, roc_auc_score
+
+ScoreDirection = Literal["higher_is_better", "lower_is_better"]
+
+
+def orient_scores_higher_is_better(
+    scores: Sequence[float | None],
+    direction: ScoreDirection,
+) -> list[float | None]:
+    """Orient scores so larger values rank as stronger predicted binders for AUC/EF metrics.
+
+    Only call this helper when computing ranking statistics (ROC-AUC, PR-AUC, EF10%, paired
+    Delta-AUC). Raw model outputs (such as AutoDock Vina ``-9.4 kcal/mol``) must always be
+    persisted and displayed un-negated alongside ``score_direction``.
+    """
+    if direction not in ("higher_is_better", "lower_is_better"):
+        raise ValueError(
+            f"Unsupported score direction {direction!r}; expected 'higher_is_better' or 'lower_is_better'."
+        )
+    negate = direction == "lower_is_better"
+    oriented: list[float | None] = []
+    for val in scores:
+        if val is None or isinstance(val, bool):
+            oriented.append(None)
+            continue
+        fval = float(val)
+        if not math.isfinite(fval):
+            oriented.append(fval)
+        elif negate:
+            oriented.append((-fval) + 0.0)
+        else:
+            oriented.append(fval)
+    return oriented
 
 
 class ProportionCI(BaseModel):
@@ -92,14 +125,16 @@ def _stratified_bootstrap_indices(
 
 def bootstrap_roc_auc_ci(
     y_true: Sequence[int],
-    y_score: Sequence[float],
+    y_score: Sequence[float | None],
     *,
+    direction: ScoreDirection = "higher_is_better",
     n_boot: int = 2000,
     seed: int = 42,
     alpha: float = 0.05,
 ) -> MetricCI:
+    oriented = orient_scores_higher_is_better(y_score, direction)
     y = np.asarray(y_true, dtype=int)
-    s = np.asarray(y_score, dtype=float)
+    s = np.asarray([np.nan if v is None else v for v in oriented], dtype=float)
     mask = np.isfinite(s)
     y, s = y[mask], s[mask]
     n_pos = int(np.sum(y == 1))
@@ -127,14 +162,16 @@ def bootstrap_roc_auc_ci(
 
 def bootstrap_pr_auc_ci(
     y_true: Sequence[int],
-    y_score: Sequence[float],
+    y_score: Sequence[float | None],
     *,
+    direction: ScoreDirection = "higher_is_better",
     n_boot: int = 2000,
     seed: int = 42,
     alpha: float = 0.05,
 ) -> MetricCI:
+    oriented = orient_scores_higher_is_better(y_score, direction)
     y = np.asarray(y_true, dtype=int)
-    s = np.asarray(y_score, dtype=float)
+    s = np.asarray([np.nan if v is None else v for v in oriented], dtype=float)
     mask = np.isfinite(s)
     y, s = y[mask], s[mask]
     n_pos = int(np.sum(y == 1))
@@ -162,15 +199,17 @@ def bootstrap_pr_auc_ci(
 
 def bootstrap_ef_ci(
     y_true: Sequence[int],
-    y_score: Sequence[float],
+    y_score: Sequence[float | None],
     *,
+    direction: ScoreDirection = "higher_is_better",
     frac: float = 0.10,
     n_boot: int = 2000,
     seed: int = 42,
     alpha: float = 0.05,
 ) -> MetricCI:
+    oriented = orient_scores_higher_is_better(y_score, direction)
     y = np.asarray(y_true, dtype=int)
-    s = np.asarray(y_score, dtype=float)
+    s = np.asarray([np.nan if v is None else v for v in oriented], dtype=float)
     mask = np.isfinite(s)
     y, s = y[mask], s[mask]
     n_pos = int(np.sum(y == 1))
@@ -428,4 +467,88 @@ def evaluate_did_pairs(
         "exact_sign_test_p_two_sided": sign_p,
         "permutation_p_two_sided": round(perm_p, 5),
         "wilcoxon_p_two_sided": wilc_p,
+    }
+
+
+def assess_sar_probability_saturation(
+    active_scores: Sequence[float],
+    *,
+    close_pair_active_scores: Sequence[float] | None = None,
+    all_raw_scores: Sequence[float] | None = None,
+    higher_is_better: bool = True,
+    median_active_cutoff: float = 0.75,
+    pair_ceiling_cutoff: float = 0.80,
+    pair_ceiling_fraction: float = 0.50,
+) -> dict[str, Any]:
+    """Detect sigmoid ceiling saturation on ``[0, 1]`` probability scores for fine SAR / DiD ranking."""
+    act = np.asarray(active_scores, dtype=float)
+    act = act[np.isfinite(act)]
+    probe = np.asarray(all_raw_scores if all_raw_scores is not None else act, dtype=float)
+    probe = probe[np.isfinite(probe)]
+
+    is_prob_bounded = (
+        higher_is_better
+        and len(probe) > 0
+        and float(np.min(probe)) >= -1e-9
+        and float(np.max(probe)) <= 1.0 + 1e-9
+    )
+    if not is_prob_bounded or len(act) == 0:
+        advisory_code = (
+            "NOT_APPLICABLE_NO_ACTIVES"
+            if is_prob_bounded and len(act) == 0
+            else "NOT_APPLICABLE_NON_PROBABILITY_SCORE"
+        )
+        return {
+            "applicable": False,
+            "saturated": False,
+            "advisory": advisory_code,
+            "median_active_prob": None,
+            "frac_close_pair_actives_ge_080": None,
+            "frac_close_pair_actives_ge_085": None,
+            "recommended_metric": "primary_score",
+            "note": "Primary score is not a [0, 1] higher-is-better probability.",
+        }
+
+    med_active = round(float(np.median(act)), 4)
+    pair_arr = (
+        np.asarray(close_pair_active_scores, dtype=float)
+        if close_pair_active_scores is not None and len(close_pair_active_scores) > 0
+        else np.array([], dtype=float)
+    )
+    pair_arr = pair_arr[np.isfinite(pair_arr)]
+
+    frac_080 = round(float(np.mean(pair_arr >= pair_ceiling_cutoff)), 4) if len(pair_arr) > 0 else None
+    frac_085 = round(float(np.mean(pair_arr >= 0.85)), 4) if len(pair_arr) > 0 else None
+
+    saturated = bool(
+        med_active >= median_active_cutoff
+        or (frac_080 is not None and frac_080 >= pair_ceiling_fraction)
+    )
+    if saturated:
+        return {
+            "applicable": True,
+            "saturated": True,
+            "advisory": "CEILING_SATURATED_SWITCH_TO_CONTINUOUS_AFFINITY",
+            "median_active_prob": med_active,
+            "frac_close_pair_actives_ge_080": frac_080,
+            "frac_close_pair_actives_ge_085": frac_085,
+            "recommended_metric": "-affinity_pred_value",
+            "note": (
+                "Active probability scores cluster near the [0, 1] sigmoid ceiling "
+                f"(median_active_prob={med_active:.4f}); switch to continuous -affinity_pred_value "
+                "for within-series SAR and close-analog DiD ranking."
+            ),
+        }
+    return {
+        "applicable": True,
+        "saturated": False,
+        "advisory": "UNSATURATED_STAY_ON_PROBABILITY",
+        "median_active_prob": med_active,
+        "frac_close_pair_actives_ge_080": frac_080,
+        "frac_close_pair_actives_ge_085": frac_085,
+        "recommended_metric": "affinity_probability",
+        "note": (
+            f"Active probability scores remain below the sigmoid ceiling (median_active_prob={med_active:.4f}); "
+            "stay on binary probability for primary discrimination and DiD ranking."
+        ),
     }

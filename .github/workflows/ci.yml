@@ -81,6 +81,7 @@ jobs:
                   "litmus_bio/_bundled_data/LICENSE",
                   "litmus_bio/_bundled_data/THIRD_PARTY_DATA.md",
                   "litmus_bio/_bundled_data/counter_screens/alphascreen_verified_aids.json",
+                  "litmus_bio/_bundled_data/iclac_register.json",
               ):
                   assert req in n1, req
           print("sdist->wheel parity OK:", len(n1), "files")
@@ -96,13 +97,22 @@ jobs:
             cd "$W"
             export LITMUS_CACHE_DIR="$W/cache"
             "$W/venv/bin/python" -c '
+          import asyncio, importlib.metadata
           import litmus_bio
+          from litmus_bio.audit.literature import resolve_iclac_register_path
           from litmus_bio.config import resolve_benchmarks_dir, resolve_target_specs_path
+          from litmus_bio.mcp_server import mcp
+          assert litmus_bio.__version__ == "0.5.0"
           assert resolve_target_specs_path().exists()
+          assert resolve_iclac_register_path().exists()
           assert len(list(resolve_benchmarks_dir().glob("*.json"))) >= 25
-          print("Read-only wheel OK:", litmus_bio.__version__)
+          eps = {ep.name: ep.load() for ep in importlib.metadata.entry_points(group="litmus_bio.backends")}
+          assert {"boltz2", "external", "chai1", "protenix", "vina", "gnina"} <= set(eps), eps
+          tools = {t.name for t in asyncio.run(mcp.list_tools())}
+          assert len(tools) == 11, sorted(tools)
+          print("Read-only wheel OK:", litmus_bio.__version__, "backends:", len(eps), "mcp_tools:", len(tools))
           '
-            for cmd in audit benchmark interference triage analogs check-shortcut swap-plan score-swap; do
+            for cmd in audit triage check-shortcut interference analogs benchmark swap-plan score-swap audit-lit buyability check-leakage check-pose medchem patents selectivity; do
               "$W/venv/bin/litmus" "$cmd" --help >/dev/null
             done
           )

@@ -198,7 +198,7 @@ def test_v030_03_opposite_enantiomer_cannot_inherit_id_or_vote(tmp_path: Path) -
                 data={
                     "molecules": [
                         {
-                            "molecule_chembl_id": "CHEMBL_R_ONLY",
+                            "molecule_chembl_id": "CHEMBL999001",
                             "pref_name": "R-ENANTIOMER-DRUG",
                             "molecule_structures": {
                                 "canonical_smiles": r_smi,
@@ -220,7 +220,7 @@ def test_v030_03_opposite_enantiomer_cannot_inherit_id_or_vote(tmp_path: Path) -
     # Primary chembl_id MUST stay None (never inherited from opposite enantiomer!)
     assert ident.chembl_id is None
     assert ident.authoritative_name is None
-    assert "CHEMBL_R_ONLY" in ident.related_chembl_ids
+    assert "CHEMBL999001" in ident.related_chembl_ids
 
     # Opposite-enantiomer active record -> UNTESTED_EXACT_STEREO_WITH_ACTIVE_STEREOISOMER (NOT CONFIRMED_ACTIVE!)
     stereo_rec = AssayEvidenceItem(
@@ -291,6 +291,7 @@ def test_v030_03b_mismatched_supplied_name_uses_authoritative_name(tmp_path: Pat
 def test_v030_04_aid893_outage_fails_closed_twice_and_recovers(tmp_path: Path) -> None:
     cache = LitmusCache(tmp_path / "outage893.db")
     descr_893 = {
+        "aid": {"id": 893},
         "name": "qHTS Assay for Inhibitors of 17-beta-Hydroxysteroid Dehydrogenase Type 4 (HSD17B4)",
         "target": [{"name": "Chain B, Human Hadh2", "mol_id": {"protein_accession": "2O23_B"}}],
     }
@@ -423,13 +424,13 @@ def test_v030_05_nonexistent_chain_1ivo_z_and_pagination_reconciliation(tmp_path
     # Probe 4: RCSB max_entries=0 fails closed & doesn't poison :all; premature page end fails closed!
     ligs0, n0, fail0 = prov.fetch_pdb_cocrystals_for_uniprot("P00533", client=object(), cache=cache, max_entries=0)  # type: ignore[arg-type]
     assert ligs0 == [] and n0 == 0 and len(fail0) == 1
-    assert cache.get_json("rcsb_cocrystals_v4", "P00533:all") is None
+    assert cache.get_json("rcsb_cocrystals_v6", "P00533:all") is None
 
     premature = HttpResult(ok=True, status_code=200, data={"total_count": 10, "result_set": []}, error=None, url="rcsb")
     with patch.object(prov, "http_post_json_resilient", return_value=premature):
         _, _, fail_prem = prov.fetch_pdb_cocrystals_for_uniprot("P00533", client=object(), cache=cache)  # type: ignore[arg-type]
     assert any("premature_page_end" in f.error for f in fail_prem)
-    assert cache.get_json("rcsb_cocrystals_v4", "P00533:all") is None
+    assert cache.get_json("rcsb_cocrystals_v6", "P00533:all") is None
 
     # Probe 5: Discovery timeout (status_code=None) & partial /summary/JSON (missing requested AID) -> fail closed!
     cache.set_json("uniprot_xrefs_v2", "P99999", {"uniprot_id": "P99999", "full_name": "Test Prot", "gene_names": ["TST1"], "refseq_proteins": [], "pdb_ids": []})

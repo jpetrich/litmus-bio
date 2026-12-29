@@ -2,7 +2,7 @@
 
 Design guarantees:
 1. Target-centric retrieval ONLY (`GET .../getLigandsByUniprots?uniprot={UNIPROT}&cutoff=10000000&response=application/json`),
-   cached in `LitmusCache` under namespace `bindingdb_uniprot_v1`. Candidate SMILES, InChIKeys, and local
+   cached in `LitmusCache` under namespace `bindingdb_uniprot_v3`. Candidate SMILES, InChIKeys, and local
    sample IDs are NEVER transmitted to bindingdb.org — all structure matching runs 100% locally via RDKit!
 2. Fail-closed wire handling:
    - Empty HTTP-200 body `""` is BindingDB's valid zero-match response -> `([], None)` (cached).
@@ -24,6 +24,7 @@ import json
 import math
 import re
 import time
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -35,7 +36,7 @@ from litmus_bio.chem.hygiene import classify_mixture_fragments
 from litmus_bio.chem.identity import ChemicalIdentity, classify_relationship
 from litmus_bio.config import BINDINGDB_BASE, USER_AGENT
 
-_AFFINITY_RE = re.compile(r"^\s*(<=|>=|<|>|=)?\s*([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\s*$")
+_AFFINITY_RE = re.compile(r"^\s*(<=|>=|<|>|=|~)?\s*([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\s*$")
 _PATENT_RE = re.compile(
     r"\b((?:US|WO|EP)\s*[0-9]{4,12}(?:\s*[/\-]\s*[0-9]{4,10})?(?:[\s\-/]?[A-Z][0-9]?)?)\b",
     flags=re.IGNORECASE,
@@ -46,7 +47,8 @@ _UNIPROT_ACC_RE = re.compile(
 )
 _RECOGNIZED_BINDINGDB_ENDPOINTS: frozenset[str] = frozenset({"KI", "KD", "IC50", "EC50", "KON", "KOFF"})
 
-BINDINGDB_CACHE_NAMESPACE = "bindingdb_uniprot_v2"
+BINDINGDB_CACHE_NAMESPACE = "bindingdb_uniprot_v3"
+BINDINGDB_EMPTY_CACHE_TTL_SECONDS: int = 7 * 24 * 3600
 
 
 def extract_patent_id(*fields: str | None) -> str | None:
@@ -70,9 +72,11 @@ def parse_bindingdb_affinity(
 ) -> tuple[str | None, float | None, str]:
     """Parse a BindingDB nanomolar affinity string into `(relation, value_um, outcome)`.
 
-    Never promotes censored weak bounds (`> 10 µM`, `>= 50 µM`) or uninformative ceilings (`< 100 µM`)
-    to `Active`.
+    Never promotes censored weak bounds (`> 10 µM`, `>= 50 µM`), approximate (`~`), or
+    uninformative ceilings (`< 100 µM`) to `Active`. Preserves full float64 precision.
     """
+    if isinstance(raw_value, bool):
+        return None, None, "Unspecified"
     text = str(raw_value or "").strip()
     if not text:
         return None, None, "Unspecified"
@@ -88,20 +92,24 @@ def parse_bindingdb_affinity(
         return rel, None, "Unspecified"
 
     um_val = nm_val / 1000.0
+    if not math.isfinite(um_val) or um_val <= 0.0:
+        return rel, None, "Unspecified"
     if rel in (">", ">="):
         if um_val >= 10.0:
-            return rel, round(um_val, 6), "Inactive"
-        return rel, round(um_val, 6), "Inconclusive"
+            return rel, um_val, "Inactive"
+        return rel, um_val, "Inconclusive"
     if rel in ("<", "<="):
         if um_val <= 10.0:
-            return rel, round(um_val, 6), "Active"
-        return rel, round(um_val, 6), "Inconclusive"
+            return rel, um_val, "Active"
+        return rel, um_val, "Inconclusive"
+    if rel == "~":
+        return "~", um_val, "Inconclusive"
     # Exact "=" measurement
     if um_val <= 10.0:
-        return "=", round(um_val, 6), "Active"
+        return "=", um_val, "Active"
     if um_val > 50.0:
-        return "=", round(um_val, 6), "Inactive"
-    return "=", round(um_val, 6), "Inconclusive"
+        return "=", um_val, "Inactive"
+    return "=", um_val, "Inconclusive"
 
 
 def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
@@ -124,9 +132,16 @@ def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
         if env_key in data and isinstance(data[env_key], dict):
             inner = data[env_key]
             if "bdb.hit" in inner and inner.get("bdb.hit") not in (None, ""):
-                try:
-                    expected_hits = int(inner["bdb.hit"])
-                except (TypeError, ValueError):
+                raw_hit = inner["bdb.hit"]
+                if isinstance(raw_hit, bool):
+                    return None
+                if isinstance(raw_hit, int):
+                    expected_hits = raw_hit
+                elif isinstance(raw_hit, str) and raw_hit.strip().isascii() and raw_hit.strip().isdigit():
+                    expected_hits = int(raw_hit.strip())
+                else:
+                    return None
+                if expected_hits < 0:
                     return None
             if "affinities" in inner:
                 raw_affs = inner["affinities"]
@@ -149,7 +164,15 @@ def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
     for row in raw_affs:
         if not isinstance(row, dict):
             return None
-        smi = str(row.get("smile") or row.get("smiles") or row.get("bdb.smile") or "").strip()
+        smi = ""
+        for smi_key in ("smile", "smiles", "bdb.smile"):
+            if smi_key in row and row[smi_key] is not None:
+                cand_smi = row[smi_key]
+                if not isinstance(cand_smi, str):
+                    return None
+                if cand_smi.strip():
+                    smi = cand_smi.strip()
+                    break
         if not smi or Chem.MolFromSmiles(smi) is None:
             return None
         monomer_id = str(row.get("monomerid") or row.get("bdb.monomerid") or "").strip()
@@ -181,22 +204,88 @@ def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
     return normalized
 
 
+def _parse_iso_utc(raw: Any) -> datetime | None:
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    if text.endswith("Z"):
+        text = f"{text[:-1]}+00:00"
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+
+
+def _is_valid_cached_bindingdb_row(row: Any) -> bool:
+    if not isinstance(row, dict):
+        return False
+    raw_smi = row.get("smiles")
+    if not isinstance(raw_smi, str) or not raw_smi.strip():
+        return False
+    if Chem.MolFromSmiles(raw_smi.strip()) is None:
+        return False
+    for key in (
+        "monomer_id",
+        "affinity_type",
+        "affinity_raw",
+        "query_raw",
+        "target_name",
+        "pmid",
+        "doi",
+        "patent_id",
+    ):
+        val = row.get(key)
+        if val is not None and not isinstance(val, str):
+            return False
+    return True
+
+
+def _is_bindingdb_empty_cache_fresh(
+    cached: dict[str, Any],
+    *,
+    ttl_seconds: float,
+) -> bool:
+    now = datetime.now(UTC)
+    for ts_key in ("cached_at_utc", "cached_at"):
+        if ts_key in cached:
+            ts = _parse_iso_utc(cached.get(ts_key))
+            return ts is not None and (now - ts).total_seconds() <= ttl_seconds
+    return False
+
+
 def fetch_bindingdb_ligands_for_uniprot(
     uniprot_id: str,
     *,
     cutoff_nm: int = 10_000_000,
+    refresh: bool = False,
     client: httpx.Client | None = None,
     cache: LitmusCache | None = None,
     retries: int = 3,
     timeout: float = 90.0,
 ) -> tuple[list[dict[str, Any]], FailedQueryRecord | None]:
     """Fetch all BindingDB target-ligand measurements for a UniProt ID (zero candidate data leaves machine)."""
+    if not isinstance(uniprot_id, str) or not uniprot_id.strip():
+        raise ValueError(f"Invalid UniProt accession for BindingDB lookup: {uniprot_id!r}")
+    if isinstance(cutoff_nm, bool) or not isinstance(cutoff_nm, int) or cutoff_nm <= 0:
+        raise ValueError(f"Invalid BindingDB cutoff_nm: {cutoff_nm!r}")
     uid = uniprot_id.strip().upper()
     local_cache = cache or LitmusCache()
     ckey = f"bdb:{uid}:{cutoff_nm}"
-    cached = local_cache.get_json(BINDINGDB_CACHE_NAMESPACE, ckey)
-    if isinstance(cached, dict) and isinstance(cached.get("rows"), list):
-        return list(cached["rows"]), None
+    if not refresh:
+        cached = local_cache.get_json(BINDINGDB_CACHE_NAMESPACE, ckey)
+        if isinstance(cached, dict) and isinstance(cached.get("rows"), list):
+            cached_rows = cached["rows"]
+            if len(cached_rows) == 0:
+                if _is_bindingdb_empty_cache_fresh(
+                    cached,
+                    ttl_seconds=BINDINGDB_EMPTY_CACHE_TTL_SECONDS,
+                ):
+                    return [], None
+            elif all(_is_valid_cached_bindingdb_row(r) for r in cached_rows):
+                return list(cached_rows), None
 
     url = f"{BINDINGDB_BASE}/getLigandsByUniprots"
     params = {"uniprot": uid, "cutoff": str(cutoff_nm), "response": "application/json"}
@@ -210,8 +299,12 @@ def fetch_bindingdb_ligands_for_uniprot(
                 if resp.status_code == 200:
                     body = resp.text
                     if not body or not body.strip():
-                        # Valid zero-match response from BindingDB
-                        local_cache.set_json(BINDINGDB_CACHE_NAMESPACE, ckey, {"rows": []})
+                        # Valid zero-match response from BindingDB (bounded TTL)
+                        local_cache.set_json(
+                            BINDINGDB_CACHE_NAMESPACE,
+                            ckey,
+                            {"rows": [], "cached_at_utc": datetime.now(UTC).isoformat()},
+                        )
                         return [], None
                     stripped = body.lstrip()
                     if stripped.startswith("<"):
@@ -236,7 +329,10 @@ def fetch_bindingdb_ligands_for_uniprot(
                             endpoint=f"{uid}:cutoff={cutoff_nm}",
                             error="unexpected_bindingdb_schema",
                         )
-                    local_cache.set_json(BINDINGDB_CACHE_NAMESPACE, ckey, {"rows": rows})
+                    payload_to_cache: dict[str, Any] = {"rows": rows}
+                    if len(rows) == 0:
+                        payload_to_cache["cached_at_utc"] = datetime.now(UTC).isoformat()
+                    local_cache.set_json(BINDINGDB_CACHE_NAMESPACE, ckey, payload_to_cache)
                     return rows, None
                 if resp.status_code in (429, 500, 502, 503, 504):
                     last_err = f"HTTP {resp.status_code}"
@@ -275,8 +371,15 @@ def index_bindingdb_rows_by_connectivity(
                 part = classify_mixture_fragments(smi)
                 if part.kind == "MULTI_API_MIXTURE":
                     smi_conn_cache[smi] = None
+                elif part.kind == "STEREOISOMER_MIXTURE":
+                    first_ik = part.api_inchikeys[0] if part.api_inchikeys else ""
+                    shared_conn = first_ik.split("-")[0] if first_ik else ""
+                    smi_conn_cache[smi] = shared_conn if len(shared_conn) == 14 else None
+                elif part.parent_inchikey:
+                    parent_conn = part.parent_inchikey.split("-")[0]
+                    smi_conn_cache[smi] = parent_conn if len(parent_conn) == 14 else None
                 else:
-                    smi_conn_cache[smi] = part.parent_inchikey[:14]
+                    smi_conn_cache[smi] = None
             except ValueError:
                 smi_conn_cache[smi] = None
         conn = smi_conn_cache[smi]
@@ -393,7 +496,14 @@ def match_bindingdb_records_for_identity(
 
         ref_tag = patent_id or (f"PMID:{pmid}" if pmid else (f"DOI:{doi}" if doi else f"BDBM{monomer_id}"))
         assay_id = f"BDB:{ref_tag}"
-        comment_bits = [f"{atype or 'UNKNOWN'}{std_rel or '='}{aff_raw} nM"]
+        m_aff = _AFFINITY_RE.match(aff_raw)
+        if m_aff and std_rel:
+            aff_disp = f"{std_rel}{m_aff.group(2)} nM"
+        elif aff_raw:
+            aff_disp = f" {aff_raw} nM"
+        else:
+            aff_disp = ""
+        comment_bits = [f"{atype or 'UNKNOWN'}{aff_disp}"]
         if patent_id:
             comment_bits.append(f"Patent={patent_id}")
         if pmid:

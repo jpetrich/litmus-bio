@@ -17,6 +17,7 @@ from __future__ import annotations
 import gzip
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import unquote
@@ -147,13 +148,16 @@ def test_adv02_bindingdb_readtimeout_html_503_fail_closed_and_empty_200_recovers
             rows, err = fetch_bindingdb_ligands_for_uniprot("P15428", client=client, cache=cache, retries=2)
             assert rows == [] and err is not None, bad_mode
             # Never cached on failure!
-            assert cache.get_json("bindingdb_uniprot_v2", "bdb:P15428:10000000") is None
+            assert cache.get_json("bindingdb_uniprot_v3", "bdb:P15428:10000000") is None
 
         # Once service returns valid empty 200 "", recovery succeeds cleanly!
         state["mode"] = "empty"
         rows_ok, err_ok = fetch_bindingdb_ligands_for_uniprot("P15428", client=client, cache=cache, retries=1)
         assert rows_ok == [] and err_ok is None
-        assert cache.get_json("bindingdb_uniprot_v2", "bdb:P15428:10000000") == {"rows": []}
+        cached_empty = cache.get_json("bindingdb_uniprot_v3", "bdb:P15428:10000000")
+        assert isinstance(cached_empty, dict) and cached_empty.get("rows") == []
+        assert isinstance(cached_empty.get("cached_at_utc"), str)
+        datetime.fromisoformat(cached_empty["cached_at_utc"])
 
 
 def test_adv03_bindingdb_outage_degrades_audit_to_incomplete_coverage(tmp_path: Path) -> None:

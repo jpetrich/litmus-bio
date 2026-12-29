@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import math
 import time
 from pathlib import Path
 from typing import Any
@@ -13,11 +14,12 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from litmus_bio.audit.models import FailedQueryRecord, PdbContactClass
-from litmus_bio.cache import LitmusCache
+from litmus_bio.cache import LitmusCache, atomic_write_bytes
 from litmus_bio.config import (
     RCSB_FILES_URL,
     USER_AGENT,
     default_pdb_coord_cache_dir,
+    validate_finite_float,
 )
 
 DIRECT_CONTACT_CUTOFF_ANGSTROM = 5.0
@@ -53,14 +55,20 @@ def _download_pdb_cif_gz(
     pid = pdb_id.strip().upper()
     coord_cache_dir.mkdir(parents=True, exist_ok=True)
     cache_path = coord_cache_dir / f"{pid}.cif.gz"
-    if cache_path.exists():
-        raw = cache_path.read_bytes()
+    if cache_path.is_file():
+        try:
+            raw = cache_path.read_bytes()
+        except OSError:
+            raw = b""
         if raw:
             valid, _ = _validate_cif_gz_bytes(raw)
             if valid:
                 return raw, None
-            # Evict corrupt / non-CIF cached bytes so recovery succeeds on retry!
+        # Evict corrupt, empty, or non-CIF cached bytes so recovery succeeds on retry
+        try:
             cache_path.unlink(missing_ok=True)
+        except OSError:
+            pass
 
     url = f"{RCSB_FILES_URL}/{pid}.cif.gz"
     last_err = "request_failed"
@@ -75,7 +83,7 @@ def _download_pdb_cif_gz(
                         endpoint=pid,
                         error=verr or "invalid_cif_payload",
                     )
-                cache_path.write_bytes(resp.content)
+                atomic_write_bytes(cache_path, resp.content)
                 return resp.content, None
             if resp.status_code in (429, 500, 502, 503, 504):
                 last_err = f"HTTP {resp.status_code}"
@@ -352,10 +360,20 @@ def _measure_pdb_chain_distances(
         for pt, cname in zip(p_pts, p_chains, strict=True):
             by_ch.setdefault(cname, []).append(pt)
         for cname, cpts in by_ch.items():
-            cd = float(np.min(cKDTree(np.asarray(cpts, dtype=np.float64)).query(l_arr)[0]))
+            cd = round(float(np.min(cKDTree(np.asarray(cpts, dtype=np.float64)).query(l_arr)[0])), 4)
             prev = chain_min_dists.get(cname)
             if prev is None or cd < prev:
-                chain_min_dists[cname] = round(cd, 4)
+                chain_min_dists[cname] = cd
+
+    def _is_valid_heavy_atom(atom: gemmi.Atom) -> bool:
+        return (
+            math.isfinite(atom.occ)
+            and atom.occ > 0
+            and not atom.is_hydrogen()
+            and math.isfinite(atom.pos.x)
+            and math.isfinite(atom.pos.y)
+            and math.isfinite(atom.pos.z)
+        )
 
     # Evaluate biological assemblies when defined. NEVER silently fall back to asymmetric unit
     # if biological assemblies exist and exclude the ligand from the target's assembly!
@@ -376,15 +394,17 @@ def _measure_pdb_chain_distances(
                                 continue
                             if _is_target_polymer_residue(ch, res):
                                 for atom in res:
-                                    if atom.occ > 0 and not atom.is_hydrogen():
+                                    if _is_valid_heavy_atom(atom):
                                         v = tr.apply(atom.pos)
-                                        p_pts.append((v.x, v.y, v.z))
-                                        p_chains.append(ch.name)
+                                        if math.isfinite(v.x) and math.isfinite(v.y) and math.isfinite(v.z):
+                                            p_pts.append((v.x, v.y, v.z))
+                                            p_chains.append(ch.name)
                             elif res.name.strip().upper() == ccd:
                                 for atom in res:
-                                    if atom.occ > 0 and not atom.is_hydrogen():
+                                    if _is_valid_heavy_atom(atom):
                                         v = tr.apply(atom.pos)
-                                        l_pts.append((v.x, v.y, v.z))
+                                        if math.isfinite(v.x) and math.isfinite(v.y) and math.isfinite(v.z):
+                                            l_pts.append((v.x, v.y, v.z))
             _eval_assembly_points(p_pts, p_chains, l_pts)
 
         if best_dist is None:
@@ -403,16 +423,16 @@ def _measure_pdb_chain_distances(
             for res in ch:
                 if _is_target_polymer_residue(ch, res):
                     for atom in res:
-                        if atom.occ > 0 and not atom.is_hydrogen():
+                        if _is_valid_heavy_atom(atom):
                             p_pts.append((atom.pos.x, atom.pos.y, atom.pos.z))
                             p_chains.append(ch.name)
                 elif res.name.strip().upper() == ccd:
                     for atom in res:
-                        if atom.occ > 0 and not atom.is_hydrogen():
+                        if _is_valid_heavy_atom(atom):
                             l_pts.append((atom.pos.x, atom.pos.y, atom.pos.z))
         _eval_assembly_points(p_pts, p_chains, l_pts)
 
-    if best_dist is None:
+    if best_dist is None or not chain_min_dists:
         return (
             None,
             {},
@@ -420,7 +440,7 @@ def _measure_pdb_chain_distances(
             f"ligand_or_target_atoms_missing:{pdb_id}:{ccd}:{uid}",
         )
 
-    return round(best_dist, 3), chain_min_dists, None, None
+    return min(chain_min_dists.values()), chain_min_dists, None, None
 
 
 def _classify_from_measured_distance(
@@ -428,12 +448,13 @@ def _classify_from_measured_distance(
     chain_min_dists: dict[str, float],
     cutoff_angstrom: float,
 ) -> tuple[PdbContactClass, float, list[str], bool, str | None]:
-    if min_dist <= cutoff_angstrom:
-        contacting = sorted(ch for ch, d in chain_min_dists.items() if d <= cutoff_angstrom)
-        return "DIRECT_CHAIN_CONTACT", round(min_dist, 3), contacting, True, None
+    eff_min = round(min(chain_min_dists.values()), 4) if chain_min_dists else round(min_dist, 4)
+    contacting = sorted(ch for ch, d in chain_min_dists.items() if round(d, 4) <= cutoff_angstrom)
+    if eff_min <= cutoff_angstrom and contacting:
+        return "DIRECT_CHAIN_CONTACT", eff_min, contacting, True, None
     return (
         "COMPLEX_CO_OCCURRENCE_REMOTE_CHAIN",
-        round(min_dist, 3),
+        eff_min,
         [],
         False,
         "remote_chain_complex_cooccurrence",
@@ -453,6 +474,12 @@ def compute_pdb_contact_from_cif_bytes(
 
     Returns `(contact_class, min_dist_angstrom, contacting_auth_chains, eligible, inelig_reason, error_msg)`.
     """
+    cutoff_angstrom = validate_finite_float(
+        cutoff_angstrom,
+        field_name="cutoff_angstrom",
+        min_value=0.0,
+        inclusive_min=False,
+    )
     min_dist, chain_min_dists, inelig, err = _measure_pdb_chain_distances(
         cif_bytes,
         pdb_id=pdb_id,
@@ -475,6 +502,34 @@ def compute_pdb_contact_from_cif_bytes(
     return cls, dist, chains, eligible, inelig_reason, None
 
 
+def _parse_cached_contact_record(cached: Any) -> tuple[float, dict[str, float]] | None:
+    """Validate cached `pdb_chain_contact_v3` dict shape and finite non-bool distances."""
+    if not isinstance(cached, dict):
+        return None
+    raw_min = cached.get("min_heavy_atom_dist_angstrom")
+    if raw_min is None or isinstance(raw_min, bool) or not isinstance(raw_min, (int, float)):
+        return None
+    min_dist = float(raw_min)
+    if not math.isfinite(min_dist) or min_dist < 0.0:
+        return None
+    raw_chains = cached.get("chain_min_dists")
+    if not isinstance(raw_chains, dict) or not raw_chains:
+        return None
+    chain_min_dists: dict[str, float] = {}
+    for k, v in raw_chains.items():
+        if not isinstance(k, str) or not k.strip():
+            return None
+        if v is None or isinstance(v, bool) or not isinstance(v, (int, float)):
+            return None
+        fv = float(v)
+        if not math.isfinite(fv) or fv < 0.0:
+            return None
+        chain_min_dists[k] = fv
+    if abs(min(chain_min_dists.values()) - min_dist) > 0.01:
+        return None
+    return min_dist, chain_min_dists
+
+
 def verify_pdb_chain_contact(
     pdb_id: str,
     ligand_comp_id: str,
@@ -490,17 +545,25 @@ def verify_pdb_chain_contact(
     Caches raw measured distances independently of `cutoff_angstrom` so arbitrary cutoff calls (e.g. 2.94 vs 2.90 A)
     never contaminate each other.
     """
+    cutoff_angstrom = validate_finite_float(
+        cutoff_angstrom,
+        field_name="cutoff_angstrom",
+        min_value=0.0,
+        inclusive_min=False,
+    )
     pid = pdb_id.strip().upper()
     ccd = ligand_comp_id.strip().upper()
     uid = requested_uniprot.strip().upper()
 
     local_cache = cache or LitmusCache()
     ck = f"{pid}:{ccd}:{uid}"
-    cached: dict[str, Any] | None = local_cache.get_json("pdb_chain_contact_v3", ck)
-    if cached is not None and cached.get("min_heavy_atom_dist_angstrom") is not None:
+    cached = local_cache.get_json("pdb_chain_contact_v3", ck)
+    parsed_cached = _parse_cached_contact_record(cached)
+    if parsed_cached is not None:
+        cached_min_dist, cached_chain_dists = parsed_cached
         cls, dist, chains, eligible, inelig_reason = _classify_from_measured_distance(
-            float(cached["min_heavy_atom_dist_angstrom"]),
-            {str(k): float(v) for k, v in (cached.get("chain_min_dists") or {}).items()},
+            cached_min_dist,
+            cached_chain_dists,
             cutoff_angstrom,
         )
         return cls, dist, chains, eligible, inelig_reason, None
@@ -541,15 +604,22 @@ def verify_pdb_chain_contact(
                     error=parse_err or "unresolved_contact",
                 ),
             )
-        # Persist ONLY cutoff-independent successfully measured distances!
-        local_cache.set_json(
-            "pdb_chain_contact_v3",
-            ck,
-            {
-                "min_heavy_atom_dist_angstrom": min_dist,
-                "chain_min_dists": chain_min_dists,
-            },
-        )
+        # Persist ONLY cutoff-independent finite successfully measured distances!
+        if (
+            math.isfinite(min_dist)
+            and min_dist >= 0.0
+            and bool(chain_min_dists)
+            and all(math.isfinite(v) and v >= 0.0 for v in chain_min_dists.values())
+            and abs(min(chain_min_dists.values()) - min_dist) <= 0.01
+        ):
+            local_cache.set_json(
+                "pdb_chain_contact_v3",
+                ck,
+                {
+                    "min_heavy_atom_dist_angstrom": min_dist,
+                    "chain_min_dists": chain_min_dists,
+                },
+            )
         cls, dist, chains, eligible, inelig_reason = _classify_from_measured_distance(
             min_dist, chain_min_dists, cutoff_angstrom
         )
