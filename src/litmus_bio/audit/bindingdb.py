@@ -28,11 +28,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 import httpx
-from rdkit import Chem
+from rdkit import Chem, rdBase
 
 from litmus_bio.audit.models import AssayEvidenceItem, AssayModality, FailedQueryRecord
 from litmus_bio.cache import LitmusCache
-from litmus_bio.chem.hygiene import classify_mixture_fragments
+from litmus_bio.chem.hygiene import classify_mixture_fragments, sanitize_cxsmiles_display_tokens
 from litmus_bio.chem.identity import ChemicalIdentity, classify_relationship
 from litmus_bio.config import BINDINGDB_BASE, USER_AGENT
 
@@ -112,15 +112,19 @@ def parse_bindingdb_affinity(
     return "=", um_val, "Inconclusive"
 
 
-def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
+def _normalize_bindingdb_payload_with_diagnostics(
+    data: Any,
+) -> tuple[list[dict[str, Any]] | None, list[dict[str, Any]]]:
     """Extract and normalize affinity rows from either BindingDB REST JSON envelope.
 
-    Fails closed (`returns None`) whenever advertised `bdb.hit > 0` yields zero rows or any
-    affinity entry is malformed (`None`, non-dict, or missing `smile`), preventing corrupt
-    payloads from ever being cached as clean absence.
+    Fails closed (`returns (None, skipped)`) whenever the envelope, `bdb.hit`, row container,
+    or SMILES field type is malformed, or when a non-empty payload yields zero parseable rows.
+    Individual rows with missing/empty or RDKit-unparseable SMILES are quarantined in `skipped`
+    rather than discarding thousands of valid rows for a target; ChemAxon `THB:`/`TLB:` visual
+    display tokens are stripped strictly without dropping enhanced stereo markers.
     """
     if not isinstance(data, dict):
-        return None
+        return None, []
     raw_affs: Any = None
     expected_hits: int | None = None
     for env_key in (
@@ -134,15 +138,15 @@ def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
             if "bdb.hit" in inner and inner.get("bdb.hit") not in (None, ""):
                 raw_hit = inner["bdb.hit"]
                 if isinstance(raw_hit, bool):
-                    return None
+                    return None, []
                 if isinstance(raw_hit, int):
                     expected_hits = raw_hit
                 elif isinstance(raw_hit, str) and raw_hit.strip().isascii() and raw_hit.strip().isdigit():
                     expected_hits = int(raw_hit.strip())
                 else:
-                    return None
+                    return None, []
                 if expected_hits < 0:
-                    return None
+                    return None, []
             if "affinities" in inner:
                 raw_affs = inner["affinities"]
             elif "bdb.affinities" in inner:
@@ -151,39 +155,53 @@ def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
                 raw_affs = []
             break
     if raw_affs is None:
-        return None
+        return None, []
     if isinstance(raw_affs, dict):
         # Single-item XML->JSON edge case where BindingDB emits a dict instead of 1-element list
         raw_affs = [raw_affs]
     if not isinstance(raw_affs, list):
-        return None
+        return None, []
     if expected_hits is not None and expected_hits != len(raw_affs):
-        return None
+        return None, []
 
     normalized: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
     for row in raw_affs:
         if not isinstance(row, dict):
-            return None
+            return None, []
         smi = ""
         for smi_key in ("smile", "smiles", "bdb.smile"):
             if smi_key in row and row[smi_key] is not None:
                 cand_smi = row[smi_key]
                 if not isinstance(cand_smi, str):
-                    return None
+                    return None, []
                 if cand_smi.strip():
                     smi = cand_smi.strip()
                     break
-        if not smi or Chem.MolFromSmiles(smi) is None:
-            return None
         monomer_id = str(row.get("monomerid") or row.get("bdb.monomerid") or "").strip()
+        pmid = str(row.get("pmid") or row.get("bdb.pmid") or "").strip() or None
+        doi = str(row.get("doi") or row.get("bdb.doi") or "").strip() or None
+        if smi:
+            smi = sanitize_cxsmiles_display_tokens(smi)
+        with rdBase.BlockLogs():
+            mol = Chem.MolFromSmiles(smi) if smi else None
+        if not smi or mol is None:
+            skipped.append(
+                {
+                    "source": "bindingdb",
+                    "monomer_id": monomer_id,
+                    "reason": "missing_smiles" if not smi else "unparseable_smiles",
+                    "pmid": pmid,
+                    "doi": doi,
+                }
+            )
+            continue
         aff_type = str(row.get("affinity_type") or row.get("bdb.affinity_type") or "").strip()
         aff_raw = str(row.get("affinity") or row.get("bdb.affinity") or "").strip()
         query_raw = str(row.get("query") or "").strip()
         target_name = str(
             row.get("target_name") or row.get("bdb.target") or query_raw or ""
         ).strip()
-        pmid = str(row.get("pmid") or row.get("bdb.pmid") or "").strip() or None
-        doi = str(row.get("doi") or row.get("bdb.doi") or "").strip() or None
         patent_raw = str(row.get("patent") or row.get("patent_id") or row.get("bdb.patent") or "").strip() or None
         patent_id = extract_patent_id(patent_raw, pmid, doi)
         normalized.append(
@@ -199,9 +217,17 @@ def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
                 "patent_id": patent_id,
             }
         )
+    if len(raw_affs) > 0 and len(normalized) == 0:
+        return None, skipped
     if expected_hits is not None and expected_hits > 0 and len(normalized) == 0:
-        return None
-    return normalized
+        return None, skipped
+    return normalized, skipped
+
+
+def _normalize_bindingdb_payload(data: Any) -> list[dict[str, Any]] | None:
+    """Extract and normalize affinity rows from either BindingDB REST JSON envelope."""
+    rows, _skipped = _normalize_bindingdb_payload_with_diagnostics(data)
+    return rows
 
 
 def _parse_iso_utc(raw: Any) -> datetime | None:
@@ -265,6 +291,7 @@ def fetch_bindingdb_ligands_for_uniprot(
     cache: LitmusCache | None = None,
     retries: int = 3,
     timeout: float = 90.0,
+    skipped_out: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], FailedQueryRecord | None]:
     """Fetch all BindingDB target-ligand measurements for a UniProt ID (zero candidate data leaves machine)."""
     if not isinstance(uniprot_id, str) or not uniprot_id.strip():
@@ -278,14 +305,29 @@ def fetch_bindingdb_ligands_for_uniprot(
         cached = local_cache.get_json(BINDINGDB_CACHE_NAMESPACE, ckey)
         if isinstance(cached, dict) and isinstance(cached.get("rows"), list):
             cached_rows = cached["rows"]
-            if len(cached_rows) == 0:
-                if _is_bindingdb_empty_cache_fresh(
+            has_skipped = "skipped_rows" in cached
+            cached_skipped = cached.get("skipped_rows")
+            skipped_valid = (not has_skipped) or (
+                isinstance(cached_skipped, list)
+                and all(isinstance(s, dict) for s in cached_skipped)
+                and _is_bindingdb_empty_cache_fresh(
                     cached,
                     ttl_seconds=BINDINGDB_EMPTY_CACHE_TTL_SECONDS,
-                ):
-                    return [], None
-            elif all(_is_valid_cached_bindingdb_row(r) for r in cached_rows):
-                return list(cached_rows), None
+                )
+            )
+            if skipped_valid:
+                if len(cached_rows) == 0:
+                    if _is_bindingdb_empty_cache_fresh(
+                        cached,
+                        ttl_seconds=BINDINGDB_EMPTY_CACHE_TTL_SECONDS,
+                    ):
+                        if skipped_out is not None and isinstance(cached_skipped, list):
+                            skipped_out.extend(cached_skipped)
+                        return [], None
+                elif all(_is_valid_cached_bindingdb_row(r) for r in cached_rows):
+                    if skipped_out is not None and isinstance(cached_skipped, list):
+                        skipped_out.extend(cached_skipped)
+                    return list(cached_rows), None
 
     url = f"{BINDINGDB_BASE}/getLigandsByUniprots"
     params = {"uniprot": uid, "cutoff": str(cutoff_nm), "response": "application/json"}
@@ -322,15 +364,20 @@ def fetch_bindingdb_ligands_for_uniprot(
                             endpoint=f"{uid}:cutoff={cutoff_nm}",
                             error=f"malformed_json:{exc}",
                         )
-                    rows = _normalize_bindingdb_payload(parsed)
+                    rows, skipped_rows = _normalize_bindingdb_payload_with_diagnostics(parsed)
                     if rows is None:
                         return [], FailedQueryRecord(
                             source="bindingdb",
                             endpoint=f"{uid}:cutoff={cutoff_nm}",
                             error="unexpected_bindingdb_schema",
                         )
+                    if skipped_out is not None and skipped_rows:
+                        skipped_out.extend(skipped_rows)
                     payload_to_cache: dict[str, Any] = {"rows": rows}
-                    if len(rows) == 0:
+                    if skipped_rows:
+                        payload_to_cache["skipped_rows"] = skipped_rows
+                        payload_to_cache["cached_at_utc"] = datetime.now(UTC).isoformat()
+                    elif len(rows) == 0:
                         payload_to_cache["cached_at_utc"] = datetime.now(UTC).isoformat()
                     local_cache.set_json(BINDINGDB_CACHE_NAMESPACE, ckey, payload_to_cache)
                     return rows, None

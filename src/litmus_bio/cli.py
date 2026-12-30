@@ -496,6 +496,8 @@ def audit_cmd(
         f"sources={cov.sources_searched} | AIDs={cov.pubchem_aids_checked} | ChEMBL={cov.chembl_targets_checked} | "
         f"PDB={cov.pdb_entries_checked} | failed_queries={len(cov.failed_queries)}[/dim]"
     )
+    for warn in cov.warnings:
+        console.print(f"[yellow]Coverage warning:[/yellow] {warn}")
 
 
 def _enrich_triage_report(

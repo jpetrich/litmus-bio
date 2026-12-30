@@ -295,6 +295,10 @@ def _render_evidence_drawer(item: TriageItemResult) -> str:
         f'<div class="drawer-muted">Coverage: {overall_note}complete={cov.complete} | direct_complete={cov.direct_evidence_complete} | '
         f"sources={esc(', '.join(cov.sources_searched) or 'none')} | failed={len(cov.failed_queries)}</div>"
     )
+    cov_warn_html = "".join(
+        f'<div class="drawer-note"><strong>Coverage warning:</strong> {esc(w)}</div>'
+        for w in cov.warnings
+    )
     return (
         '<details class="evidence-drawer">'
         f"<summary>Inspect Experimental Evidence &amp; Vote Ledger ({n_assays} assay record(s), {n_pdb} PDB, {n_cs} counter-screen record(s))</summary>"
@@ -304,6 +308,7 @@ def _render_evidence_drawer(item: TriageItemResult) -> str:
         f"{ev_table_html}"
         f"{cs_html}"
         f"{cov_line}"
+        f"{cov_warn_html}"
         "</div></details>"
     )
 

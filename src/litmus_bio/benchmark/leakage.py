@@ -24,6 +24,7 @@ from rich.table import Table
 
 from litmus_bio.audit.models import CoverageManifest, FailedQueryRecord
 from litmus_bio.audit.provenance import (
+    _CORRUPTED_PDB_METADATA_ERRORS,
     _parse_iso_date_prefix,
     _parse_rcsb_nonpolymer_entities,
     _parse_smiles_with_inchikey,
@@ -109,6 +110,7 @@ query($ids: [String!]!) {
         rcsb_chem_comp_descriptor {
           SMILES_stereo
           SMILES
+          InChI
           InChIKey
         }
       }
@@ -1381,10 +1383,19 @@ def _classify_single_leakage_query(
     ref_records: Sequence[dict[str, Any]],
     ref_fps: Sequence[Any],
     coverage: CoverageManifest,
+    *,
+    allow_partial_pdb_classification: bool = False,
+    corrupted_pdb_conns: set[str] | None = None,
 ) -> CompoundLeakageItem:
     """Classify one query compound against exact and similarity pre-cutoff indices."""
     q_ik = str(q["parent_inchikey"] or "")
     q_scaf = q["murcko_scaffold"]
+    q_collides_corrupted = bool(
+        q_ik and corrupted_pdb_conns and q_ik.split("-")[0] in corrupted_pdb_conns
+    )
+    can_classify_q = coverage.complete or (
+        allow_partial_pdb_classification and not q_collides_corrupted
+    )
     exact_candidates = exact_refs_by_ik.get(q_ik, []) if (q_ik and not q["non_absolute_stereo"]) else []
     if exact_candidates:
         best_exact = min(
@@ -1418,7 +1429,7 @@ def _classify_single_leakage_query(
         )
 
     if int(q["heavy_atoms"]) < _MIN_SIMILARITY_HEAVY_ATOMS:
-        lclass: LeakageClass = "OUT_OF_DOMAIN_SMALL_MOLECULE" if coverage.complete else "UNRESOLVED_INCOMPLETE_COVERAGE"
+        lclass: LeakageClass = "OUT_OF_DOMAIN_SMALL_MOLECULE" if can_classify_q else "UNRESOLVED_INCOMPLETE_COVERAGE"
         diag_tan, diag_nearest, diag_murcko = 0.0, None, False
         if ref_records:
             diag_tan, diag_nearest, diag_murcko, _ = _rank_similarity_references(q, ref_records, ref_fps)
@@ -1439,7 +1450,7 @@ def _classify_single_leakage_query(
         )
 
     if not ref_records:
-        lclass = "NOVEL_SCAFFOLD" if coverage.complete else "UNRESOLVED_INCOMPLETE_COVERAGE"
+        lclass = "NOVEL_SCAFFOLD" if can_classify_q else "UNRESOLVED_INCOMPLETE_COVERAGE"
         return CompoundLeakageItem(
             row_index=q["row_index"],
             smiles=q["raw_smiles"],
@@ -1454,7 +1465,7 @@ def _classify_single_leakage_query(
     max_tan, nearest, any_murcko, any_nontrivial = _rank_similarity_references(q, ref_records, ref_fps)
     if max_tan >= 0.70 or any_nontrivial:
         lclass = "HIGH_SIMILARITY_LEAK"
-    elif not coverage.complete:
+    elif not can_classify_q:
         lclass = "UNRESOLVED_INCOMPLETE_COVERAGE"
     elif max_tan >= 0.40:
         lclass = "MODERATE_ANALOG"
@@ -1475,6 +1486,89 @@ def _classify_single_leakage_query(
         label=q["label"],
         model_score=q["model_score"],
     )
+
+
+def _collect_skipped_corrupted_pdb_ligands(
+    same_unresolved_pre: Sequence[Mapping[str, Any]],
+    homolog_unresolved_pre: Sequence[Mapping[str, Any]],
+    same_failed: Sequence[FailedQueryRecord],
+    homolog_failed: Sequence[FailedQueryRecord],
+) -> tuple[list[dict[str, Any]], set[str]]:
+    """Collect deduplicated legacy corrupted PDB metadata entries and their connectivity blocks."""
+    skipped: list[dict[str, Any]] = []
+    seen_keys: set[tuple[str, str, str, str, str, str]] = set()
+    corrupted_conns: set[str] = set()
+
+    def _add_entry(
+        *,
+        scope: Literal["same_uniprot", "homolog"],
+        pdb_id: str,
+        comp_id: str,
+        release_date: str | None,
+        deposited_inchikey: str | None,
+        derived_inchikey: str | None,
+        reason: str,
+    ) -> None:
+        dep_ik = str(deposited_inchikey or "").strip().upper() or None
+        der_ik = str(derived_inchikey or "").strip().upper() or None
+        dedup_k = (scope, pdb_id, comp_id, reason, dep_ik or "", der_ik or "")
+        if dedup_k in seen_keys:
+            return
+        seen_keys.add(dedup_k)
+        skipped.append(
+            {
+                "pdb_id": pdb_id,
+                "comp_id": comp_id,
+                "scope": scope,
+                "release_date": release_date,
+                "deposited_inchikey": dep_ik,
+                "derived_inchikey": der_ik,
+                "reason": reason,
+            }
+        )
+        for ik_val in (dep_ik, der_ik):
+            if ik_val and _INCHIKEY_RE.fullmatch(ik_val):
+                corrupted_conns.add(ik_val.split("-")[0])
+
+    for scope_lbl, rows in (("same_uniprot", same_unresolved_pre), ("homolog", homolog_unresolved_pre)):
+        for row in rows:
+            reason = str(row.get("disagreement_reason") or row.get("reason") or "")
+            if reason in _CORRUPTED_PDB_METADATA_ERRORS:
+                _add_entry(
+                    scope=scope_lbl,
+                    pdb_id=str(row.get("pdb_id") or "").strip().upper(),
+                    comp_id=str(row.get("comp_id") or "").strip().upper(),
+                    release_date=_parse_iso_date_prefix(row.get("release_date")),
+                    deposited_inchikey=row.get("inchikey"),
+                    derived_inchikey=row.get("derived_inchikey"),
+                    reason=reason,
+                )
+
+    for scope_lbl, fails in (("same_uniprot", same_failed), ("homolog", homolog_failed)):
+        for fq in fails:
+            if fq.error in _CORRUPTED_PDB_METADATA_ERRORS:
+                parts = fq.endpoint.split(":")
+                pdb_id = parts[1].strip().upper() if len(parts) >= 2 else ""
+                comp_id = parts[2].strip().upper() if len(parts) >= 3 else ""
+                # Only add fallback record if unresolved rows didn't already record this (scope, pdb, comp, reason).
+                if not any(
+                    r["scope"] == scope_lbl
+                    and r["pdb_id"] == pdb_id
+                    and r["comp_id"] == comp_id
+                    and r["reason"] == fq.error
+                    for r in skipped
+                ):
+                    _add_entry(
+                        scope=scope_lbl,
+                        pdb_id=pdb_id,
+                        comp_id=comp_id,
+                        release_date=None,
+                        deposited_inchikey=None,
+                        derived_inchikey=None,
+                        reason=fq.error,
+                    )
+
+    return skipped, corrupted_conns
 
 
 def audit_training_leakage(
@@ -1589,12 +1683,84 @@ def audit_training_leakage(
         homolog_failed,
     )
     if same_unresolved_pre and not same_failed:
-        same_failed.append(FailedQueryRecord(source="rcsb_graphql", endpoint=uid, error="unresolved_pre_cutoff_ligands"))
+        for u_row in same_unresolved_pre:
+            u_reason = str(u_row.get("disagreement_reason") or u_row.get("reason") or "")
+            if u_reason in _CORRUPTED_PDB_METADATA_ERRORS:
+                same_failed.append(
+                    FailedQueryRecord(
+                        source="rcsb_graphql",
+                        endpoint=f"{uid}:{str(u_row.get('pdb_id') or '').strip().upper()}:{str(u_row.get('comp_id') or '').strip().upper()}",
+                        error=u_reason,
+                    )
+                )
+            else:
+                same_failed.append(FailedQueryRecord(source="rcsb_graphql", endpoint=uid, error="unresolved_pre_cutoff_ligands"))
+                break
     if homolog_unresolved_pre and not homolog_failed:
-        homolog_failed.append(FailedQueryRecord(source="rcsb_homolog_graphql", endpoint=uid, error="unresolved_pre_cutoff_ligands"))
+        for u_row in homolog_unresolved_pre:
+            u_reason = str(u_row.get("disagreement_reason") or u_row.get("reason") or "")
+            if u_reason in _CORRUPTED_PDB_METADATA_ERRORS:
+                homolog_failed.append(
+                    FailedQueryRecord(
+                        source="rcsb_homolog_graphql",
+                        endpoint=f"{uid}:{str(u_row.get('pdb_id') or '').strip().upper()}:{str(u_row.get('comp_id') or '').strip().upper()}",
+                        error=u_reason,
+                    )
+                )
+            else:
+                homolog_failed.append(FailedQueryRecord(source="rcsb_homolog_graphql", endpoint=uid, error="unresolved_pre_cutoff_ligands"))
+                break
 
     all_failed = [*same_failed, *homolog_failed]
-    same_succeeded = same_entries_checked if not same_failed else 0
+    skipped_corrupted, corrupted_conns = _collect_skipped_corrupted_pdb_ligands(
+        same_unresolved_pre, homolog_unresolved_pre, same_failed, homolog_failed
+    )
+    has_hard_coverage_failure = (
+        omitted_by_cap > 0
+        or any(
+            f.source not in ("rcsb_graphql", "rcsb_homolog_graphql")
+            or f.error not in _CORRUPTED_PDB_METADATA_ERRORS
+            for f in all_failed
+        )
+        or any(
+            str(u.get("disagreement_reason") or u.get("reason") or "") not in _CORRUPTED_PDB_METADATA_ERRORS
+            for u in (*same_unresolved_pre, *homolog_unresolved_pre)
+        )
+    )
+    if not same_failed:
+        same_succeeded = same_entries_checked
+    elif all(
+        f.source == "rcsb_graphql" and f.error in _CORRUPTED_PDB_METADATA_ERRORS
+        for f in same_failed
+    ):
+        same_corrupted_pdbs = {
+            r["pdb_id"] for r in skipped_corrupted if r["scope"] == "same_uniprot" and r["pdb_id"]
+        }
+        same_succeeded = max(0, same_entries_checked - len(same_corrupted_pdbs))
+    else:
+        same_succeeded = 0
+
+    warnings: list[str] = []
+    if skipped_corrupted:
+        n_valid = n_same_ligs + n_homolog_ligs
+        if n_valid == 0 and exact_refs_by_ik:
+            n_valid = len(
+                {(r["pdb_id"], r["comp_id"]) for refs in exact_refs_by_ik.values() for r in refs}
+            )
+        n_skipped = len(skipped_corrupted)
+        n_total = n_valid + n_skipped
+        sample_ids = [
+            f"{r['pdb_id']}:{r['comp_id']}" if r["comp_id"] else r["pdb_id"]
+            for r in skipped_corrupted[:5]
+            if r["pdb_id"]
+        ]
+        sample_txt = ", ".join(sample_ids) if sample_ids else "unspecified"
+        warnings.append(
+            f"Partial PDB coverage: {n_valid}/{n_total} valid pre-cutoff PDB ligands "
+            f"({n_skipped} legacy corrupted PDB ligand record(s) skipped due to deposited InChIKey vs SMILES mismatch: "
+            f"{sample_txt}; see coverage.skipped_corrupted_pdb_ligands)."
+        )
+
     coverage = CoverageManifest(
         sources_searched=sources_searched,
         pdb_entries_checked=same_succeeded + homolog_succeeded_entries,
@@ -1604,10 +1770,15 @@ def audit_training_leakage(
         omitted_by_cap=omitted_by_cap,
         pagination_caps_hit=pagination_caps_hit,
         failed_queries=all_failed,
+        skipped_corrupted_pdb_ligands=skipped_corrupted,
+        warnings=warnings,
         direct_evidence_complete=(len(same_failed) == 0),
         complete=(len(all_failed) == 0 and omitted_by_cap == 0),
     )
 
+    allow_partial_pdb = (
+        not has_hard_coverage_failure and (len(ref_records) > 0 or len(exact_refs_by_ik) > 0)
+    )
     ref_fps = [r["fp"] for r in ref_records]
     counts_by_class: dict[str, int] = {
         "EXACT_PRE_CUTOFF_PDB_MATCH": 0,
@@ -1619,7 +1790,15 @@ def audit_training_leakage(
     }
     items: list[CompoundLeakageItem] = []
     for q in parsed_queries:
-        item = _classify_single_leakage_query(q, exact_refs_by_ik, ref_records, ref_fps, coverage)
+        item = _classify_single_leakage_query(
+            q,
+            exact_refs_by_ik,
+            ref_records,
+            ref_fps,
+            coverage,
+            allow_partial_pdb_classification=allow_partial_pdb,
+            corrupted_pdb_conns=corrupted_conns,
+        )
         counts_by_class[item.leakage_class] += 1
         items.append(item)
 
@@ -1843,10 +2022,18 @@ def check_leakage_cmd(
             f"[magenta]OUT_OF_DOMAIN_SMALL_MOLECULE:[/magenta] {c.get('OUT_OF_DOMAIN_SMALL_MOLECULE', 0)} | "
             f"[cyan]UNRESOLVED_INCOMPLETE_COVERAGE:[/cyan] {c.get('UNRESOLVED_INCOMPLETE_COVERAGE', 0)}\n"
             f"[dim]Coverage complete={report.coverage.complete} "
-            f"(omitted_by_cap={report.coverage.omitted_by_cap}, failed={len(report.coverage.failed_queries)})[/dim]",
+            f"(omitted_by_cap={report.coverage.omitted_by_cap}, failed={len(report.coverage.failed_queries)}"
+            + (
+                f", skipped_corrupted={len(report.coverage.skipped_corrupted_pdb_ligands)}"
+                if report.coverage.skipped_corrupted_pdb_ligands
+                else ""
+            )
+            + ")[/dim]",
             title="litmus-bio Training-Cutoff & Homolog Leakage Audit",
         )
     )
+    for warn in report.coverage.warnings:
+        out.print(f"[yellow]Warning:[/yellow] {warn}")
 
     tbl = Table(title=f"Compound Leakage Stratification ({len(report.items)})")
     tbl.add_column("#", justify="right")

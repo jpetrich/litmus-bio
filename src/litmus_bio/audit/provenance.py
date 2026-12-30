@@ -28,7 +28,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from rdkit import Chem
+from rdkit import Chem, rdBase
+from rdkit.Chem import inchi
 
 from litmus_bio.audit.bindingdb import (
     fetch_bindingdb_ligands_for_uniprot,
@@ -130,6 +131,7 @@ query($ids: [String!]!) {
         rcsb_chem_comp_descriptor {
           SMILES_stereo
           SMILES
+          InChI
           InChIKey
         }
       }
@@ -153,6 +155,14 @@ query($id: String!) {
   }
 }
 """
+
+_CORRUPTED_PDB_METADATA_ERRORS: frozenset[str] = frozenset(
+    {
+        "deposited_inchikey_vs_smiles_mismatch",
+        "flat_smiles_with_stereo_inchikey",
+        "stereo_inchikey_mismatch",
+    }
+)
 
 _COMMON_PDB_NONDRUG_CCD: frozenset[str] = frozenset(
     {
@@ -2089,7 +2099,7 @@ def _extract_rcsb_descriptor_fields(
     if desc is not None and not isinstance(desc, Mapping):
         return None, FailedQueryRecord(source=source, endpoint=f"{uid}:{pdb_id}:{ccd_peek}", error="malformed_chem_comp_descriptor")
     desc_dict: Mapping[str, Any] = desc if isinstance(desc, Mapping) else {}
-    for desc_field in ("SMILES_stereo", "SMILES", "InChIKey"):
+    for desc_field in ("SMILES_stereo", "SMILES", "InChI", "InChIKey"):
         raw_field = desc_dict.get(desc_field)
         if raw_field is not None and not isinstance(raw_field, str):
             return None, FailedQueryRecord(source=source, endpoint=f"{uid}:{pdb_id}:{ccd_peek}", error="malformed_chem_comp_descriptor")
@@ -2116,6 +2126,42 @@ def _extract_rcsb_descriptor_fields(
     if smi_clean is None and fallback_smi is not None:
         smi_clean, smi_invalid = fallback_smi, False
     reconciled = reconcile_reference_structure(raw_ik, smi_clean, require_raw_match=False)
+
+    # OpenEye-derived RCSB SMILES often drops cis/trans ring, exocyclic E/Z, sulfoxide, or sulfoximine
+    # stereo relative to RCSB's deposited InChI/InChIKey. Fall back to InChI ONLY for same-connectivity
+    # stereo-only discrepancies or absent SMILES — never override connectivity mismatches or invalid SMILES.
+    raw_inchi = desc_dict.get("InChI")
+    if (
+        isinstance(raw_inchi, str)
+        and raw_inchi.strip()
+        and (
+            reconciled.disagreement_reason in ("flat_smiles_with_stereo_inchikey", "stereo_inchikey_mismatch")
+            or (smi_clean is None and not smi_invalid)
+        )
+    ):
+        with rdBase.BlockLogs():
+            mol_in = inchi.MolFromInchi(raw_inchi.strip())
+        if mol_in is not None:
+            inchi_smi = Chem.MolToSmiles(mol_in, canonical=True, isomericSmiles=True)
+            rec_in = reconcile_reference_structure(raw_ik, inchi_smi, require_raw_match=False)
+            same_conn_ok = (
+                reconciled.disagreement_reason is None
+                or (
+                    reconciled.derived_raw_inchikey is not None
+                    and rec_in.derived_raw_inchikey is not None
+                    and rec_in.derived_raw_inchikey.split("-")[0]
+                    == reconciled.derived_raw_inchikey.split("-")[0]
+                )
+            )
+            if (
+                rec_in.disagreement_reason is None
+                and rec_in.derived_raw_inchikey is not None
+                and same_conn_ok
+            ):
+                smi_clean = inchi_smi
+                smi_invalid = False
+                reconciled = rec_in
+
     return {
         "ik_clean": ik_clean, "ik_valid": ik_valid, "ik_invalid": ik_clean is not None and not ik_valid,
         "valid_ik": ik_clean if ik_valid else None, "smi_clean": smi_clean, "smi_invalid": smi_invalid,
@@ -2689,6 +2735,32 @@ def _deduplicate_bindingdb_mirrors(
                     break
 
 
+def _classify_direct_failure_mode(
+    direct_failed_queries: Sequence[FailedQueryRecord],
+    *,
+    corrupted_pdb_collision: bool,
+) -> tuple[bool, bool]:
+    """Return ``(only_bindingdb_or_noncolliding_pdb_meta, only_noncolliding_pdb_meta)``."""
+    if not direct_failed_queries:
+        return False, False
+    only_pdb_meta = all(
+        not corrupted_pdb_collision
+        and f.source == "rcsb_graphql"
+        and f.error in _CORRUPTED_PDB_METADATA_ERRORS
+        for f in direct_failed_queries
+    )
+    only_bdb_or_pdb_meta = all(
+        f.source == "bindingdb"
+        or (
+            not corrupted_pdb_collision
+            and f.source == "rcsb_graphql"
+            and f.error in _CORRUPTED_PDB_METADATA_ERRORS
+        )
+        for f in direct_failed_queries
+    )
+    return only_bdb_or_pdb_meta, only_pdb_meta
+
+
 def _classify_provenance_verdict(
     records: list[AssayEvidenceItem],
     pdb_hits: list[PdbCoCrystalHit],
@@ -2696,6 +2768,8 @@ def _classify_provenance_verdict(
     *,
     stereoisomer_records: list[AssayEvidenceItem] | None = None,
     stereoisomer_pdb_hits: list[PdbCoCrystalHit] | None = None,
+    direct_failed_queries: Sequence[FailedQueryRecord] | None = None,
+    corrupted_pdb_collision: bool = False,
 ) -> tuple[ProvenanceVerdict, str]:
     """Classify provenance strictly on EXACT_STEREO / same-stereo salt, target-eligible, non-mirror records.
 
@@ -2711,11 +2785,33 @@ def _classify_provenance_verdict(
     4. Assays whose target-conflict verification failed upstream (`UNVERIFIED_DUE_TO_UPSTREAM_FAILURE`)
        are ineligible and fail closed to `INCOMPLETE_COVERAGE`.
     """
+    only_bdb_or_pdb_meta = False
+    only_pdb_meta = False
+    partial_cov_suffix = ""
     if not coverage.direct_evidence_complete:
-        return (
-            "INCOMPLETE_COVERAGE",
-            "Direct evidence retrieval was incomplete. Review the available records before drawing conclusions.",
+        eff_direct = (
+            list(direct_failed_queries)
+            if direct_failed_queries is not None
+            else list(coverage.failed_queries)
         )
+        only_bdb_or_pdb_meta, only_pdb_meta = _classify_direct_failure_mode(
+            eff_direct, corrupted_pdb_collision=corrupted_pdb_collision
+        )
+        if not only_bdb_or_pdb_meta:
+            return (
+                "INCOMPLETE_COVERAGE",
+                "Direct evidence retrieval was incomplete. Review the available records before drawing conclusions.",
+            )
+        if only_pdb_meta:
+            partial_cov_suffix = (
+                " [Partial coverage warning: legacy corrupted PDB metadata mismatch(es) skipped; "
+                "coverage.complete=False — review coverage.failed_queries and coverage.warnings.]"
+            )
+        else:
+            partial_cov_suffix = (
+                " [Partial coverage warning: BindingDB lookup failed (and/or legacy PDB metadata mismatch(es) skipped); "
+                "coverage.complete=False — review coverage.failed_queries and coverage.warnings.]"
+            )
 
     exact_tiers = ("EXACT_STEREO", "SINGLE_API_SALT_OR_SOLVATE")
     all_records = list(records) + list(stereoisomer_records or [])
@@ -2733,6 +2829,14 @@ def _classify_provenance_verdict(
     ineligible_unverified_recs = [
         r for r in exact_indep if r.ineligibility_reason == "UNVERIFIED_DUE_TO_UPSTREAM_FAILURE"
     ]
+    if not coverage.direct_evidence_complete and ineligible_unverified_recs:
+        return (
+            "INCOMPLETE_COVERAGE",
+            (
+                "Direct evidence retrieval was incomplete and target-conflict verification failed for one or more records. "
+                "Review the available records before drawing conclusions."
+            ),
+        )
 
     # ONLY verified DIRECT_CHAIN_CONTACT exact-stereo PDB hits are eligible structural binding evidence!
     exact_direct_pdb = [
@@ -2813,7 +2917,7 @@ def _classify_provenance_verdict(
                         f"Unresolved opposite BindingDB outcomes (Active vs Inactive) bundled under the same reference "
                         f"{act_assays[:4]} without assay protocol text (e.g., distinct cellular readouts or assays in one "
                         f"publication): Active ({len({id(ra) for ra, _ in compat_pairs})} record(s)) vs Inactive "
-                        f"({len({id(ri) for _, ri in compat_pairs})} record(s)). Inspect source assays before trusting activity.{struct_note}"
+                        f"({len({id(ri) for _, ri in compat_pairs})} record(s)). Inspect source assays before trusting activity.{struct_note}{partial_cov_suffix}"
                     ),
                 )
             if form_disagreement and act_assays == inact_assays:
@@ -2831,7 +2935,7 @@ def _classify_provenance_verdict(
                     (
                         f"Form-level disagreement ({form_desc}) within {act_assays[:4]}: "
                         f"Active ({len({id(ra) for ra, _ in compat_pairs})} record(s)) vs Inactive "
-                        f"({len({id(ri) for _, ri in compat_pairs})} record(s)).{struct_note}"
+                        f"({len({id(ri) for _, ri in compat_pairs})} record(s)).{struct_note}{partial_cov_suffix}"
                     ),
                 )
             return (
@@ -2839,7 +2943,7 @@ def _classify_provenance_verdict(
                 (
                     f"Contradictory eligible exact-stereo outcomes in compatible mechanism class: Active in "
                     f"{act_assays[:4]} ({len({id(ra) for ra, _ in compat_pairs})} record(s)) vs Inactive in "
-                    f"{inact_assays[:4]} ({len({id(ri) for _, ri in compat_pairs})} record(s)).{struct_note}"
+                    f"{inact_assays[:4]} ({len({id(ri) for _, ri in compat_pairs})} record(s)).{struct_note}{partial_cov_suffix}"
                 ),
             )
 
@@ -2848,9 +2952,18 @@ def _classify_provenance_verdict(
             "CONFIRMED_ACTIVE",
             (
                 f"Confirmed active across {len(conf_active)} eligible confirmatory/literature exact-stereo "
-                f"record(s) and {len(exact_direct_pdb)} direct-contact exact-stereo PDB co-crystal(s)."
+                f"record(s) and {len(exact_direct_pdb)} direct-contact exact-stereo PDB co-crystal(s).{partial_cov_suffix}"
             ),
         )
+    if not coverage.direct_evidence_complete and not only_pdb_meta:
+        return (
+            "INCOMPLETE_COVERAGE",
+            (
+                "Direct evidence retrieval was incomplete (BindingDB unavailable without confirmed active or conflicting evidence). "
+                "Review the available records before drawing conclusions."
+            ),
+        )
+
     if primary_active and not conf_inactive:
         struct_clause = (
             f" ({len(exact_direct_pdb)} direct-contact PDB co-crystal(s) noted independently; confirmatory functional assay still absent.)"
@@ -2861,7 +2974,7 @@ def _classify_provenance_verdict(
             "PRIMARY_SCREEN_ACTIVE_UNCONFIRMED",
             (
                 f"Active only in {len(primary_active)} eligible primary qHTS record(s) without confirmatory or "
-                f"literature dose-response confirmation.{struct_clause}"
+                f"literature dose-response confirmation.{struct_clause}{partial_cov_suffix}"
             ),
         )
     if exact_direct_pdb:
@@ -2874,26 +2987,38 @@ def _classify_provenance_verdict(
             "STRUCTURAL_DIRECT_CONTACT_ONLY",
             (
                 f"Direct physical heavy-atom contact confirmed in {len(exact_direct_pdb)} exact-stereo "
-                f"PDB co-crystal(s) without confirmatory functional bioactivity{func_note}."
+                f"PDB co-crystal(s) without confirmatory functional bioactivity{func_note}.{partial_cov_suffix}"
             ),
         )
     if inconclusive and not conf_inactive:
         return (
             "PRIOR_INCONCLUSIVE_UNRESOLVED",
-            f"{len(inconclusive)} eligible exact-stereo inconclusive record(s) with zero confirmatory follow-up.",
+            f"{len(inconclusive)} eligible exact-stereo inconclusive record(s) with zero confirmatory follow-up.{partial_cov_suffix}",
         )
     if inactive or conf_inactive:
         return (
             "KNOWN_INACTIVE",
-            f"Tested and confirmed inactive in {len(inactive)} eligible exact-stereo record(s) (confirmatory_inactive={len(conf_inactive)}).",
+            f"Tested and confirmed inactive in {len(inactive)} eligible exact-stereo record(s) (confirmatory_inactive={len(conf_inactive)}).{partial_cov_suffix}",
         )
+
+    has_non_pdb_meta_failure = any(
+        not (
+            not corrupted_pdb_collision
+            and f.source == "rcsb_graphql"
+            and f.error in _CORRUPTED_PDB_METADATA_ERRORS
+        )
+        for f in coverage.failed_queries
+    )
+    effective_complete = coverage.complete or (
+        only_pdb_meta and coverage.omitted_by_cap == 0 and not has_non_pdb_meta_failure
+    )
 
     # Exact stereo has zero eligible records; check whether an active stereoisomer/racemate exists!
     stereo_eligible_active = [
         r for r in stereo_indep if r.eligible_for_target_activity and r.outcome.lower() == "active"
     ]
     if stereo_eligible_active or stereo_direct_pdb:
-        if coverage.omitted_by_cap > 0 or not coverage.complete:
+        if coverage.omitted_by_cap > 0 or not effective_complete:
             prefix = (
                 f"No exact single-API record located in checked subset ({coverage.omitted_by_cap} candidate(s) omitted by cap)"
             )
@@ -2904,11 +3029,11 @@ def _classify_provenance_verdict(
             (
                 f"{prefix}, while {len(stereo_eligible_active)} eligible "
                 f"active record(s) and {len(stereo_direct_pdb)} direct-contact PDB hit(s) exist for a different "
-                "stereoisomer or racemate (not promoted to exact-stereo CONFIRMED_ACTIVE)."
+                f"stereoisomer or racemate (not promoted to exact-stereo CONFIRMED_ACTIVE).{partial_cov_suffix}"
             ),
         )
 
-    if ineligible_unverified_recs or (not coverage.complete and not ineligible_conflict_recs):
+    if ineligible_unverified_recs or (not effective_complete and not ineligible_conflict_recs):
         return (
             "INCOMPLETE_COVERAGE",
             (
@@ -2919,16 +3044,16 @@ def _classify_provenance_verdict(
     if ineligible_conflict_recs:
         return (
             "AMBIGUOUS_TARGET_ATTRIBUTION",
-            f"Only {len(ineligible_conflict_recs)} record(s) exist, all quarantined due to HIGH TargetAnnotationConflict.",
+            f"Only {len(ineligible_conflict_recs)} record(s) exist, all quarantined due to HIGH TargetAnnotationConflict.{partial_cov_suffix}",
         )
-    if not coverage.complete:
+    if not effective_complete:
         return (
             "INCOMPLETE_COVERAGE",
             f"No exact single-API record located in checked subset ({len(coverage.failed_queries)} upstream failure(s), {coverage.omitted_by_cap} omitted by cap).",
         )
     return (
         "GENUINELY_UNTESTED_IN_SEARCHED_SOURCES",
-        "Zero eligible exact-stereo activity or direct-contact co-crystal records across all explicitly searched sources.",
+        f"Zero eligible exact-stereo activity or direct-contact co-crystal records across all explicitly searched sources.{partial_cov_suffix}",
     )
 
 
@@ -3885,6 +4010,8 @@ def _collect_pdb_provenance_hits(
     local_cache: LitmusCache,
     batch_ctx: dict[str, Any] | None,
     failed: list[FailedQueryRecord],
+    skipped_corrupted_out: list[dict[str, Any]] | None = None,
+    collision_flag_out: list[bool] | None = None,
 ) -> tuple[list[PdbCoCrystalHit], int, list[FailedQueryRecord]]:
     if batch_ctx is not None and "pdb_cocrystals" in batch_ctx:
         pdb_ligs, pdb_entries_cnt, pdb_fail = batch_ctx["pdb_cocrystals"]
@@ -3912,9 +4039,10 @@ def _collect_pdb_provenance_hits(
                 for k in (rec.deposited_inchikey, rec.derived_raw_inchikey, rec.parent_inchikey)
                 if k
             }
-            if disag == "deposited_inchikey_vs_smiles_mismatch" or (
+            collides = bool(
                 identity.inchikey_connectivity and identity.inchikey_connectivity in ref_conns
-            ):
+            )
+            if disag == "deposited_inchikey_vs_smiles_mismatch" or collides:
                 failed.append(
                     FailedQueryRecord(
                         source="rcsb_graphql",
@@ -3922,6 +4050,21 @@ def _collect_pdb_provenance_hits(
                         error=str(disag),
                     )
                 )
+                if str(disag) in _CORRUPTED_PDB_METADATA_ERRORS:
+                    if skipped_corrupted_out is not None:
+                        skipped_corrupted_out.append(
+                            {
+                                "pdb_id": pdb_id,
+                                "comp_id": ccd_id,
+                                "scope": "same_uniprot",
+                                "release_date": lig.get("release_date"),
+                                "deposited_inchikey": rec.deposited_inchikey,
+                                "derived_inchikey": rec.derived_raw_inchikey,
+                                "reason": str(disag),
+                            }
+                        )
+                    if collides and collision_flag_out is not None:
+                        collision_flag_out.append(True)
                 continue
         rel: str | None = None
         tan: float | None = None
@@ -4078,6 +4221,8 @@ def _adjudicate_provenance_verdict(
     interference: Any,
     coverage: CoverageManifest,
     direct_evidence_complete: bool,
+    direct_failed_queries: Sequence[FailedQueryRecord] | None = None,
+    corrupted_pdb_collision: bool = False,
 ) -> ProvenanceAuditResult:
     verdict, rationale = _classify_provenance_verdict(
         exact_evidence,
@@ -4085,7 +4230,20 @@ def _adjudicate_provenance_verdict(
         coverage,
         stereoisomer_records=stereo_evidence,
         stereoisomer_pdb_hits=stereo_pdb_hits,
+        direct_failed_queries=direct_failed_queries,
+        corrupted_pdb_collision=corrupted_pdb_collision,
     )
+    eff_direct = (
+        list(direct_failed_queries)
+        if direct_failed_queries is not None
+        else list(coverage.failed_queries)
+    )
+    _only_bdb_or_pdb_meta, only_pdb_meta = (
+        _classify_direct_failure_mode(eff_direct, corrupted_pdb_collision=corrupted_pdb_collision)
+        if not direct_evidence_complete
+        else (False, False)
+    )
+    bioassay_direct_complete = direct_evidence_complete or only_pdb_meta
     indep = [r for r in exact_evidence if not r.is_mirror_duplicate and r.eligible_for_target_activity]
     exact_indep = [
         r for r in indep if r.relationship in ("EXACT_STEREO", "SINGLE_API_SALT_OR_SOLVATE")
@@ -4144,10 +4302,10 @@ def _adjudicate_provenance_verdict(
         verdict=verdict,
         verdict_rationale=rationale,
         functional_activity_confirmed=(
-            verdict == "CONFIRMED_ACTIVE" and direct_evidence_complete and has_conf_functional_active
+            verdict == "CONFIRMED_ACTIVE" and bioassay_direct_complete and has_conf_functional_active
         ),
         biophysical_binding_confirmed=(
-            direct_evidence_complete and has_conf_biophysical_active and not has_biophysical_inactive
+            bioassay_direct_complete and has_conf_biophysical_active and not has_biophysical_inactive
         ),
         structural_direct_contact_confirmed=(counts["direct_contact_pdb_cocrystals"] > 0),
         evidence_records=exact_evidence,
@@ -4266,16 +4424,35 @@ def audit_compound_target(
         _deduplicate_chembl_pubchem_mirrors(evidence, chembl_sourced_pubchem_aids)
 
         bindingdb_searched = False
+        skipped_upstream_records: list[dict[str, Any]] = []
+        cov_warnings: list[str] = []
         if include_bindingdb:
+            bdb_skipped: list[dict[str, Any]] = []
+            bdb_valid_count = 0
             if _batch_ctx is not None and "bindingdb_bundle" in _batch_ctx:
-                bdb_by_conn, bdb_err = _batch_ctx["bindingdb_bundle"]
+                bundle = _batch_ctx["bindingdb_bundle"]
+                if len(bundle) == 4:
+                    bdb_by_conn, bdb_err, bdb_skipped_raw, bdb_valid_count = bundle
+                    bdb_skipped = list(bdb_skipped_raw)
+                else:
+                    bdb_by_conn, bdb_err = bundle
             else:
-                bdb_rows, bdb_err = fetch_bindingdb_ligands_for_uniprot(uid, client=sess, cache=local_cache)
+                bdb_rows, bdb_err = fetch_bindingdb_ligands_for_uniprot(
+                    uid, client=sess, cache=local_cache, skipped_out=bdb_skipped
+                )
+                bdb_valid_count = len(bdb_rows)
                 bdb_by_conn = index_bindingdb_rows_by_connectivity(bdb_rows) if bdb_err is None else {}
             if bdb_err is not None:
                 failed.append(bdb_err)
             else:
                 bindingdb_searched = True
+                if bdb_skipped:
+                    skipped_upstream_records.extend(bdb_skipped[:50])
+                    cov_warnings.append(
+                        f"BindingDB partial row coverage for {uid}: {bdb_valid_count}/"
+                        f"{bdb_valid_count + len(bdb_skipped)} rows parsed "
+                        f"({len(bdb_skipped)} upstream row(s) skipped due to missing/unparseable SMILES)."
+                    )
                 bdb_items = match_bindingdb_records_for_identity(uid, identity, bdb_by_conn)
                 _deduplicate_bindingdb_mirrors(evidence, bdb_items)
                 candidate_records += len(bdb_items)
@@ -4283,14 +4460,36 @@ def audit_compound_target(
                 succeeded_records += len(bdb_items)
                 evidence.extend(bdb_items)
 
+        skipped_corrupted_pdb_ligands: list[dict[str, Any]] = []
+        collision_flags: list[bool] = []
         all_pdb_hits, pdb_entries_cnt, pdb_fail = _collect_pdb_provenance_hits(
-            uid, identity, sess=sess, local_cache=local_cache, batch_ctx=_batch_ctx, failed=failed
+            uid,
+            identity,
+            sess=sess,
+            local_cache=local_cache,
+            batch_ctx=_batch_ctx,
+            failed=failed,
+            skipped_corrupted_out=skipped_corrupted_pdb_ligands,
+            collision_flag_out=collision_flags,
         )
+        corrupted_pdb_collision = bool(collision_flags)
+        if skipped_corrupted_pdb_ligands:
+            sample_ids = [
+                f"{r['pdb_id']}:{r['comp_id']}" if r.get("comp_id") else str(r.get("pdb_id") or "")
+                for r in skipped_corrupted_pdb_ligands[:5]
+                if r.get("pdb_id")
+            ]
+            sample_txt = ", ".join(sample_ids) if sample_ids else "unspecified"
+            cov_warnings.append(
+                f"Skipped {len(skipped_corrupted_pdb_ligands)} legacy corrupted PDB ligand record(s) "
+                f"due to deposited InChIKey vs SMILES mismatch ({sample_txt}); see coverage.skipped_corrupted_pdb_ligands."
+            )
         exact_evidence = [r for r in evidence if r.relationship != "STEREOISOMER_OR_RACEMATE"]
         stereo_evidence = [r for r in evidence if r.relationship == "STEREOISOMER_OR_RACEMATE"]
         exact_pdb_hits = [p for p in all_pdb_hits if p.relationship != "STEREOISOMER_OR_RACEMATE"]
         stereo_pdb_hits = [p for p in all_pdb_hits if p.relationship == "STEREOISOMER_OR_RACEMATE"]
-        direct_evidence_complete = len(failed) == 0
+        direct_failed = list(failed)
+        direct_evidence_complete = len(direct_failed) == 0
 
         interference = (
             profile_assay_interference(identity, client=sess, cache=local_cache)
@@ -4334,6 +4533,9 @@ def audit_compound_target(
             quarantined_mixture_cids_excluded=[q.cid for q in identity.quarantined_mixtures],
             pagination_caps_hit=sorted(set(pagination_caps)),
             failed_queries=failed,
+            skipped_corrupted_pdb_ligands=skipped_corrupted_pdb_ligands,
+            skipped_upstream_records=skipped_upstream_records,
+            warnings=cov_warnings,
             direct_evidence_complete=direct_evidence_complete,
             complete=(len(failed) == 0 and omitted_by_cap == 0),
         )
@@ -4352,6 +4554,8 @@ def audit_compound_target(
             interference=interference,
             coverage=coverage,
             direct_evidence_complete=direct_evidence_complete,
+            direct_failed_queries=direct_failed,
+            corrupted_pdb_collision=corrupted_pdb_collision,
         )
     finally:
         if own_client:
@@ -4534,9 +4738,12 @@ def _prefetch_triage_batch_context(
         "pdb_cocrystals": fetch_pdb_cocrystals_for_uniprot(uid, client=sess, cache=local_cache),
     }
     if include_bindingdb:
-        bdb_rows, bdb_err = fetch_bindingdb_ligands_for_uniprot(uid, client=sess, cache=local_cache)
+        bdb_skipped: list[dict[str, Any]] = []
+        bdb_rows, bdb_err = fetch_bindingdb_ligands_for_uniprot(
+            uid, client=sess, cache=local_cache, skipped_out=bdb_skipped
+        )
         bdb_by_conn = index_bindingdb_rows_by_connectivity(bdb_rows) if bdb_err is None else {}
-        batch_ctx["bindingdb_bundle"] = (bdb_by_conn, bdb_err)
+        batch_ctx["bindingdb_bundle"] = (bdb_by_conn, bdb_err, bdb_skipped, len(bdb_rows))
     return target_name, batch_ctx
 
 

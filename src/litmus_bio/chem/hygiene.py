@@ -6,7 +6,7 @@ import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
-from rdkit import Chem
+from rdkit import Chem, rdBase
 from rdkit.Chem import Descriptors, inchi
 from rdkit.Chem.MolStandardize import rdMolStandardize
 
@@ -158,6 +158,73 @@ def _is_standard_counterion_or_solvate(frag: Chem.Mol) -> bool:
 
 
 _CXSMILES_EXT_RE = re.compile(r"^(\S+)\s+\|([^|]+)\|(?:\s|$)")
+_CXSMILES_FULL_RE = re.compile(r"^(\S+)\s+\|([^|]+)\|(.*)$")
+_CXSMILES_CROSSING_CONT_RE = re.compile(r"^\d+:\d+:[0-9.]+(?::[0-9.]+)*$")
+
+
+def sanitize_cxsmiles_display_tokens(smiles: str) -> str:
+    """Strip ChemAxon 2D/3D bridge-crossing display tokens (`THB:`/`TLB:`) without losing stereo tags.
+
+    RDKit's `strictCXSMILES=False` stops parsing a CXSMILES block at the first unknown token and can
+    silently drop subsequent `&1:`/`o1:` stereo-group annotations. This helper removes only `THB:`/`TLB:`
+    tokens (and their numeric continuation tuples) and accepts the rewritten string strictly via RDKit.
+    """
+    if not isinstance(smiles, str) or "|" not in smiles:
+        return smiles
+    with rdBase.BlockLogs():
+        if Chem.MolFromSmiles(smiles) is not None:
+            return smiles
+    m = _CXSMILES_FULL_RE.match(smiles.strip())
+    if not m:
+        return smiles
+    core, block, tail = m.group(1), m.group(2), m.group(3)
+
+    # Split top-level commas without splitting inside (...) coordinate lists or $...$ atom labels.
+    tokens: list[str] = []
+    buf: list[str] = []
+    paren_depth = 0
+    in_dollar = False
+    for ch in block:
+        if ch == "$" and paren_depth == 0:
+            in_dollar = not in_dollar
+            buf.append(ch)
+        elif not in_dollar:
+            if ch == "(":
+                paren_depth += 1
+                buf.append(ch)
+            elif ch == ")":
+                if paren_depth > 0:
+                    paren_depth -= 1
+                buf.append(ch)
+            elif ch == "," and paren_depth == 0:
+                tokens.append("".join(buf))
+                buf = []
+            else:
+                buf.append(ch)
+        else:
+            buf.append(ch)
+    tokens.append("".join(buf))
+
+    kept: list[str] = []
+    dropped = False
+    in_visual_crossing = False
+    for tok in tokens:
+        tok_s = tok.strip()
+        if tok_s.startswith(("THB:", "TLB:")):
+            in_visual_crossing = True
+            dropped = True
+            continue
+        if in_visual_crossing and _CXSMILES_CROSSING_CONT_RE.fullmatch(tok_s):
+            dropped = True
+            continue
+        in_visual_crossing = False
+        kept.append(tok_s)
+
+    if not dropped:
+        return smiles
+    candidate = f"{core} |{','.join(kept)}|{tail}".strip() if kept else f"{core}{tail}".strip()
+    with rdBase.BlockLogs():
+        return candidate if Chem.MolFromSmiles(candidate) is not None else smiles
 
 
 def _has_cxsmiles_relative_stereo(raw_smiles: str, mol: Chem.Mol) -> bool:
@@ -229,11 +296,12 @@ def _normalize_enhanced_stereo_groups(mol: Chem.Mol, *, raw_smiles: str = "") ->
 
 def classify_mixture_fragments(smiles: str) -> FragmentClassification:
     """Split a SMILES/CXSMILES into components and strictly distinguish salts/solvates from mixtures."""
-    raw_mol = Chem.MolFromSmiles(smiles)
+    cleaned = sanitize_cxsmiles_display_tokens(smiles)
+    raw_mol = Chem.MolFromSmiles(cleaned)
     if raw_mol is None:
         raise ValueError(f"Invalid SMILES: {smiles!r}")
 
-    mol, enh_groups = _normalize_enhanced_stereo_groups(raw_mol, raw_smiles=smiles)
+    mol, enh_groups = _normalize_enhanced_stereo_groups(raw_mol, raw_smiles=cleaned)
 
     frags = list(Chem.GetMolFrags(mol, asMols=True, sanitizeFrags=True))
     if len(frags) == 1:

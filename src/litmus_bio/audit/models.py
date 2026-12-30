@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -113,6 +113,9 @@ class CoverageManifest(BaseModel):
     quarantined_mixture_cids_excluded: list[int] = Field(default_factory=list)
     pagination_caps_hit: list[str] = Field(default_factory=list)
     failed_queries: list[FailedQueryRecord] = Field(default_factory=list)
+    skipped_corrupted_pdb_ligands: list[dict[str, Any]] = Field(default_factory=list)
+    skipped_upstream_records: list[dict[str, Any]] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
     direct_evidence_complete: bool = True
     complete: bool = True
     caveat: str = (
