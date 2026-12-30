@@ -1,6 +1,7 @@
 # Litmus Bio
 
 [![CI](https://github.com/jpetrich/litmus-bio/actions/workflows/ci.yml/badge.svg)](https://github.com/jpetrich/litmus-bio/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/litmus-bio.svg)](https://pypi.org/project/litmus-bio/)
 [![MIT license](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Check small-molecule hits against public experiments and test the models that predict them.**
@@ -20,19 +21,27 @@
 
 ## Install
 
-Use [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.11–3.13. The commands below use Python 3.12 on glibc-based Linux or an Apple Silicon Mac. The locked RDKit version has no Intel Mac wheel.
+Requires Python 3.11–3.13 on glibc-based Linux or an Apple Silicon Mac (RDKit has no Intel Mac wheel for the required version).
+
+For the CLI, install with [uv](https://docs.astral.sh/uv/getting-started/installation/):
 
 ```bash
-git clone https://github.com/jpetrich/litmus-bio.git
-cd litmus-bio
-uv sync --locked --python 3.12
-source .venv/bin/activate
+uv tool install --python 3.12 litmus-bio
 litmus --help
 ```
 
-- **Release archive.** To use a [specific release](https://github.com/jpetrich/litmus-bio/releases), unpack its source, enter the directory containing `pyproject.toml` and start at `uv sync`. This also works if your Git client cannot clone the SHA-256 repository.
-- **Parquet input.** Add `--extra parquet` to `uv sync`.
-- **New terminal.** Activate the environment again or prefix commands with `uv run` from the project directory.
+For the CLI and Python API inside a virtual environment, install with `pip`:
+
+```bash
+pip install litmus-bio
+litmus --help
+```
+
+- **Try without installing.** `uvx --python 3.12 --from litmus-bio litmus --help`
+- **Add to a `uv` project.** `uv add litmus-bio` to use `import litmus_bio` in Python alongside the CLI.
+- **Parquet input.** Install the optional extra: `uv tool install --python 3.12 'litmus-bio[parquet]'` or `pip install 'litmus-bio[parquet]'`.
+- **Upgrade.** `uv tool upgrade litmus-bio` or `pip install --upgrade litmus-bio`.
+- **From source.** To run the locked repository checkout or develop locally, see [Contributing](#contributing).
 
 ### Try a local calculation
 
@@ -211,13 +220,13 @@ for failure in result.coverage.failed_queries:
     print(failure.source, failure.error)
 ```
 
-For a Model Context Protocol client, run `command -v litmus-mcp` in the activated environment. Paste the absolute path it prints into your client configuration. The server exposes 11 tools. The same data-sharing considerations apply.
+For a Model Context Protocol client, run `command -v litmus-mcp` (activating your virtual environment first if you installed with `pip`). Paste the absolute path it prints into your client configuration. The server exposes 11 tools. The same data-sharing considerations apply.
 
 ```json
 {
   "mcpServers": {
     "litmus-bio": {
-      "command": "/absolute/path/to/litmus-bio/.venv/bin/litmus-mcp"
+      "command": "/absolute/path/to/litmus-mcp"
     }
   }
 }
@@ -251,10 +260,12 @@ Litmus caches public responses under `~/.cache/litmus-bio` by default. Set `LITM
 
 Forks, pull requests, and adversarial issue reports—especially subtle public bioactivity database edge cases, chimeric PDB structures, or benchmark shortcuts—are very welcome. Include a minimal reproducer with public or synthetic data.
 
-Before opening a pull request, run the offline suite and linter from the repository root.
+To work from source, clone the repository (or unpack a [release archive](https://github.com/jpetrich/litmus-bio/releases) if your Git client cannot clone the SHA-256 repository), sync the locked development environment, and run the offline suite and linter before opening a pull request.
 
 ```bash
-uv sync --locked --dev
+git clone https://github.com/jpetrich/litmus-bio.git
+cd litmus-bio
+uv sync --locked --dev --python 3.12
 uv run pytest -q
 uv run ruff check src scripts tests
 ```
