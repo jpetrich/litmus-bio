@@ -1,0 +1,80 @@
+name: Publish to PyPI
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git tag or ref to build and publish (e.g. v0.5.0)"
+        required: true
+        default: "v0.5.0"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout target ref
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref }}
+        env:
+          GIT_DEFAULT_HASH: sha256
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Build sdist and wheel
+        run: uv build --out-dir dist
+
+      - name: Verify distribution artifacts
+        run: |
+          python3 -c '
+          import zipfile
+          from pathlib import Path
+          wheels = list(Path("dist").glob("*.whl"))
+          sdists = list(Path("dist").glob("*.tar.gz"))
+          assert len(wheels) == 1 and len(sdists) == 1, (wheels, sdists)
+          whl = wheels[0]
+          assert whl.stat().st_size < 15 * 1024 * 1024, whl.stat().st_size
+          with zipfile.ZipFile(whl) as zf:
+              names = set(zf.namelist())
+              for req in (
+                  "litmus_bio/_bundled_data/LICENSE",
+                  "litmus_bio/_bundled_data/THIRD_PARTY_DATA.md",
+                  "litmus_bio/_bundled_data/counter_screens/alphascreen_verified_aids.json",
+                  "litmus_bio/_bundled_data/iclac_register.json",
+              ):
+                  assert req in names, req
+          print("Verified:", whl.name, whl.stat().st_size, "bytes")
+          '
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pypi-dist
+          path: dist/
+
+  publish:
+    runs-on: ubuntu-latest
+    needs: build
+    environment:
+      name: pypi
+      url: https://pypi.org/p/litmus-bio
+    permissions:
+      id-token: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: pypi-dist
+          path: dist/
+
+      - name: Publish to PyPI via Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
