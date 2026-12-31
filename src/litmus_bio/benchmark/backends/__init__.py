@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import importlib
-from typing import TYPE_CHECKING
+import importlib as _importlib
+from typing import TYPE_CHECKING as _TYPE_CHECKING
 
-if TYPE_CHECKING:
+if _TYPE_CHECKING:
     from litmus_bio.benchmark.backends.base import (
         BackendCapabilities,
         ComputeExecutor,
@@ -130,10 +130,10 @@ def __getattr__(name: str) -> object:
     if spec is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     mod_name, attr_name = spec
-    value = getattr(importlib.import_module(mod_name), attr_name)
+    value = getattr(_importlib.import_module(mod_name), attr_name)
     globals()[name] = value
     return value
 
 
 def __dir__() -> list[str]:
-    return sorted(set(globals()) | set(__all__))
+    return sorted((set(globals()) | set(__all__)) - {"_importlib", "_TYPE_CHECKING", "_LAZY_EXPORTS"})

@@ -98,15 +98,13 @@ def __getattr__(name: str) -> Any:
         from rich.console import Console
 
         value = Console()
-        globals()[name] = value
-        return value
+        return globals().setdefault(name, value)
     spec = _LAZY_ATTRS.get(name)
     if spec is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     mod_name, attr_name = spec
     value = getattr(importlib.import_module(mod_name), attr_name)
-    globals()[name] = value
-    return value
+    return globals().setdefault(name, value)
 
 
 def _lazy(name: str) -> Any:
@@ -133,6 +131,26 @@ class _BaseLazyGroup(TyperGroup):
                 ordered.append(name)
         return ordered
 
+    def resolve_command(self, ctx: Any, args: list[str]) -> Any:
+        try:
+            return super().resolve_command(ctx, args)
+        except Exception as exc:
+            if (
+                type(exc).__name__ == "UsageError"
+                and getattr(self, "suggest_commands", False)
+                and args
+                and isinstance(getattr(exc, "message", None), str)
+                and exc.message.startswith("No such command ")
+            ):
+                import difflib
+
+                matches = difflib.get_close_matches(args[0], self.list_commands(ctx))
+                if matches:
+                    base_msg = exc.message.rsplit(". Did you mean ", 1)[0].rstrip(".")
+                    suggestions = ", ".join(f"{m!r}" for m in matches)
+                    exc.message = f"{base_msg}. Did you mean {suggestions}?"
+            raise
+
     def format_commands(self, ctx: Any, formatter: Any) -> None:
         names = self.list_commands(ctx)
         if not names:
@@ -153,8 +171,9 @@ class _BaseLazyGroup(TyperGroup):
                 formatter.write_dl(rows)
 
     def shell_complete(self, ctx: Any, incomplete: str) -> list[Any]:
-        results = list(super(TyperGroup, self).shell_complete(ctx, incomplete))
+        command_cls = next(c for c in TyperGroup.__mro__ if c.__name__ == "Command")
         item_cls = _completion_item_cls()
+        results: list[Any] = []
         for name in self.list_commands(ctx):
             if not name.startswith(incomplete):
                 continue
@@ -164,8 +183,9 @@ class _BaseLazyGroup(TyperGroup):
                     continue
                 help_text = cmd.get_short_help_str()
             else:
-                help_text = self._lazy_help[name]
+                help_text = TyperCommand("_", help=self._lazy_help[name]).get_short_help_str()
             results.append(item_cls(name, help=help_text))
+        results.extend(command_cls.shell_complete(self, ctx, incomplete))
         return results
 
 
@@ -186,8 +206,7 @@ class _LazyRootGroup(_BaseLazyGroup):
             pretty_exceptions_short=True,
             rich_markup_mode=self.rich_markup_mode,
         )
-        self.commands[cmd_name] = cmd
-        return cmd
+        return self.commands.setdefault(cmd_name, cmd)
 
 
 class _LazyBenchmarkGroup(_BaseLazyGroup):
@@ -247,6 +266,16 @@ _NAME_COL_ALIASES: tuple[str, ...] = (
     "title",
 )
 _LABEL_COL_ALIASES: tuple[str, ...] = ("label", "active", "y", "is_active", "activity", "class", "outcome")
+_RESERVED_SWAP_SMILES_COLS: frozenset[str] = frozenset(
+    {
+        "label",
+        "group",
+        "cluster",
+        "_structure_warnings",
+        "_primary_id_col",
+        "_primary_smiles_col",
+    }
+)
 
 
 @contextlib.contextmanager
@@ -1320,16 +1349,6 @@ def swap_plan_cmd(
     swap_smiles_aliases = _lazy("SWAP_SMILES_ALIASES")
     swap_inchikey_aliases = _lazy("SWAP_INCHIKEY_ALIASES")
     swap_id_aliases = _lazy("SWAP_ID_ALIASES")
-    reserved_swap_smiles_cols: frozenset[str] = frozenset(
-        {
-            "label",
-            "group",
-            "cluster",
-            "_structure_warnings",
-            "_primary_id_col",
-            "_primary_smiles_col",
-        }
-    )
     reserved_swap_id_cols: frozenset[str] = frozenset(
         {
             *(a.lower() for a in swap_smiles_aliases),
@@ -1368,7 +1387,7 @@ def swap_plan_cmd(
         raise typer.BadParameter(
             f"SMILES column {s_col!r} and label column {l_col!r} must refer to distinct columns."
         )
-    if smiles_col is not None and s_col.strip().lower() in reserved_swap_smiles_cols:
+    if smiles_col is not None and s_col.strip().lower() in _RESERVED_SWAP_SMILES_COLS:
         raise typer.BadParameter(
             f"Specified --smiles-col {smiles_col!r} refers to a reserved non-SMILES column."
         )
@@ -1401,7 +1420,7 @@ def swap_plan_cmd(
         rec: dict[str, Any] = {
             k: v
             for k, v in raw_row.items()
-            if k.strip().lower() not in reserved_swap_smiles_cols
+            if k.strip().lower() not in _RESERVED_SWAP_SMILES_COLS
         }
         rec["label"] = lbl
         if smiles_col is not None:
