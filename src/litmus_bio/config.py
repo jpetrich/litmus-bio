@@ -12,9 +12,10 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import httpx
+if TYPE_CHECKING:
+    import httpx
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
@@ -194,6 +195,8 @@ def http_get_json_resilient(
     base_backoff: float = 1.2,
 ) -> HttpResult:
     """GET JSON with exponential backoff on HTTP 429/5xx and explicit error reporting."""
+    import httpx
+
     last_status: int | None = None
     last_err: str | None = None
     for attempt in range(retries):
@@ -231,6 +234,8 @@ def http_post_json_resilient(
     base_backoff: float = 1.2,
 ) -> HttpResult:
     """POST JSON with exponential backoff on HTTP 429/5xx and explicit error reporting."""
+    import httpx
+
     last_status: int | None = None
     last_err: str | None = None
     for attempt in range(retries):
@@ -270,6 +275,8 @@ def http_post_form_json_resilient(
     base_backoff: float = 1.2,
 ) -> HttpResult:
     """POST form-encoded body expecting JSON response (PubChem PUG-REST) with exponential backoff."""
+    import httpx
+
     last_status: int | None = None
     last_err: str | None = None
     for attempt in range(retries):

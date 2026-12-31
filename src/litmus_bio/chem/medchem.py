@@ -12,7 +12,6 @@ from pathlib import Path
 from types import ModuleType
 from typing import Annotated, Any, Literal, Protocol, runtime_checkable
 
-import numpy as np
 import typer
 from pydantic import BaseModel, Field, field_validator
 from rdkit import Chem, RDConfig
@@ -20,7 +19,6 @@ from rdkit.Chem import QED, FilterCatalog, rdMolDescriptors
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
-from scipy.stats import fisher_exact
 
 from litmus_bio.chem.descriptors import CnsMpoResult, compute_cns_mpo
 from litmus_bio.chem.hygiene import (
@@ -401,7 +399,9 @@ def evaluate_pains_class_imbalance(
     pains_neg_count = 0
 
     for idx, (smi, raw_lbl) in enumerate(zip(smiles_list, labels, strict=True), 1):
-        if isinstance(raw_lbl, (bool, np.bool_)):
+        if isinstance(raw_lbl, bool) or (
+            type(raw_lbl).__module__ == "numpy" and type(raw_lbl).__name__ in ("bool", "bool_")
+        ):
             lbl = int(bool(raw_lbl))
         elif isinstance(raw_lbl, numbers.Integral) and int(raw_lbl) in (0, 1):
             lbl = int(raw_lbl)
@@ -423,6 +423,8 @@ def evaluate_pains_class_imbalance(
     raw_diff = pains_pos_rate - pains_neg_rate
 
     if n_pos > 0 and n_neg > 0:
+        from scipy.stats import fisher_exact
+
         contingency = [
             [pains_pos_count, n_pos - pains_pos_count],
             [pains_neg_count, n_neg - pains_neg_count],

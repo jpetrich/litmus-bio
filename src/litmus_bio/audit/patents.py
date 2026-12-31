@@ -197,7 +197,6 @@ class BatchPatentPriorArtReport(BaseModel):
 
 # Runtime imports placed after schema declarations so `litmus_bio.audit.models` and
 # `litmus_bio.audit.patents` can import each other in either order without circularity.
-from litmus_bio.audit.bindingdb import extract_patent_id
 from litmus_bio.audit.models import (
     AssayEvidenceItem as _AssayEvidenceItem,
 )
@@ -2714,6 +2713,8 @@ def _extract_bindingdb_patent_maps(
     known_patent_ids: Iterable[str] | None = None,
 ) -> tuple[set[str], dict[str, str]]:
     """Build exact normalized IDs and stem->normalized lookup from BindingDB / existing evidence."""
+    from litmus_bio.audit.bindingdb import extract_patent_id
+
     norm_ids: set[str] = set()
     stem_to_norm: dict[str, str] = {}
     raw_pool: list[str] = []
