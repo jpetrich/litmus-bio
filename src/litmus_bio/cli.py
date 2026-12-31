@@ -4,56 +4,242 @@ from __future__ import annotations
 
 import contextlib
 import csv
+import importlib
 import json
 import re
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, ClassVar
 
 import typer
-from rich.console import Console
-from rich.markup import escape as escape_markup
-from rich.panel import Panel
-from rich.table import Table
+from typer.core import TyperCommand, TyperGroup
+from typer.main import get_command_from_info
+from typer.models import CommandInfo
 
-from litmus_bio.audit.html_report import render_triage_html_report
-from litmus_bio.audit.interference import profile_assay_interference
-from litmus_bio.audit.literature import (
-    audit_lit_cmd,
-    audit_literature,
-    render_literature_report_rich,
-)
-from litmus_bio.audit.provenance import (
-    audit_compound_target,
-    find_tested_analogs,
-    triage_compound_batch,
-)
-from litmus_bio.benchmark.baselines import check_benchmark_shortcuts
-from litmus_bio.benchmark.leakage import check_leakage_cmd
-from litmus_bio.benchmark.runner import make_benchmark_command_group
-from litmus_bio.benchmark.swap_workflow import (
-    build_swap_manifest,
-    compute_manifest_sha256,
-    evaluate_paired_swap,
-)
-from litmus_bio.chem.io import (
-    SWAP_ID_ALIASES,
-    SWAP_INCHIKEY_ALIASES,
-    SWAP_SMILES_ALIASES,
-    is_sdf_path,
-    read_tabular_records,
-    validate_unique_case_insensitive_keys,
-)
-from litmus_bio.chem.pose_checks import check_pose_cmd
-from litmus_bio.config import resolve_benchmarks_dir
+_LAZY_ATTRS: dict[str, tuple[str, str]] = {
+    "render_triage_html_report": ("litmus_bio.audit.html_report", "render_triage_html_report"),
+    "profile_assay_interference": (
+        "litmus_bio.audit.interference",
+        "profile_assay_interference",
+    ),
+    "audit_literature": ("litmus_bio.audit.literature", "audit_literature"),
+    "render_literature_report_rich": (
+        "litmus_bio.audit.literature",
+        "render_literature_report_rich",
+    ),
+    "audit_compound_target": ("litmus_bio.audit.provenance", "audit_compound_target"),
+    "find_tested_analogs": ("litmus_bio.audit.provenance", "find_tested_analogs"),
+    "triage_compound_batch": ("litmus_bio.audit.provenance", "triage_compound_batch"),
+    "check_benchmark_shortcuts": ("litmus_bio.benchmark.baselines", "check_benchmark_shortcuts"),
+    "build_swap_manifest": ("litmus_bio.benchmark.swap_workflow", "build_swap_manifest"),
+    "compute_manifest_sha256": ("litmus_bio.benchmark.swap_workflow", "compute_manifest_sha256"),
+    "evaluate_paired_swap": ("litmus_bio.benchmark.swap_workflow", "evaluate_paired_swap"),
+    "SWAP_ID_ALIASES": ("litmus_bio.chem.io", "SWAP_ID_ALIASES"),
+    "SWAP_INCHIKEY_ALIASES": ("litmus_bio.chem.io", "SWAP_INCHIKEY_ALIASES"),
+    "SWAP_SMILES_ALIASES": ("litmus_bio.chem.io", "SWAP_SMILES_ALIASES"),
+    "is_sdf_path": ("litmus_bio.chem.io", "is_sdf_path"),
+    "read_tabular_records": ("litmus_bio.chem.io", "read_tabular_records"),
+    "validate_unique_case_insensitive_keys": (
+        "litmus_bio.chem.io",
+        "validate_unique_case_insensitive_keys",
+    ),
+    "resolve_benchmarks_dir": ("litmus_bio.config", "resolve_benchmarks_dir"),
+}
+
+# Lazy extension registrations (keep alphabetically sorted; tuple = module, attr, short help line).
+_LAZY_EXTENSIONS: dict[str, tuple[str, str, str]] = {
+    "audit-lit": (
+        "litmus_bio.audit.literature",
+        "audit_lit_cmd",
+        "Audit backing literature notices, PubPeer commentary (`LITMUS_PUBPEER_DEVKEY`), and cell lines.",
+    ),
+    "buyability": (
+        "litmus_bio.chem.catalog",
+        "buyability_cmd",
+        "Evaluate commercial buy-vs-make availability from PubChem Vendor XRefs and SA Score complexity.",
+    ),
+    "check-leakage": (
+        "litmus_bio.benchmark.leakage",
+        "check_leakage_cmd",
+        "Audit hit lists or scored benchmarks for pre-cutoff PDB and sequence-homolog leakage.",
+    ),
+    "check-pose": (
+        "litmus_bio.chem.pose_checks",
+        "check_pose_cmd",
+        "Evaluate 10-check 3D physical and stereochemical pose plausibility (zero GPU).",
+    ),
+    "medchem": (
+        "litmus_bio.chem.medchem",
+        "medchem_cmd",
+        "Profile local RDKit med-chem properties, CNS-MPO, reactivity, SA score, and heuristic alerts.",
+    ),
+    "patents": (
+        "litmus_bio.audit.patents",
+        "patents_cmd",
+        "Check full-corpus patent prior art via SureChEMBL and PubChem Patent XRefs (non-FTO signal).",
+    ),
+    "selectivity": (
+        "litmus_bio.audit.selectivity",
+        "selectivity_cmd",
+        "Profile ChEMBL cross-target selectivity, paralog cross-reactivity, and core safety panel hits.",
+    ),
+}
+
+_LAZY_BENCHMARK_SUBCOMMANDS: dict[str, str] = {
+    "backends": "List registered structure-prediction backends, availability, and capabilities.",
+    "run": "Run a signed swap manifest across intended and control targets with any registered backend.",
+    "compare": "Compare cached raw predictions side-by-side across multiple model_version entries.",
+}
+
+
+def __getattr__(name: str) -> Any:
+    if name == "console":
+        from rich.console import Console
+
+        value = Console()
+        return globals().setdefault(name, value)
+    spec = _LAZY_ATTRS.get(name)
+    if spec is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    mod_name, attr_name = spec
+    value = getattr(importlib.import_module(mod_name), attr_name)
+    return globals().setdefault(name, value)
+
+
+def _lazy(name: str) -> Any:
+    return globals()[name] if name in globals() else __getattr__(name)
+
+
+def _completion_item_cls() -> type[Any]:
+    item_cls = getattr(typer.core, "CompletionItem", None)
+    if item_cls is not None:
+        return item_cls
+    from click.shell_completion import CompletionItem
+
+    return CompletionItem
+
+
+class _BaseLazyGroup(TyperGroup):
+    _lazy_help: ClassVar[dict[str, str]] = {}
+
+    def list_commands(self, ctx: Any) -> list[str]:
+        base = super().list_commands(ctx)
+        ordered = [name for name in base if name not in self._lazy_help]
+        for name in self._lazy_help:
+            if name not in ordered:
+                ordered.append(name)
+        return ordered
+
+    def resolve_command(self, ctx: Any, args: list[str]) -> Any:
+        try:
+            return super().resolve_command(ctx, args)
+        except Exception as exc:
+            if (
+                type(exc).__name__ == "UsageError"
+                and getattr(self, "suggest_commands", False)
+                and args
+                and isinstance(getattr(exc, "message", None), str)
+                and exc.message.startswith("No such command ")
+            ):
+                import difflib
+
+                matches = difflib.get_close_matches(args[0], self.list_commands(ctx))
+                if matches:
+                    base_msg = exc.message.rsplit(". Did you mean ", 1)[0].rstrip(".")
+                    suggestions = ", ".join(f"{m!r}" for m in matches)
+                    exc.message = f"{base_msg}. Did you mean {suggestions}?"
+            raise
+
+    def format_commands(self, ctx: Any, formatter: Any) -> None:
+        names = self.list_commands(ctx)
+        if not names:
+            return
+        limit = formatter.width - 6 - max(len(name) for name in names)
+        rows: list[tuple[str, str]] = []
+        for name in names:
+            if name in self.commands:
+                cmd = self.commands[name]
+                if cmd.hidden:
+                    continue
+                rows.append((name, cmd.get_short_help_str(limit)))
+            else:
+                help_text = self._lazy_help[name]
+                rows.append((name, TyperCommand("_", help=help_text).get_short_help_str(limit)))
+        if rows:
+            with formatter.section("Commands"):
+                formatter.write_dl(rows)
+
+    def shell_complete(self, ctx: Any, incomplete: str) -> list[Any]:
+        command_cls = next(c for c in TyperGroup.__mro__ if c.__name__ == "Command")
+        item_cls = _completion_item_cls()
+        results: list[Any] = []
+        for name in self.list_commands(ctx):
+            if not name.startswith(incomplete):
+                continue
+            if name in self.commands:
+                cmd = self.commands[name]
+                if cmd.hidden:
+                    continue
+                help_text = cmd.get_short_help_str()
+            else:
+                help_text = TyperCommand("_", help=self._lazy_help[name]).get_short_help_str()
+            results.append(item_cls(name, help=help_text))
+        results.extend(command_cls.shell_complete(self, ctx, incomplete))
+        return results
+
+
+class _LazyRootGroup(_BaseLazyGroup):
+    _lazy_help: ClassVar[dict[str, str]] = {name: meta[2] for name, meta in _LAZY_EXTENSIONS.items()}
+
+    def get_command(self, ctx: Any, cmd_name: str) -> Any:
+        cmd = self.commands.get(cmd_name)
+        if cmd is not None:
+            return cmd
+        spec = _LAZY_EXTENSIONS.get(cmd_name)
+        if spec is None:
+            return None
+        mod_name, attr_name, _ = spec
+        callback = getattr(importlib.import_module(mod_name), attr_name)
+        cmd = get_command_from_info(
+            CommandInfo(name=cmd_name, callback=callback),
+            pretty_exceptions_short=True,
+            rich_markup_mode=self.rich_markup_mode,
+        )
+        return self.commands.setdefault(cmd_name, cmd)
+
+
+class _LazyBenchmarkGroup(_BaseLazyGroup):
+    _lazy_help = _LAZY_BENCHMARK_SUBCOMMANDS
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs["invoke_without_command"] = True
+        super().__init__(*args, **kwargs)
+        self._loaded = False
+
+    def get_command(self, ctx: Any, cmd_name: str) -> Any:
+        cmd = self.commands.get(cmd_name)
+        if cmd is not None:
+            return cmd
+        if cmd_name not in _LAZY_BENCHMARK_SUBCOMMANDS:
+            return None
+        if not self._loaded:
+            from litmus_bio.benchmark.runner import make_benchmark_command_group
+
+            real_group = make_benchmark_command_group()(name=self.name or "benchmark")
+            for sub_name, sub_cmd in real_group.commands.items():
+                self.commands.setdefault(sub_name, sub_cmd)
+            self._loaded = True
+        return self.commands.get(cmd_name)
+
 
 app = typer.Typer(
     name="litmus",
     help="litmus-bio: experimental provenance, contextual interference, batch hit-list triage, and benchmark shortcut linting.",
     no_args_is_help=True,
+    cls=_LazyRootGroup,
+    rich_markup_mode=None,
 )
-console = Console()
 
 
 _UNIPROT_STEM_RE = re.compile(r"^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})$")
@@ -80,26 +266,6 @@ _NAME_COL_ALIASES: tuple[str, ...] = (
     "title",
 )
 _LABEL_COL_ALIASES: tuple[str, ...] = ("label", "active", "y", "is_active", "activity", "class", "outcome")
-_RESERVED_SWAP_ID_COLS: frozenset[str] = frozenset(
-    {
-        *(a.lower() for a in SWAP_SMILES_ALIASES),
-        *(a.lower() for a in SWAP_INCHIKEY_ALIASES),
-        "label",
-        "group",
-        "cluster",
-        "score_intended",
-        "score_control",
-        "pose_intended",
-        "pose_control",
-        "affinity_intended",
-        "affinity_control",
-        "source_row_intended",
-        "source_row_control",
-        "_structure_warnings",
-        "_primary_id_col",
-        "_primary_smiles_col",
-    }
-)
 _RESERVED_SWAP_SMILES_COLS: frozenset[str] = frozenset(
     {
         "label",
@@ -118,6 +284,8 @@ def _interactive_spinner(message: str, *, as_json: bool) -> Iterator[None]:
     if as_json or not sys.stderr.isatty():
         yield
         return
+    from rich.console import Console
+
     err_console = Console(stderr=True)
     with err_console.status(message, spinner="dots"):
         yield
@@ -126,7 +294,7 @@ def _interactive_spinner(message: str, *, as_json: bool) -> Iterator[None]:
 def _validate_unique_headers(headers: list[str], source_label: str) -> None:
     """Reject case-insensitive duplicate headers (e.g., both `inchikey` and `InChIKey`) fail-closed."""
     try:
-        validate_unique_case_insensitive_keys(headers, source_label)
+        _lazy("validate_unique_case_insensitive_keys")(headers, source_label)
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
 
@@ -221,10 +389,10 @@ def _read_triage_input_file(
         return rows, ["smiles", "name"]
 
     try:
-        raw_rows, headers = read_tabular_records(input_path)
+        raw_rows, headers = _lazy("read_tabular_records")(input_path)
     except (FileNotFoundError, ValueError) as exc:
         raise typer.BadParameter(str(exc)) from exc
-    if is_sdf_path(input_path):
+    if _lazy("is_sdf_path")(input_path):
         n_col = _match_column(headers, name_col, ("_Name", *_NAME_COL_ALIASES))
         if name_col is not None and n_col is None:
             raise typer.BadParameter(f"Specified --name-col {name_col!r} not found in {headers}.")
@@ -279,7 +447,7 @@ def _read_triage_input_file(
 
 def load_target_benchmark_json(uniprot_id: str) -> dict[str, object]:
     uid = uniprot_id.upper()
-    bdir = resolve_benchmarks_dir()
+    bdir = _lazy("resolve_benchmarks_dir")()
     if bdir is None:
         return {
             "uniprot_id": uid,
@@ -342,7 +510,7 @@ def audit_cmd(
         f"Fetching & caching PubChem/ChEMBL/BindingDB/RCSB provenance for {uniprot.upper()}...",
         as_json=as_json,
     ):
-        result = audit_compound_target(
+        result = _lazy("audit_compound_target")(
             uniprot,
             compound,
             supplied_name=supplied_name,
@@ -351,7 +519,7 @@ def audit_cmd(
             include_bindingdb=not no_bindingdb,
         )
         if audit_lit:
-            lit_report = audit_literature(
+            lit_report = _lazy("audit_literature")(
                 uniprot_id=result.uniprot_id,
                 evidence_items=[
                     *result.evidence_records,
@@ -377,6 +545,11 @@ def audit_cmd(
     if as_json:
         typer.echo(result.model_dump_json(indent=2))
         return
+
+    from rich.panel import Panel
+    from rich.table import Table
+
+    console = _lazy("console")
 
     verdict_color = {
         "CONFIRMED_ACTIVE": "green",
@@ -465,7 +638,7 @@ def audit_cmd(
         console.print(itbl)
 
     if result.literature_audit is not None:
-        render_literature_report_rich(result.literature_audit, console)
+        _lazy("render_literature_report_rich")(result.literature_audit, console)
     if result.patent_prior_art is not None:
         from litmus_bio.audit.patents import count_unique_pharma_patents
 
@@ -654,7 +827,7 @@ def triage_cmd(
         f"Prefetching {uniprot.upper()} target tables and triaging {len(parsed_rows)} compound(s)...",
         as_json=as_json,
     ):
-        report = triage_compound_batch(
+        report = _lazy("triage_compound_batch")(
             uniprot,
             parsed_rows,
             include_interference=not no_interference,
@@ -816,13 +989,18 @@ def triage_cmd(
                 writer.writerow(out_row)
 
     if html_file is not None:
-        render_triage_html_report(report, output_path=html_file)
+        _lazy("render_triage_html_report")(report, output_path=html_file)
 
     if as_json:
         for item in report.items:
             item.audit = None
         typer.echo(report.model_dump_json(indent=2))
         return
+
+    from rich.panel import Panel
+    from rich.table import Table
+
+    console = _lazy("console")
 
     r = report.rollup
     console.print(
@@ -931,11 +1109,11 @@ def check_shortcut_cmd(
         raise typer.BadParameter(f"Input file not found: {input_file}")
 
     try:
-        raw_rows, headers = read_tabular_records(input_file)
+        raw_rows, headers = _lazy("read_tabular_records")(input_file)
     except (FileNotFoundError, ValueError) as exc:
         raise typer.BadParameter(str(exc)) from exc
     _validate_unique_headers(headers, str(input_file))
-    if is_sdf_path(input_file) and smiles_col is None:
+    if _lazy("is_sdf_path")(input_file) and smiles_col is None:
         s_col = "smiles"
     else:
         s_col = _match_column(headers, smiles_col, ("smiles", "canonical_smiles", "isomeric_smiles"))
@@ -990,15 +1168,20 @@ def check_shortcut_cmd(
     ):
         try:
             if check_lit:
-                report = check_benchmark_shortcuts(rows, check_literature=True)
+                report = _lazy("check_benchmark_shortcuts")(rows, check_literature=True)
             else:
-                report = check_benchmark_shortcuts(rows)
+                report = _lazy("check_benchmark_shortcuts")(rows)
         except ValueError as exc:
             raise typer.BadParameter(str(exc)) from exc
 
     if as_json:
         typer.echo(json.dumps(report, indent=2))
         return
+
+    from rich.panel import Panel
+    from rich.table import Table
+
+    console = _lazy("console")
 
     warn_flag = bool(report["shortcut_warning"])
     status_str = "[bold red]SHORTCUT WARNING[/bold red]" if warn_flag else "[bold green]PASS (NO SHORTCUT DETECTED)[/bold green]"
@@ -1070,10 +1253,11 @@ def interference_cmd(
         "Fetching & caching NIH/NCGC counter-screen profiles...",
         as_json=as_json,
     ):
-        prof = profile_assay_interference(compound)
+        prof = _lazy("profile_assay_interference")(compound)
     if as_json:
         typer.echo(prof.model_dump_json(indent=2))
         return
+    console = _lazy("console")
     console.print(
         f"[bold]{prof.display_name}[/bold] ({prof.identity_inchikey}) | "
         f"Direct={prof.direct_counter_screen_hits} | Functional={prof.suspected_functional_cross_hits} | "
@@ -1103,7 +1287,7 @@ def analogs_cmd(
         f"Searching ChEMBL & RCSB PDB for tested analogs on {uniprot.upper()}...",
         as_json=as_json,
     ):
-        hits, cov = find_tested_analogs(uniprot, compound, min_tanimoto=min_tanimoto)
+        hits, cov = _lazy("find_tested_analogs")(uniprot, compound, min_tanimoto=min_tanimoto)
     if as_json:
         typer.echo(
             json.dumps(
@@ -1112,12 +1296,13 @@ def analogs_cmd(
             )
         )
         return
+    console = _lazy("console")
     console.print(f"Found {len(hits)} tested analog(s) for {uniprot} (Tanimoto >= {min_tanimoto}):")
     for h in hits:
         console.print(f"  {h.identifier:16s} | Tanimoto={h.tanimoto:.3f} | {h.outcome} | AC50={h.ac50_um} uM | {h.url}")
 
 
-@app.command("benchmark", cls=make_benchmark_command_group())
+@app.command("benchmark", cls=_LazyBenchmarkGroup)
 def benchmark_cmd(
     ctx: typer.Context,
     uniprot: Annotated[str | None, typer.Option("--uniprot", "-u", help="Human UniProt accession.")] = None,
@@ -1135,7 +1320,7 @@ def benchmark_cmd(
     if as_json:
         typer.echo(json.dumps(data, indent=2))
         return
-    console.print_json(data=data)
+    _lazy("console").print_json(data=data)
 
 
 @app.command("swap-plan")
@@ -1157,15 +1342,38 @@ def swap_plan_cmd(
 ) -> None:
     """Audit and lock a model-agnostic paired protein-swap manifest (`swap_manifest.json`)."""
     try:
-        raw_rows, headers = read_tabular_records(input_file)
+        raw_rows, headers = _lazy("read_tabular_records")(input_file)
     except (FileNotFoundError, ValueError) as exc:
         raise typer.BadParameter(str(exc)) from exc
     _validate_unique_headers(headers, str(input_file))
-    if is_sdf_path(input_file) and smiles_col is None:
+    swap_smiles_aliases = _lazy("SWAP_SMILES_ALIASES")
+    swap_inchikey_aliases = _lazy("SWAP_INCHIKEY_ALIASES")
+    swap_id_aliases = _lazy("SWAP_ID_ALIASES")
+    reserved_swap_id_cols: frozenset[str] = frozenset(
+        {
+            *(a.lower() for a in swap_smiles_aliases),
+            *(a.lower() for a in swap_inchikey_aliases),
+            "label",
+            "group",
+            "cluster",
+            "score_intended",
+            "score_control",
+            "pose_intended",
+            "pose_control",
+            "affinity_intended",
+            "affinity_control",
+            "source_row_intended",
+            "source_row_control",
+            "_structure_warnings",
+            "_primary_id_col",
+            "_primary_smiles_col",
+        }
+    )
+    if _lazy("is_sdf_path")(input_file) and smiles_col is None:
         # 3D/molblock SMILES is always authoritative for SDF/SDF.GZ inputs!
         s_col = "smiles"
     else:
-        s_col = _match_column(headers, smiles_col, SWAP_SMILES_ALIASES)
+        s_col = _match_column(headers, smiles_col, swap_smiles_aliases)
     l_col = _match_label_column(headers, label_col, s_col)
     if s_col is None:
         if smiles_col is not None:
@@ -1183,11 +1391,11 @@ def swap_plan_cmd(
         raise typer.BadParameter(
             f"Specified --smiles-col {smiles_col!r} refers to a reserved non-SMILES column."
         )
-    i_col = _match_column(headers, id_col, SWAP_ID_ALIASES)
+    i_col = _match_column(headers, id_col, swap_id_aliases)
     if id_col is not None and i_col is None:
         raise typer.BadParameter(f"Specified --id-col {id_col!r} not found in {headers}.")
     if id_col is not None and i_col is not None and (
-        i_col.strip().lower() in _RESERVED_SWAP_ID_COLS
+        i_col.strip().lower() in reserved_swap_id_cols
         or i_col.strip().lower() == s_col.strip().lower()
     ):
         raise typer.BadParameter(
@@ -1223,12 +1431,18 @@ def swap_plan_cmd(
             rec["group"] = str(raw_row.get(g_col)).strip()
         rows.append(rec)
 
-    with _interactive_spinner(
-        f"Running swap-plan preflight checks ({escape_markup(intended_uniprot.upper())} vs {escape_markup(control_uniprot.upper())})...",
-        as_json=as_json,
-    ):
+    if not as_json and sys.stderr.isatty():
+        from rich.markup import escape as escape_markup
+
+        spinner_msg = (
+            f"Running swap-plan preflight checks "
+            f"({escape_markup(intended_uniprot.upper())} vs {escape_markup(control_uniprot.upper())})..."
+        )
+    else:
+        spinner_msg = ""
+    with _interactive_spinner(spinner_msg, as_json=as_json):
         try:
-            manifest = build_swap_manifest(
+            manifest = _lazy("build_swap_manifest")(
                 rows,
                 intended_uniprot=intended_uniprot,
                 control_uniprot=control_uniprot,
@@ -1245,7 +1459,7 @@ def swap_plan_cmd(
             f"{len(sdf_structure_warnings)} SDF row(s) had SD structure tags disagreeing with molblock; "
             "kept authoritative molblock structures."
         )
-        manifest["manifest_sha256"] = compute_manifest_sha256(manifest)
+        manifest["manifest_sha256"] = _lazy("compute_manifest_sha256")(manifest)
 
     if output_file is not None:
         output_file.parent.mkdir(parents=True, exist_ok=True)
@@ -1254,6 +1468,11 @@ def swap_plan_cmd(
     if as_json:
         typer.echo(json.dumps(manifest, indent=2))
         return
+
+    from rich.markup import escape as escape_markup
+    from rich.panel import Panel
+
+    console = _lazy("console")
 
     status = manifest["status"]
     color = "green" if status == "APPROVED_FOR_FOLDING" else "bold red"
@@ -1304,7 +1523,7 @@ def score_swap_cmd(
         raise typer.BadParameter("Provide both --affinity-intended-col and --affinity-control-col together.")
 
     try:
-        raw_preds, headers = read_tabular_records(predictions_file)
+        raw_preds, headers = _lazy("read_tabular_records")(predictions_file)
     except (FileNotFoundError, ValueError) as exc:
         raise typer.BadParameter(str(exc)) from exc
     _validate_unique_headers(headers, str(predictions_file))
@@ -1386,7 +1605,7 @@ def score_swap_cmd(
     decoy_rows: list[dict[str, Any]] | None = None
     if calibration_decoys is not None:
         try:
-            raw_decoys, dec_headers = read_tabular_records(calibration_decoys)
+            raw_decoys, dec_headers = _lazy("read_tabular_records")(calibration_decoys)
         except (FileNotFoundError, ValueError) as exc:
             raise typer.BadParameter(str(exc)) from exc
         _validate_unique_headers(dec_headers, str(calibration_decoys))
@@ -1412,7 +1631,7 @@ def score_swap_cmd(
             decoy_rows.append(d_norm)
 
     try:
-        report = evaluate_paired_swap(
+        report = _lazy("evaluate_paired_swap")(
             manifest_file,
             preds,
             higher_is_better=hib_int,
@@ -1440,6 +1659,12 @@ def score_swap_cmd(
     if as_json:
         typer.echo(json.dumps(report, indent=2))
         return
+
+    from rich.markup import escape as escape_markup
+    from rich.panel import Panel
+    from rich.table import Table
+
+    console = _lazy("console")
 
     ia = report["intended_roc_auc"]
     ca = report["control_roc_auc"]
@@ -1530,7 +1755,11 @@ def register_extension(
         for cmd in target_app.registered_commands
     }
     existing_groups = {grp.name or "" for grp in target_app.registered_groups}
-    if normalized in existing_commands or normalized in existing_groups:
+    if (
+        normalized in existing_commands
+        or normalized in existing_groups
+        or (target_app is app and normalized in _LAZY_EXTENSIONS)
+    ):
         raise ValueError(f"CLI command or group {normalized!r} is already registered.")
 
     if sub_app is not None:
@@ -1545,25 +1774,8 @@ def register_extension(
         target_app.command(name=normalized)(command)
 
 
-# ---------------------------------------------------------------------------
-# Extension command & sub-app registrations (keep alphabetically sorted).
-# Example:
-#   from litmus_bio.module import example_cmd
-#   register_extension(name="example", command=example_cmd)
-#   register_extension(name="example-group", sub_app=example_app, help="...")
-# ---------------------------------------------------------------------------
-from litmus_bio.audit.patents import patents_cmd
-from litmus_bio.audit.selectivity import selectivity_cmd
-from litmus_bio.chem.catalog import buyability_cmd
-from litmus_bio.chem.medchem import medchem_cmd
-
-register_extension(name="audit-lit", command=audit_lit_cmd)
-register_extension(name="buyability", command=buyability_cmd)
-register_extension(name="check-leakage", command=check_leakage_cmd)
-register_extension(name="check-pose", command=check_pose_cmd)
-register_extension(name="medchem", command=medchem_cmd)
-register_extension(name="patents", command=patents_cmd)
-register_extension(name="selectivity", command=selectivity_cmd)
+# Built-in extension commands (audit-lit, buyability, check-leakage, check-pose, medchem,
+# patents, selectivity) are registered lazily via `_LAZY_EXTENSIONS` and `_LazyRootGroup`.
 
 
 if __name__ == "__main__":
