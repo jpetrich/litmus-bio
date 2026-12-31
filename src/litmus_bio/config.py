@@ -86,7 +86,7 @@ RCSB_FILES_URL = "https://files.rcsb.org/download"
 BINDINGDB_BASE = "https://bindingdb.org/rest"
 SURECHEMBL_BASE = "https://www.surechembl.org/api"
 
-USER_AGENT = "litmus-bio/0.5.1 (provenance-and-discrimination-auditor)"
+USER_AGENT = "litmus-bio/0.5.2 (provenance-and-discrimination-auditor)"
 HTTP_HEADERS = {"User-Agent": USER_AGENT}
 HTTP_TIMEOUT_SEC = 30.0
 BOLTZ2_PDB_CUTOFF_DATE = "2023-06-01"

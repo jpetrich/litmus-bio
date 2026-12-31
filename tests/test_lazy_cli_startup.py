@@ -70,7 +70,7 @@ def test_lazy_init_packages_and_public_api_contract() -> None:
     code = (
         "import importlib, sys\n"
         "import litmus_bio\n"
-        "assert litmus_bio.__version__ == '0.5.1'\n"
+        "assert litmus_bio.__version__ == '0.5.2'\n"
         "assert len(litmus_bio.__all__) == 16\n"
         "scaffolding = {'_importlib', '_TYPE_CHECKING', '_LAZY_EXPORTS', 'importlib', 'TYPE_CHECKING'}\n"
         "packages = [\n"

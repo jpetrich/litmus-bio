@@ -102,7 +102,7 @@ jobs:
           from litmus_bio.audit.literature import resolve_iclac_register_path
           from litmus_bio.config import resolve_benchmarks_dir, resolve_target_specs_path
           from litmus_bio.mcp_server import mcp
-          assert litmus_bio.__version__ == "0.5.1"
+          assert litmus_bio.__version__ == "0.5.2"
           assert resolve_target_specs_path().exists()
           assert resolve_iclac_register_path().exists()
           assert len(list(resolve_benchmarks_dir().glob("*.json"))) >= 25
